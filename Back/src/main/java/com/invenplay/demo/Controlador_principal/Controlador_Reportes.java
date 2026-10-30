@@ -1,0 +1,107 @@
+package com.invenplay.demo.Controlador_principal;
+
+
+import com.invenplay.demo.BD.Usuario;
+import com.invenplay.demo.Repositorio.RepositorioUsuario;
+import com.invenplay.demo.Servicio.ReportePdfServicio;
+import com.invenplay.demo.Servicio.ReporteServicio;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+
+@RestController
+@RequestMapping("/api/reportes")
+public class Controlador_Reportes {
+
+    @Autowired
+    private ReporteServicio reporteServicio;
+
+    @Autowired
+    private ReportePdfServicio reportePdfServicio;
+
+    @Autowired
+    private RepositorioUsuario repositorioUsuario;
+
+    /**
+     * Reporte de ventas de la empresa para los últimos días indicados.
+     * Ejemplo: /api/reportes/ventas/1?dias=30
+     */
+    @GetMapping("/ventas/{idUsuario}")
+    public ResponseEntity<?> reporteVentas(
+            @PathVariable Integer idUsuario,
+            @RequestParam(name = "dias", defaultValue = "30") Integer dias) {
+
+        if (repositorioUsuario.findByIdUsuario(idUsuario).isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                    Map.of("success", false, "message", "Usuario no encontrado")
+            );
+        }
+
+        try {
+            Map<String, Object> respuesta = new LinkedHashMap<>();
+            respuesta.put("success", true);
+            respuesta.put("reporte", reporteServicio.generar(idUsuario, dias));
+            return ResponseEntity.ok(respuesta);
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(
+                    Map.of("success", false, "message", e.getMessage())
+            );
+        }
+    }
+
+    /**
+     * Descarga el reporte de ventas como PDF.
+     * Ejemplo: /api/reportes/ventas/1/pdf?dias=30
+     */
+    @GetMapping("/ventas/{idUsuario}/pdf")
+    public ResponseEntity<?> reporteVentasPdf(
+            @PathVariable Integer idUsuario,
+            @RequestParam(name = "dias", defaultValue = "30") Integer dias) {
+
+        Optional<Usuario> usuario = repositorioUsuario.findByIdUsuario(idUsuario);
+        if (usuario.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                    Map.of("success", false, "message", "Usuario no encontrado")
+            );
+        }
+
+        try {
+            var reporte = reporteServicio.generar(idUsuario, dias);
+            byte[] pdf = reportePdfServicio.generar(reporte, usuario.get());
+
+            int diasPdf = reporte.getResumen() != null ? reporte.getResumen().getDias() : dias;
+            String archivo = "reporte-ventas-"
+                    + LocalDate.now() + "-" + diasPdf + "dias.pdf";
+
+            HttpHeaders cabeceras = new HttpHeaders();
+            cabeceras.setContentType(MediaType.APPLICATION_PDF);
+            cabeceras.setContentDisposition(ContentDisposition.attachment()
+                    .filename(archivo, StandardCharsets.UTF_8)
+                    .build());
+            cabeceras.setContentLength(pdf.length);
+            cabeceras.setCacheControl("no-store");
+
+            return new ResponseEntity<>(pdf, cabeceras, HttpStatus.OK);
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(
+                    Map.of("success", false, "message", e.getMessage())
+            );
+        }
+    }
+}

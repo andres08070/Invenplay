@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InvenPlay</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/poppins@5.0.0/index.min.css">
+    <script>
+        (function () {
+            var temas = ['clasico', 'oceano', 'bosque', 'atardecer', 'lavanda'];
+            var coincidencia = document.cookie.match(/(?:^|;\s*)invenplay_tema=([^;]+)/);
+            var tema = coincidencia ? decodeURIComponent(coincidencia[1]) : 'clasico';
+
+            if (temas.indexOf(tema) === -1) {
+                tema = 'clasico';
+            }
+
+            document.documentElement.setAttribute('data-theme', tema);
+        })();
+    </script>
+    <link rel="stylesheet" href="css/dashboard.css?v=20261029-4">
+</head>
+<body>
+    <!-- Mobile menu toggle -->
+    <button class="menu-toggle" id="menuToggle">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+    </button>
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-logo">
+            <div class="sidebar-logo-icon">
+                <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="50" cy="35" r="18" fill="#ffc300" opacity="0.95"/>
+                    <path d="M 10 60 Q 30 50 50 60 Q 70 70 90 60 L 90 85 L 10 85 Z" fill="#ff6b35" opacity="0.9"/>
+                    <path d="M 10 70 Q 30 62 50 70 Q 70 78 90 70 L 90 85 L 10 85 Z" fill="#c70039" opacity="0.85"/>
+                    <path d="M 10 78 Q 30 72 50 78 Q 70 84 90 78 L 90 85 L 10 85 Z" fill="#4a1942" opacity="0.9"/>
+                </svg>
+            </div>
+            <div class="sidebar-logo-text">
+                InvenPlay
+                <span>Inicio</span>
+            </div>
+        </div>
+
+        <ul class="sidebar-menu">
+            <li>
+                <a href="#" class="active" data-section="dashboard">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+                    </svg>
+                    Inicio
+                </a>
+            </li>
+            <li>
+                <a href="#" data-section="inventario">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                    </svg>
+                    Inventario
+                </a>
+            </li>
+            <li>
+                <a href="#" data-section="ventas">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
+                    </svg>
+                    Ventas
+                </a>
+            </li>
+            <li>
+                <a href="#" data-section="reportes">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                    </svg>
+                    Reportes
+                </a>
+            </li>
+            <li>
+                <a href="#" id="openConfig">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                    Configuración
+                </a>
+            </li>
+        </ul>
+
+        <div class="sidebar-footer">
+            <a href="#" id="logoutBtn">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                </svg>
+                Cerrar sesión
+            </a>
+        </div>
+    </aside>
+
+    <!-- Main content -->
+    <main class="main-content">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-left">
+                <h1 id="welcomeTitle">¡Bienvenido de vuelta!</h1>
+                <p id="currentDate">Cargando fecha...</p>
+            </div>
+            <div class="header-right">
+                <div class="user-profile" id="openConfig2">
+                    <div class="user-avatar" id="userAvatar">IP</div>
+                    <div class="user-info">
+                        <span class="name" id="userName">Admin</span>
+                        <span class="role" id="userRole">Administrador</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Welcome card -->
+        <div class="dashboard-view" id="dashboardView">
+        <div class="welcome-card">
+            <div class="welcome-content">
+                <div class="greeting">Panel de control</div>
+                <h2>Bienvenido a InvenPlay</h2>
+                <p>Gestiona tu inventario de manera inteligente. Aquí encontrarás las herramientas que necesitas para mantener todo en orden.</p>
+                <button class="welcome-btn" id="exploreBtn">
+                    Explorar dashboard
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+                    </svg>
+                </button>
+            </div>
+            <svg class="welcome-illustration" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="100" cy="100" r="70" fill="rgba(255,255,255,0.15)"/>
+                <circle cx="100" cy="100" r="50" fill="rgba(255,255,255,0.2)"/>
+                <path d="M 60 110 Q 80 90 100 110 Q 120 130 140 110 L 140 150 L 60 150 Z" fill="rgba(255,255,255,0.3)"/>
+                <circle cx="100" cy="70" r="20" fill="rgba(255,195,0,0.8)"/>
+                <path d="M 70 60 L 100 40 L 130 60" stroke="rgba(255,255,255,0.6)" stroke-width="2" fill="none"/>
+            </svg>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-header">
+                    <div class="stat-icon purple">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                        </svg>
+                    </div>
+                </div>
+                <div class="stat-value" id="statTotalProductos">0</div>
+                <div class="stat-label">Productos totales</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-header">
+                    <div class="stat-icon orange">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                        </svg>
+                    </div>
+                </div>
+                <div class="stat-value" id="statMovimientosHoy">0</div>
+                <div class="stat-label">Movimientos hoy</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-header">
+                    <div class="stat-icon yellow">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                        </svg>
+                    </div>
+                </div>
+                <div class="stat-value" id="statStockBajo">0</div>
+                <div class="stat-label">Stock bajo</div>
+            </div>
+        </div>
+        </div>
+
+        <!-- Inventario -->
+        <section class="inventario-view" id="inventarioView" hidden>
+            <div class="section-heading">
+                <div>
+                    <h2>Inventario</h2>
+                    <p>Registra productos nuevos o suma unidades a los que ya existen.</p>
+                </div>
+            </div>
+
+            <div class="inventario-layout">
+                <div class="panel inventory-form-panel">
+                    <h3>Registrar / reponer producto</h3>
+                    <form id="productoForm">
+                        <div class="form-grid">
+                            <div class="form-field form-field-full">
+                                <label for="prodCodigoBarras">Código de barras</label>
+                                <div class="barcode-row">
+                                    <input id="prodCodigoBarras" name="codigoBarras" type="text" inputmode="numeric" maxlength="14" pattern="[0-9]{8,14}" placeholder="Escanea o escribe el código (8 a 14 dígitos)" autocomplete="off">
+                                    <button type="button" class="btn btn-secondary" id="buscarBarcodeBtn">Buscar</button>
+                                </div>
+                                <small id="barcodeAyuda">
+                                    Escanea con el lector. Si el producto ya existe se suma al stock; si no,
+                                    buscamos sus datos en
+                                    <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>.
+                                </small>
+                            </div>
+                            <div class="form-field">
+                                <label for="prodCodigo">SKU (automático)</label>
+                                <input id="prodCodigo" name="codigo" type="text" maxlength="60" readonly placeholder="Se genera con el NIT de la empresa">
+                                <small id="skuAyuda">Se genera con el NIT de la empresa y el código de barras.</small>
+                            </div>
+                            <div class="form-field">
+                                <label for="prodNombre">Nombre *</label>
+                                <input id="prodNombre" name="nombre" type="text" maxlength="120" required autocomplete="off">
+                            </div>
+                            <div class="form-field form-field-full">
+                                <label for="prodCategoria">Categoría</label>
+                                <select id="prodCategoria" name="categoria">
+                                    <option value="">Sin categoría</option>
+                                </select>
+                            </div>
+                            <div class="form-field">
+                                <label for="prodCantidad">Cantidad *</label>
+                                <input id="prodCantidad" name="cantidad" type="number" min="0" step="0.01" value="0" required>
+                                <small>Si el producto ya existe, se suma al stock actual.</small>
+                            </div>
+                            <div class="form-field">
+                                <label for="prodUnidad">Unidad de medida *</label>
+                                <select id="prodUnidad" name="unidadMedida" required>
+                                    <option value="Unidad">Unidad</option>
+                                </select>
+                                <small id="unidadAyuda">Define cómo se mide el producto.</small>
+                            </div>
+                            <div class="form-field">
+                                <label for="prodPrecioCompra">Precio de compra</label>
+                                <input id="prodPrecioCompra" name="precioCompra" type="number" min="0" step="0.01" value="0">
+                            </div>
+                            <div class="form-field">
+                                <label for="prodPrecioVenta">Precio de venta</label>
+                                <input id="prodPrecioVenta" name="precioVenta" type="number" min="0" step="0.01" value="0">
+                            </div>
+                            <div class="form-field form-field-full">
+                                <label for="prodDescripcion">Descripción</label>
+                                <textarea id="prodDescripcion" name="descripcion" rows="2" maxlength="1000"></textarea>
+                            </div>
+                        </div>
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary" id="guardarProductoBtn">Guardar producto</button>
+                            <button type="button" class="btn btn-secondary" id="limpiarProductoBtn">Limpiar</button>
+                        </div>
+                        <p class="form-message" id="inventarioMensaje" role="status"></p>
+                    </form>
+                </div>
+
+                <div class="panel inventory-list-panel">
+                    <div class="panel-heading">
+                        <h3>Productos registrados</h3>
+                        <span class="count-pill" id="productCount">0</span>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="inventory-table">
+                            <thead>
+                                <tr>
+                                    <th>Código</th>
+                                    <th>Producto</th>
+                                    <th>Categoría</th>
+                                    <th>Stock</th>
+                                    <th>Precio venta</th>
+                                    <th>Estado</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="productosBody">
+                                <tr><td colspan="7" class="empty-row">Cargando productos...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Ventas -->
+        <section class="ventas-view" id="ventasView" hidden>
+            <div class="section-heading">
+                <div>
+                    <h2>Ventas</h2>
+                    <p>Registra una o varias ventas y el stock se descuenta automáticamente.</p>
+                </div>
+            </div>
+
+            <div class="stats-grid ventas-stats">
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div class="stat-icon red">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="stat-value" id="statVentasHoy">0</div>
+                    <div class="stat-label">Ventas hoy</div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div class="stat-icon orange">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="stat-value" id="statIngresosHoy">$0</div>
+                    <div class="stat-label">Ingresos hoy</div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div class="stat-icon purple">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/>
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="stat-value" id="statIngresosTotales">$0</div>
+                    <div class="stat-label">Ingresos totales</div>
+                </div>
+            </div>
+
+            <div class="ventas-layout">
+                <div class="panel venta-form-panel">
+                    <div class="panel-heading">
+                        <h3>Nueva venta</h3>
+                        <span class="count-pill" id="cartCount">0</span>
+                    </div>
+
+                    <div class="form-grid">
+                        <div class="form-field form-field-full">
+                            <label for="ventaProducto">Producto *</label>
+                            <select id="ventaProducto">
+                                <option value="">Selecciona un producto</option>
+                            </select>
+                            <small id="ventaStockAyuda">Elige un producto para ver el stock disponible.</small>
+                        </div>
+                        <div class="form-field">
+                            <label for="ventaCantidad">Cantidad *</label>
+                            <input id="ventaCantidad" type="number" min="0.01" step="1" value="1">
+                        </div>
+                        <div class="form-field">
+                            <label for="ventaPrecio">Precio unitario *</label>
+                            <input id="ventaPrecio" type="number" min="0" step="0.01" value="0">
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="button" class="btn btn-primary" id="agregarCarritoBtn">Agregar a la venta</button>
+                    </div>
+                    <p class="form-message" id="ventaMensaje" role="status"></p>
+
+                    <div class="table-wrap cart-wrap">
+                        <table class="inventory-table cart-table">
+                            <thead>
+                                <tr>
+                                    <th>Producto</th>
+                                    <th>Cantidad</th>
+                                    <th>Precio</th>
+                                    <th>Subtotal</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="carritoBody">
+                                <tr><td colspan="5" class="empty-row">La venta está vacía.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="cart-total">
+                        <span>Total de la venta</span>
+                        <strong id="carritoTotal">$0</strong>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="button" class="btn btn-primary" id="registrarVentaBtn" disabled>Registrar venta</button>
+                        <button type="button" class="btn btn-secondary" id="vaciarCarritoBtn" disabled>Vaciar</button>
+                    </div>
+                </div>
+
+                <div class="panel ventas-history-panel">
+                    <div class="panel-heading">
+                        <h3>Historial de ventas</h3>
+                        <span class="count-pill" id="ventasCount">0</span>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="inventory-table sales-table">
+                            <thead>
+                                <tr>
+                                    <th>Venta</th>
+                                    <th>Fecha</th>
+                                    <th>Productos</th>
+                                    <th>Total</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="ventasBody">
+                                <tr><td colspan="5" class="empty-row">Cargando ventas...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Reportes -->
+        <section class="reportes-view" id="reportesView" hidden>
+            <div class="section-heading reportes-heading">
+                <div>
+                    <h2>Reportes</h2>
+                    <p>Analiza tus ventas, descubre los productos más rentables y cómo se reparten tus ingresos.</p>
+                </div>
+                <div class="reportes-acciones">
+                    <div class="reportes-filtros" id="reportesFiltros" role="group" aria-label="Periodo del reporte">
+                        <button type="button" class="filtro-btn" data-dias="7">7 días</button>
+                        <button type="button" class="filtro-btn active" data-dias="30">30 días</button>
+                        <button type="button" class="filtro-btn" data-dias="90">90 días</button>
+                    </div>
+                    <button type="button" class="btn btn-primary reporte-generar-btn" id="generarReporteBtn">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-6m3 6V7m3 10v-3m3 3H6a2 2 0 01-2-2V5a2 2 0 012-2h9l5 5v9a2 2 0 01-2 2h-1z"/>
+                        </svg>
+                        <span id="generarReporteTexto">Generar reporte PDF</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="stats-grid reportes-stats">
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div class="stat-icon purple">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="stat-value" id="reporteIngresos">$0</div>
+                    <div class="stat-label">Ingresos del periodo</div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div class="stat-icon red">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="stat-value" id="reporteVentas">0</div>
+                    <div class="stat-label">Ventas del periodo</div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div class="stat-icon green">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8m0 0h-5m5 0v5"/>
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="stat-value" id="reporteGanancia">$0</div>
+                    <div class="stat-label">Ganancia neta</div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-header">
+                        <div class="stat-icon yellow">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="stat-value" id="reporteUnidades">0</div>
+                    <div class="stat-label">Unidades vendidas</div>
+                </div>
+            </div>
+
+            <div class="reportes-info-bar">
+                <div class="reportes-info-item">
+                    <span>Hoy</span>
+                    <strong id="reporteHoy">—</strong>
+                </div>
+                <div class="reportes-info-item">
+                    <span>Histórico</span>
+                    <strong id="reporteHistorico">—</strong>
+                </div>
+                <div class="reportes-info-item">
+                    <span>Margen neto</span>
+                    <strong id="reporteMargen">—</strong>
+                </div>
+                <p class="reportes-periodo" id="reportePeriodoTexto">Últimos 30 días</p>
+                <span class="reportes-estado" id="reporteEstado" role="status" aria-live="polite"></span>
+            </div>
+
+            <div class="reportes-grid">
+                <div class="panel chart-panel chart-wide">
+                    <div class="panel-heading">
+                        <h3>Ingresos por día</h3>
+                        <span class="chart-hint" id="reporteSerieTotal">—</span>
+                    </div>
+                    <div class="chart-canvas" id="reporteLineaChart">
+                        <p class="reporte-empty">Cargando reporte...</p>
+                    </div>
+                </div>
+
+                <div class="panel chart-panel">
+                    <div class="panel-heading">
+                        <h3>Productos más vendidos</h3>
+                        <span class="chart-hint">Por ingresos</span>
+                    </div>
+                    <div class="product-bars" id="reporteProductos">
+                        <p class="reporte-empty">Cargando reporte...</p>
+                    </div>
+                </div>
+
+                <div class="panel chart-panel">
+                    <div class="panel-heading">
+                        <h3>Ventas por categoría</h3>
+                        <span class="chart-hint">Por ingresos</span>
+                    </div>
+                    <div class="donut-layout" id="reporteCategorias">
+                        <p class="reporte-empty">Cargando reporte...</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Config modal -->
+    <div class="modal-overlay" id="configModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                    Configuración
+                </h2>
+                <button class="modal-close" id="closeModal">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="config-section">
+                    <h4>
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                        </svg>
+                        Perfil
+                    </h4>
+                    <div class="config-item">
+                        <div class="config-item-info">
+                            <div class="label">Nombre de usuario</div>
+                            <div class="desc" id="profileDesc">Admin · admin@invenplay.com</div>
+                        </div>
+                        <button class="btn btn-secondary" id="editarPerfilBtn" type="button">Editar</button>
+                    </div>
+
+                    <form class="config-form" id="perfilForm" novalidate>
+                        <div class="form-field">
+                            <label for="perfilNombre">Nombre</label>
+                            <input id="perfilNombre" name="nombre" type="text"
+                                   maxlength="120" autocomplete="organization"
+                                   placeholder="Nombre de la empresa" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="perfilCorreo">Correo electrónico</label>
+                            <input id="perfilCorreo" name="correo" type="email"
+                                   maxlength="120" autocomplete="email"
+                                   placeholder="correo@empresa.com" required>
+                        </div>
+                        <div class="config-form-actions">
+                            <button type="button" class="btn btn-secondary" data-cancelar="perfil">Cancelar</button>
+                            <button type="submit" class="btn btn-primary" id="guardarPerfilBtn">Guardar</button>
+                        </div>
+                    </form>
+                    <div class="config-message" id="perfilEstado" role="status"></div>
+                </div>
+
+                <div class="config-section">
+                    <h4>
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                        </svg>
+                        Seguridad
+                    </h4>
+                    <div class="config-item">
+                        <div class="config-item-info">
+                            <div class="label">Autenticación de dos factores</div>
+                            <div class="desc">Mayor seguridad en tu cuenta</div>
+                        </div>
+                        <label class="toggle">
+                            <input type="checkbox">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="config-item">
+                        <div class="config-item-info">
+                            <div class="label">Cambiar contraseña</div>
+                            <div class="desc">Actualiza tu contraseña de acceso</div>
+                        </div>
+                        <button class="btn btn-secondary" id="cambiarContrasenaBtn" type="button">Cambiar</button>
+                    </div>
+
+                    <form class="config-form" id="contrasenaForm" novalidate>
+                        <div class="form-field">
+                            <label for="contrasenaActual">Contraseña actual</label>
+                            <input id="contrasenaActual" name="contrasenaActual" type="password"
+                                   autocomplete="current-password" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="contrasenaNueva">Nueva contraseña</label>
+                            <input id="contrasenaNueva" name="contrasenaNueva" type="password"
+                                   minlength="6" autocomplete="new-password"
+                                   placeholder="Mínimo 6 caracteres" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="contrasenaConfirmar">Confirmar nueva contraseña</label>
+                            <input id="contrasenaConfirmar" name="contrasenaConfirmar" type="password"
+                                   autocomplete="new-password" required>
+                        </div>
+                        <div class="config-form-actions">
+                            <button type="button" class="btn btn-secondary" data-cancelar="contrasena">Cancelar</button>
+                            <button type="submit" class="btn btn-primary" id="guardarContrasenaBtn">Cambiar contraseña</button>
+                        </div>
+                    </form>
+                    <div class="config-message" id="contrasenaEstado" role="status"></div>
+                </div>
+
+                <div class="config-section">
+                    <h4>
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/>
+                        </svg>
+                        Tema de colores
+                    </h4>
+                    <p class="config-hint">Elige el tema del panel. Tu elección se guarda en este navegador.</p>
+                    <div class="theme-grid" id="themeGrid">
+                        <button type="button" class="theme-card active" data-theme="clasico"
+                                aria-pressed="true">
+                            <span class="theme-swatch theme-swatch-clasico"></span>
+                            <span>Clásico</span>
+                        </button>
+                        <button type="button" class="theme-card" data-theme="oceano"
+                                aria-pressed="false">
+                            <span class="theme-swatch theme-swatch-oceano"></span>
+                            <span>Océano</span>
+                        </button>
+                        <button type="button" class="theme-card" data-theme="bosque"
+                                aria-pressed="false">
+                            <span class="theme-swatch theme-swatch-bosque"></span>
+                            <span>Bosque</span>
+                        </button>
+                        <button type="button" class="theme-card" data-theme="atardecer"
+                                aria-pressed="false">
+                            <span class="theme-swatch theme-swatch-atardecer"></span>
+                            <span>Atardecer</span>
+                        </button>
+                        <button type="button" class="theme-card" data-theme="lavanda"
+                                aria-pressed="false">
+                            <span class="theme-swatch theme-swatch-lavanda"></span>
+                            <span>Lavanda</span>
+                        </button>
+                    </div>
+                    <div class="config-message" id="temaEstado" role="status"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" id="cancelConfig" type="button">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script src="js/dashboard.js?v=20261029-6"></script>
+</body>
+</html>

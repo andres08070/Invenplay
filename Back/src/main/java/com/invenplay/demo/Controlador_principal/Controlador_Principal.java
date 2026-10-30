@@ -1,0 +1,129 @@
+package com.invenplay.demo.Controlador_principal;
+
+
+import com.invenplay.demo.BD.CambioContrasenaRequest;
+import com.invenplay.demo.BD.PerfilRequest;
+import com.invenplay.demo.BD.ResumenInventarioDto;
+import com.invenplay.demo.BD.Usuario;
+import com.invenplay.demo.BD.UsuarioCredencialesDto;
+import com.invenplay.demo.Repositorio.RepositorioUsuario;
+import com.invenplay.demo.Servicio.EmpresaUtil;
+import com.invenplay.demo.Servicio.InventarioServicio;
+import com.invenplay.demo.Servicio.PerfilServicio;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+
+import org.springframework.beans.factory.annotation.Autowired; // 1. Importar Autowired
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/auth")
+public class Controlador_Principal {
+
+    // 2. Inyectar el repositorio correctamente
+    @Autowired
+    private RepositorioUsuario repositorioUsuario;
+
+    @Autowired
+    private InventarioServicio inventarioServicio;
+
+    @Autowired
+    private PerfilServicio perfilServicio;
+
+    @PostMapping("/login")
+    public ResponseEntity<?> login(@RequestBody Map<String, String> credentials) {
+
+        String email = credentials.get("email");
+        String password = credentials.get("password");
+        String rol = credentials.get("rol");
+
+        if (email == null || email.isBlank() || password == null || password.isBlank()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
+                Map.of("success", false, "message", "Correo y contraseña son obligatorios")
+            );
+        }
+
+        Optional<UsuarioCredencialesDto> usuario =
+                repositorioUsuario.findCorreoYContrasenaByCorreo(email);
+
+        // Un solo mensaje para ambos casos (correo no existe o contraseña incorrecta)
+        if (usuario.isEmpty() || !usuario.get().getContrasena().equals(password)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
+                Map.of("success", false, "message", "Correo o contraseña incorrectos")
+            );
+        }
+        if (!usuario.get().getRol().getNombre().equals(rol)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
+                Map.of("success", false, "message", "Rol no correspondiente")
+            );
+        }
+
+        Optional<Usuario> usuarioB =
+                repositorioUsuario.findByIdUsuario(usuario.get().getId());
+
+        Integer idUsuario = usuario.get().getId();
+
+        // Resumen del inventario que se muestra en el dashboard
+        ResumenInventarioDto resumen = inventarioServicio.obtenerResumen(idUsuario);
+
+        Map<String, Object> respuesta = new LinkedHashMap<>();
+        respuesta.put("success", true);
+        respuesta.put("message", "¡Inicio de sesión exitoso!");
+        String nit = usuarioB.map(Usuario::getNit).orElse("");
+
+        respuesta.put("idUsuario", idUsuario);
+        respuesta.put("nombre", usuarioB.map(Usuario::getNombreEmpresa).orElse(""));
+        respuesta.put("nit", nit);
+        respuesta.put("empresaPrefijo", EmpresaUtil.prefijo(nit, idUsuario));
+        respuesta.put("email", usuario.get().getCorreo());
+        respuesta.put("rol", usuario.get().getRol().getNombre());
+        respuesta.put("resumen", resumen);
+
+        return ResponseEntity.ok(respuesta);
+    }
+
+    /**
+     * Edita el nombre de la empresa y el correo del usuario.
+     */
+    @PutMapping("/perfil")
+    public ResponseEntity<?> actualizarPerfil(@RequestBody PerfilRequest solicitud) {
+        try {
+            Map<String, Object> perfil = perfilServicio.actualizarPerfil(solicitud);
+
+            Map<String, Object> respuesta = new LinkedHashMap<>();
+            respuesta.put("success", true);
+            respuesta.put("message", "Perfil actualizado correctamente");
+            respuesta.put("perfil", perfil);
+            return ResponseEntity.ok(respuesta);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
+                Map.of("success", false, "message", e.getMessage())
+            );
+        }
+    }
+
+    /**
+     * Cambia la contraseña verificando primero la contraseña actual.
+     */
+    @PutMapping("/contrasena")
+    public ResponseEntity<?> cambiarContrasena(
+            @RequestBody CambioContrasenaRequest solicitud) {
+        try {
+            perfilServicio.cambiarContrasena(solicitud);
+            return ResponseEntity.ok(
+                Map.of("success", true, "message", "Contraseña actualizada correctamente")
+            );
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
+                Map.of("success", false, "message", e.getMessage())
+            );
+        }
+    }
+}

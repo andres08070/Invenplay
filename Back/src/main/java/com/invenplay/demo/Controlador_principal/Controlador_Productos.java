@@ -1,0 +1,91 @@
+package com.invenplay.demo.Controlador_principal;
+
+import com.invenplay.demo.BD.Inventario;
+import com.invenplay.demo.BD.ProductoInventarioDto;
+import com.invenplay.demo.BD.ResultadoBarcodeDto;
+import com.invenplay.demo.Repositorio.RepositorioInventario;
+import com.invenplay.demo.Repositorio.RepositorioUsuario;
+import com.invenplay.demo.Servicio.BarcodeServicio;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Búsqueda de productos por código de barras para el formulario del dashboard.
+ */
+@RestController
+@RequestMapping("/api/productos")
+public class Controlador_Productos {
+
+    @Autowired
+    private RepositorioInventario repositorioInventario;
+
+    @Autowired
+    private RepositorioUsuario repositorioUsuario;
+
+    @Autowired
+    private BarcodeServicio barcodeServicio;
+
+    /**
+     * Busca primero en el inventario de la empresa y, si no existe,
+     * consulta Open Food Facts para sugerir nombre, marca y categoría.
+     */
+    @GetMapping("/buscar")
+    public ResponseEntity<?> buscar(@RequestParam String codigo,
+                                    @RequestParam Integer idUsuario) {
+
+        String codigoBarras = codigo == null ? "" : codigo.trim();
+
+        if (!codigoBarras.matches("\\d{8,14}")) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "success", false,
+                    "message", "El código de barras debe tener entre 8 y 14 dígitos"
+            ));
+        }
+
+        if (!repositorioUsuario.existsById(idUsuario)) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
+                    "success", false,
+                    "message", "Usuario no encontrado"
+            ));
+        }
+
+        Map<String, Object> respuesta = new LinkedHashMap<>();
+        respuesta.put("success", true);
+        respuesta.put("codigoBarras", codigoBarras);
+
+        // 1. Si el producto ya está en el inventario de la empresa, se repone.
+        Optional<Inventario> local = repositorioInventario
+                .findByUsuario_IdUsuarioAndCodigoBarrasIgnoreCase(idUsuario, codigoBarras);
+
+        if (local.isPresent()) {
+            respuesta.put("existe", true);
+            respuesta.put("encontrado", true);
+            respuesta.put("disponible", true);
+            respuesta.put("origen", "inventario");
+            respuesta.put("mensaje", "Este producto ya está registrado. Indica cuánta cantidad agregar.");
+            respuesta.put("producto", new ProductoInventarioDto(local.get()));
+            return ResponseEntity.ok(respuesta);
+        }
+
+        // 2. Si no está, se consulta Open Food Facts (con caché local).
+        ResultadoBarcodeDto externo = barcodeServicio.buscar(codigoBarras);
+
+        respuesta.put("existe", false);
+        respuesta.put("encontrado", externo.isEncontrado());
+        respuesta.put("disponible", externo.isDisponible());
+        respuesta.put("origen", externo.getOrigen());
+        respuesta.put("mensaje", externo.getMensaje());
+        respuesta.put("sugerencia", externo.getSugerencia());
+
+        return ResponseEntity.ok(respuesta);
+    }
+}

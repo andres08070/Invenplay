@@ -1,0 +1,249 @@
+package com.invenplay.demo.Servicio;
+
+
+import com.invenplay.demo.BD.Estado;
+import com.invenplay.demo.BD.Inventario;
+import com.invenplay.demo.BD.ResumenVentasDto;
+import com.invenplay.demo.BD.UnidadMedida;
+import com.invenplay.demo.BD.Usuario;
+import com.invenplay.demo.BD.Venta;
+import com.invenplay.demo.BD.VentaDetalle;
+import com.invenplay.demo.BD.VentaItemRequest;
+import com.invenplay.demo.BD.VentaRequest;
+import com.invenplay.demo.Repositorio.RepositorioEstado;
+import com.invenplay.demo.Repositorio.RepositorioInventario;
+import com.invenplay.demo.Repositorio.RepositorioUnidadMedida;
+import com.invenplay.demo.Repositorio.RepositorioUsuario;
+import com.invenplay.demo.Repositorio.RepositorioVenta;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.util.List;
+
+@Service
+public class VentaServicio {
+
+    private static final BigDecimal CANTIDAD_MAXIMA = new BigDecimal("999999999.99");
+
+    @Autowired
+    private RepositorioVenta repositorioVenta;
+
+    @Autowired
+    private RepositorioInventario repositorioInventario;
+
+    @Autowired
+    private RepositorioUsuario repositorioUsuario;
+
+    @Autowired
+    private RepositorioEstado repositorioEstado;
+
+    @Autowired
+    private RepositorioUnidadMedida repositorioUnidadMedida;
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    /**
+     * Últimas 50 ventas de la empresa, de la más reciente a la más antigua.
+     */
+    @Transactional(readOnly = true)
+    public List<Venta> listarVentas(Integer idUsuario) {
+        return repositorioVenta.findTop50ByUsuario_IdUsuarioOrderByFechaDesc(idUsuario);
+    }
+
+    /**
+     * Totales del día y acumulados históricos de la empresa.
+     */
+    public ResumenVentasDto obtenerResumen(Integer idUsuario) {
+
+        ZoneId zona = ZoneId.systemDefault();
+        LocalDate hoy = LocalDate.now(zona);
+        OffsetDateTime inicioDia = hoy.atStartOfDay(zona).toOffsetDateTime();
+        OffsetDateTime finDia = hoy.plusDays(1).atStartOfDay(zona).toOffsetDateTime();
+
+        long ventasHoy = repositorioVenta
+                .countByUsuario_IdUsuarioAndFechaGreaterThanEqualAndFechaLessThan(
+                        idUsuario, inicioDia, finDia);
+
+        BigDecimal ingresosHoy = repositorioVenta
+                .sumarTotalEntre(idUsuario, inicioDia, finDia);
+
+        BigDecimal ingresosTotales = repositorioVenta.sumarTotal(idUsuario);
+
+        return new ResumenVentasDto(ventasHoy, ingresosHoy, ingresosTotales);
+    }
+
+    /**
+     * Registra una venta completa: valida usuario, stock, unidad y precios,
+     * descuenta el inventario y guarda la cabecera con sus líneas.
+     *
+     * @throws IllegalArgumentException con un mensaje listo para mostrar al
+     *                                  usuario cuando la venta no es válida.
+     */
+    @Transactional
+    public Venta registrar(VentaRequest request) {
+
+        if (request == null || request.getIdUsuario() == null) {
+            throw new IllegalArgumentException("El usuario es obligatorio");
+        }
+
+        List<VentaItemRequest> items = request.getItems();
+
+        if (items == null || items.isEmpty()) {
+            throw new IllegalArgumentException("Agrega al menos un producto a la venta");
+        }
+        if (items.size() > 100) {
+            throw new IllegalArgumentException("Una venta admite máximo 100 productos");
+        }
+
+        Usuario usuario = repositorioUsuario.findByIdUsuario(request.getIdUsuario())
+                .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado"));
+
+        // Los productos se cargan dentro de la misma transacción para que dos
+        // líneas del mismo producto compartan el stock ya descontado.
+        Integer idUsuario = usuario.getIdUsuario();
+        Venta venta = new Venta();
+        venta.setUsuario(usuario);
+        venta.setFecha(OffsetDateTime.now());
+        BigDecimal total = BigDecimal.ZERO;
+
+        for (VentaItemRequest item : items) {
+
+            if (item == null || item.getIdProducto() == null) {
+                throw new IllegalArgumentException("Cada producto debe tener un identificador");
+            }
+
+            Inventario producto = repositorioInventario.findById(item.getIdProducto())
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Uno de los productos ya no existe en el inventario"));
+
+            if (!producto.getUsuario().getIdUsuario().equals(idUsuario)) {
+                throw new IllegalArgumentException(
+                        "El producto \"" + producto.getNombre() + "\" no pertenece a tu empresa");
+            }
+
+            String estado = producto.getEstado() != null
+                    ? producto.getEstado().getNombre()
+                    : "";
+
+            if (estado.equalsIgnoreCase("Inactivo")
+                    || estado.equalsIgnoreCase("Descontinuado")) {
+                throw new IllegalArgumentException("El producto \"" + producto.getNombre()
+                        + "\" está " + estado.toLowerCase() + " y no se puede vender");
+            }
+
+            BigDecimal cantidad = item.getCantidad();
+
+            if (cantidad == null || cantidad.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new IllegalArgumentException(
+                        "La cantidad de \"" + producto.getNombre() + "\" debe ser mayor a cero");
+            }
+            if (cantidad.compareTo(CANTIDAD_MAXIMA) > 0) {
+                throw new IllegalArgumentException(
+                        "La cantidad de \"" + producto.getNombre() + "\" es demasiado grande");
+            }
+            if (cantidad.stripTrailingZeros().scale() > 2) {
+                throw new IllegalArgumentException(
+                        "La cantidad de \"" + producto.getNombre() + "\" admite máximo 2 decimales");
+            }
+
+            UnidadMedida unidad = repositorioUnidadMedida
+                    .findByNombreIgnoreCase(producto.getUnidadMedida())
+                    .orElse(null);
+
+            if (unidad != null && !unidad.isPermiteDecimales()
+                    && tieneDecimales(cantidad)) {
+                throw new IllegalArgumentException("La unidad \"" + unidad.getNombre()
+                        + "\" no admite decimales. Vende una cantidad entera de \""
+                        + producto.getNombre() + "\"");
+            }
+
+            BigDecimal stock = producto.getCantidad() != null
+                    ? producto.getCantidad()
+                    : BigDecimal.ZERO;
+
+            if (cantidad.compareTo(stock) > 0) {
+                throw new IllegalArgumentException("No hay stock suficiente de \""
+                        + producto.getNombre() + "\". Disponible: "
+                        + formatearCantidad(stock) + " " + producto.getUnidadMedida());
+            }
+
+            // Si no se envía precio, se usa el precio de venta del producto.
+            BigDecimal precio = item.getPrecioUnitario() != null
+                    ? item.getPrecioUnitario()
+                    : producto.getPrecioVenta();
+
+            if (precio == null) {
+                precio = BigDecimal.ZERO;
+            }
+            if (precio.compareTo(BigDecimal.ZERO) < 0) {
+                throw new IllegalArgumentException(
+                        "El precio de \"" + producto.getNombre() + "\" no puede ser negativo");
+            }
+
+            precio = precio.setScale(2, RoundingMode.HALF_UP);
+            BigDecimal subtotal = precio.multiply(cantidad).setScale(2, RoundingMode.HALF_UP);
+
+            BigDecimal costo = producto.getPrecioCompra() != null
+                    ? producto.getPrecioCompra()
+                    : BigDecimal.ZERO;
+
+            VentaDetalle detalle = new VentaDetalle();
+            detalle.setProducto(producto);
+            detalle.setCodigo(producto.getCodigo());
+            detalle.setNombre(producto.getNombre());
+            detalle.setUnidadMedida(producto.getUnidadMedida());
+            detalle.setCategoria(producto.getCategoria());
+            detalle.setCantidad(cantidad);
+            detalle.setPrecioUnitario(precio);
+            detalle.setCostoUnitario(costo.setScale(2, RoundingMode.HALF_UP));
+            detalle.setSubtotal(subtotal);
+            venta.agregarDetalle(detalle);
+
+            // Descuenta el stock y actualiza el estado del producto
+            BigDecimal nuevoStock = stock.subtract(cantidad);
+            producto.setCantidad(nuevoStock);
+
+            if (nuevoStock.compareTo(BigDecimal.ZERO) == 0) {
+                producto.setEstado(obtenerEstado("Agotado"));
+            } else if (estado.equalsIgnoreCase("Agotado")) {
+                producto.setEstado(obtenerEstado("Activo"));
+            }
+
+            total = total.add(subtotal);
+        }
+
+        venta.setTotal(total.setScale(2, RoundingMode.HALF_UP));
+
+        // El trigger de auditoría registra los cambios de stock con el usuario
+        // que realizó la venta.
+        entityManager.createNativeQuery(
+                        "SELECT set_config('app.id_usuario_actual', :id, true)")
+                .setParameter("id", String.valueOf(idUsuario))
+                .getSingleResult();
+
+        return repositorioVenta.saveAndFlush(venta);
+    }
+
+    private Estado obtenerEstado(String nombre) {
+        return repositorioEstado.findByNombreIgnoreCase(nombre)
+                .orElseThrow(() -> new IllegalStateException(
+                        "No existe el estado '" + nombre + "' en la base de datos"));
+    }
+
+    private boolean tieneDecimales(BigDecimal cantidad) {
+        return cantidad.stripTrailingZeros().scale() > 0;
+    }
+
+    private String formatearCantidad(BigDecimal cantidad) {
+        return cantidad.stripTrailingZeros().toPlainString().replace('.', ',');
+    }
+}
