@@ -25,7 +25,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/**", "/api/inventario/**",
                                  "/api/productos/**", "/api/categorias",
                                  "/api/unidades", "/api/ventas/**",
-                                 "/api/reportes/**").permitAll()
+                                 "/api/reportes/**", "/api/admin/**").permitAll()
                 .anyRequest().authenticated()
             );
 

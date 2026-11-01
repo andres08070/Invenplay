@@ -42,6 +42,9 @@ public class Usuario {
     @Column(name = "fecha_registro", insertable = false, updatable = false)
     private OffsetDateTime fechaRegistro;
 
+    @Column(name = "fecha_fin_suscripcion")
+    private OffsetDateTime fechaFinSuscripcion;
+
     public Usuario() {
     }
 
@@ -119,5 +122,13 @@ public class Usuario {
 
     public OffsetDateTime getFechaRegistro() {
         return fechaRegistro;
+    }
+
+    public OffsetDateTime getFechaFinSuscripcion() {
+        return fechaFinSuscripcion;
+    }
+
+    public void setFechaFinSuscripcion(OffsetDateTime fechaFinSuscripcion) {
+        this.fechaFinSuscripcion = fechaFinSuscripcion;
     }
 }

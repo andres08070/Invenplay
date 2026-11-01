@@ -10,6 +10,7 @@ import com.invenplay.demo.Repositorio.RepositorioUsuario;
 import com.invenplay.demo.Servicio.EmpresaUtil;
 import com.invenplay.demo.Servicio.InventarioServicio;
 import com.invenplay.demo.Servicio.PerfilServicio;
+import com.invenplay.demo.Servicio.RecuperacionServicio;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -17,6 +18,8 @@ import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired; // 1. Importar Autowired
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -36,6 +39,9 @@ public class Controlador_Principal {
 
     @Autowired
     private PerfilServicio perfilServicio;
+
+    @Autowired
+    private RecuperacionServicio recuperacionServicio;
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody Map<String, String> credentials) {
@@ -84,7 +90,41 @@ public class Controlador_Principal {
         respuesta.put("empresaPrefijo", EmpresaUtil.prefijo(nit, idUsuario));
         respuesta.put("email", usuario.get().getCorreo());
         respuesta.put("rol", usuario.get().getRol().getNombre());
+
+        // Fecha de fin de suscripción. El frontend la usa para mostrar el
+        // tiempo restante y bloquear las secciones cuando llega a 0.
+        String fechaFinSuscripcion = usuarioB
+                .map(Usuario::getFechaFinSuscripcion)
+                .map(fecha -> fecha.toString())
+                .orElse(null);
+
+        respuesta.put("fechaExpiracion", fechaFinSuscripcion);
         respuesta.put("resumen", resumen);
+
+        return ResponseEntity.ok(respuesta);
+    }
+
+    /**
+     * Devuelve la fecha de fin de suscripción del usuario para que el
+     * dashboard pueda mostrar el tiempo restante y bloquear las secciones
+     * cuando llegue a 0, incluso si la suscripción se renueva sin re-login.
+     */
+    @GetMapping("/suscripcion/{idUsuario}")
+    public ResponseEntity<?> obtenerSuscripcion(@PathVariable Integer idUsuario) {
+        Optional<Usuario> usuario = repositorioUsuario.findByIdUsuario(idUsuario);
+
+        if (usuario.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                Map.of("success", false, "message", "Usuario no encontrado")
+            );
+        }
+
+        Usuario datos = usuario.get();
+        Map<String, Object> respuesta = new LinkedHashMap<>();
+        respuesta.put("success", true);
+        respuesta.put("fechaExpiracion", datos.getFechaFinSuscripcion() != null
+                ? datos.getFechaFinSuscripcion().toString()
+                : null);
 
         return ResponseEntity.ok(respuesta);
     }
@@ -126,4 +166,36 @@ public class Controlador_Principal {
             );
         }
     }
+
+    @PostMapping("/recuperar")
+    public ResponseEntity<?> recuperar(@RequestBody Map<String, String> body) {
+        String correo = body.get("correo");
+        try {
+            recuperacionServicio.enviarRecuperacion(correo);
+            return ResponseEntity.ok(
+                Map.of("success", true, "message", "Si el correo existe te enviaremos un enlace para restablecer tu contraseña")
+            );
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(
+                Map.of("success", false, "message", e.getMessage())
+            );
+        }
+    }
+
+    @PostMapping("/restablecer")
+    public ResponseEntity<?> restablecer(@RequestBody Map<String, String> body) {
+        String token = body.get("token");
+        String nuevaContrasena = body.get("nuevaContrasena");
+        try {
+            recuperacionServicio.restablecer(token, nuevaContrasena);
+            return ResponseEntity.ok(
+                Map.of("success", true, "message", "Contraseña restablecida correctamente")
+            );
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(
+                Map.of("success", false, "message", e.getMessage())
+            );
+        }
+    }
 }
+

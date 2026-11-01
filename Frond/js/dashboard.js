@@ -336,6 +336,142 @@ if (themeGrid) {
 // El script del <head> ya aplicó el tema; aquí se marca la tarjeta activa
 aplicarTema(temaGuardado(), false);
 
+let suscripcionExpirada = false;
+const CLAVE_SUSCRIPCION = 'subscriptionFechaFin';
+
+function formatearRestanteSuscripcion(fechaFin) {
+    if (!fechaFin) return '--';
+    const fin = new Date(fechaFin).getTime();
+    const ahora = Date.now();
+    const diff = fin - ahora;
+    if (diff <= 0) {
+        return '0d 0h 0m';
+    }
+    const totalMinutos = Math.floor(diff / 60000);
+    const dias = Math.floor(totalMinutos / (60 * 24));
+    const horas = Math.floor((totalMinutos % (60 * 24)) / 60);
+    const minutos = totalMinutos % 60;
+    return `${dias}d ${horas}h ${minutos}m`;
+}
+
+// Devuelve la fecha de fin en milisegundos, o null si no hay una válida
+function obtenerFinSuscripcion() {
+    const valor = localStorage.getItem(CLAVE_SUSCRIPCION);
+    if (!valor) return null;
+
+    const fin = new Date(valor).getTime();
+    return Number.isNaN(fin) ? null : fin;
+}
+
+function esAdministrador() {
+    return (localStorage.getItem('userRole') || 'Usuario') === 'Administrador';
+}
+
+function mostrarAvisoSuscripcion(visible) {
+    const aviso = document.getElementById('subscriptionLock');
+    if (aviso) aviso.hidden = !visible;
+}
+
+// Vuelve a habilitar las secciones cuando la suscripción recupera tiempo
+function desbloquearPorSuscripcion() {
+    suscripcionExpirada = false;
+
+    document.querySelectorAll('.sidebar-menu a[data-section].locked').forEach(link => {
+        link.classList.remove('locked');
+        link.removeAttribute('aria-disabled');
+        link.removeAttribute('title');
+    });
+
+    mostrarAvisoSuscripcion(false);
+}
+
+function bloquearPorSuscripcion() {
+    if (esAdministrador()) return;
+
+    suscripcionExpirada = true;
+
+    document.querySelectorAll('.sidebar-menu a[data-section]').forEach(link => {
+        if (link.dataset.section === 'dashboard') return;
+
+        link.classList.add('locked');
+        link.setAttribute('aria-disabled', 'true');
+        link.title = 'Tu suscripción terminó. Renueva para usar esta sección.';
+    });
+
+    mostrarAvisoSuscripcion(true);
+
+    // Si el usuario estaba en otra sección, se regresa al inicio
+    const activa = document.querySelector('.sidebar-menu a[data-section].active');
+    if (!activa || activa.dataset.section !== 'dashboard') {
+        mostrarVista('dashboard');
+    }
+}
+
+function actualizarSuscripcion() {
+    const subscriptionTime = document.getElementById('subscriptionTime');
+
+    if (esAdministrador()) {
+        if (subscriptionTime) subscriptionTime.textContent = 'Sin límite';
+        desbloquearPorSuscripcion();
+        return;
+    }
+
+    const valor = localStorage.getItem(CLAVE_SUSCRIPCION);
+    const fin = obtenerFinSuscripcion();
+
+    if (fin === null) {
+        if (subscriptionTime) subscriptionTime.textContent = '--';
+        desbloquearPorSuscripcion();
+        return;
+    }
+
+    if (subscriptionTime) {
+        subscriptionTime.textContent = formatearRestanteSuscripcion(valor);
+    }
+
+    if (fin - Date.now() <= 0) {
+        bloquearPorSuscripcion();
+    } else {
+        desbloquearPorSuscripcion();
+    }
+}
+
+// Consulta la fecha real en el backend para detectar renovaciones sin re-login
+async function sincronizarSuscripcion() {
+    const idUsuario = Number(localStorage.getItem('userId')) || null;
+
+    if (idUsuario) {
+        try {
+            const respuesta = await fetch(`${BASE_URL}/api/auth/suscripcion/${idUsuario}`);
+
+            if (respuesta.ok) {
+                const datos = await respuesta.json();
+
+                if (datos.fechaExpiracion) {
+                    localStorage.setItem(CLAVE_SUSCRIPCION, datos.fechaExpiracion);
+                } else {
+                    localStorage.removeItem(CLAVE_SUSCRIPCION);
+                }
+            }
+        } catch (error) {
+            console.error('No se pudo consultar la suscripción:', error);
+        }
+    }
+
+    actualizarSuscripcion();
+}
+
+// Revisa la suscripción cada 15 segundos para bloquear o desbloquear a tiempo
+setInterval(actualizarSuscripcion, 15000);
+
+// Sincroniza con la base de datos cada minuto para detectar renovaciones
+setInterval(sincronizarSuscripcion, 60000);
+
+// Si la suscripción se renueva en otra pestaña, se aplica al instante
+window.addEventListener('storage', (e) => {
+    if (e.key === CLAVE_SUSCRIPCION) actualizarSuscripcion();
+});
+
 /* -------------------------------------------------------------
    3. NAVEGACIÓN DEL SIDEBAR
    Cambia entre la vista general y la sección de inventario.
@@ -347,6 +483,12 @@ const reportesView = document.getElementById('reportesView');
 const menuLinks = document.querySelectorAll('.sidebar-menu a[data-section]');
 
 function mostrarVista(nombre) {
+    // Con la suscripción en 0 solo se permite la vista de inicio
+    if (suscripcionExpirada && nombre !== 'dashboard') {
+        bloquearPorSuscripcion();
+        return;
+    }
+
     const vistas = {
         dashboard: dashboardView,
         inventario: inventarioView,
@@ -462,11 +604,10 @@ function getInitials(name, email) {
     return (parts[0] || 'IP').slice(0, 2).toUpperCase();
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
     const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
     const userEmail = localStorage.getItem('userEmail');
 
-    // Sin sesión válida: de vuelta al login
     if (!isLoggedIn || !userEmail) {
         window.location.replace('Index.html');
         return;
@@ -477,27 +618,40 @@ document.addEventListener('DOMContentLoaded', () => {
     const displayName = getDisplayName(userName, userEmail);
 
     idUsuarioActual = Number(localStorage.getItem('userId')) || null;
-    actualizarSkuPreview();
 
-    // Pinta los datos reales en el header y en el modal de perfil
-    document.getElementById('userName').textContent = displayName;
-    document.getElementById('userRole').textContent = userRole;
-    document.getElementById('userAvatar').textContent = getInitials(displayName, userEmail);
-    document.getElementById('welcomeTitle').textContent = `¡Bienvenido, ${displayName}!`;
-    document.getElementById('profileDesc').textContent = `${displayName} · ${userEmail}`;
+    const userNameEl = document.getElementById('userName');
+    const userRoleEl = document.getElementById('userRole');
+    const userAvatarEl = document.getElementById('userAvatar');
+    const welcomeTitleEl = document.getElementById('welcomeTitle');
+    const profileDescEl = document.getElementById('profileDesc');
 
-    // Pinta el resumen guardado en el login (mientras llega el actualizado)
+    const adminLinkItem = document.getElementById('adminLinkItem');
+    if (adminLinkItem) adminLinkItem.hidden = userRole !== 'Administrador';
+
+    if (userNameEl) userNameEl.textContent = displayName;
+    if (userRoleEl) userRoleEl.textContent = userRole;
+    if (userAvatarEl) userAvatarEl.textContent = getInitials(displayName, userEmail);
+    if (welcomeTitleEl) welcomeTitleEl.textContent = `¡Bienvenido, ${displayName}!`;
+    if (profileDescEl) profileDescEl.textContent = `${displayName} · ${userEmail}`;
+
+    await sincronizarSuscripcion();
+    if (suscripcionExpirada) {
+        bloquearPorSuscripcion();
+        return;
+    }
+
+    if (typeof actualizarSkuPreview === 'function') {
+        actualizarSkuPreview();
+    }
+
     pintarResumen({
         totalProductos: Number(localStorage.getItem('inventoryTotalProductos')) || 0,
         stockBajo: Number(localStorage.getItem('inventoryStockBajo')) || 0,
         movimientosHoy: Number(localStorage.getItem('inventoryMovimientosHoy')) || 0
     });
 
-    // Carga los catálogos del formulario
     cargarCategorias();
     cargarUnidades();
-
-    // Consulta el inventario real para actualizar tarjetas y tabla
     cargarInventario();
 });
 
@@ -1023,9 +1177,15 @@ function pintarProductos(productos) {
     });
 }
 
-function crearCelda(texto) {
+function crearCelda(texto, etiqueta) {
     const celda = document.createElement('td');
     celda.textContent = texto;
+
+    // Se usa como etiqueta cuando la tabla se muestra como tarjetas en móvil
+    if (etiqueta) {
+        celda.dataset.label = etiqueta;
+    }
+
     return celda;
 }
 
@@ -1165,8 +1325,17 @@ productoForm.addEventListener('submit', async (e) => {
 let carrito = [];
 let ventasActuales = [];
 let productoVentaActual = null;
+let ventaResultadosActuales = [];
+let ventaIndiceActivo = -1;
 
 const ventaProductoSelect = document.getElementById('ventaProducto');
+const ventaBusquedaInput = document.getElementById('ventaProductoBusqueda');
+const ventaCategoriaFiltro = document.getElementById('ventaCategoriaFiltro');
+const ventaBusquedaLimpiar = document.getElementById('ventaBusquedaLimpiar');
+const ventaResultados = document.getElementById('ventaProductoResultados');
+const ventaSeleccionado = document.getElementById('ventaProductoSeleccionado');
+const ventaSeleccionadoNombre = document.getElementById('ventaProductoSeleccionadoNombre');
+const ventaQuitarSeleccionBtn = document.getElementById('ventaProductoQuitar');
 const ventaCantidadInput = document.getElementById('ventaCantidad');
 const ventaPrecioInput = document.getElementById('ventaPrecio');
 const ventaStockAyuda = document.getElementById('ventaStockAyuda');
@@ -1195,12 +1364,164 @@ function mostrarMensajeVenta(texto, tipo = 'success') {
     ventaMensaje.className = 'form-message ' + tipo;
 }
 
-// Llena el desplegable de productos disponibles para vender
+// Normaliza el texto para que la búsqueda ignore mayúsculas y tildes
+function normalizarBusqueda(texto) {
+    return String(texto || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+}
+
+function productosVentaDisponibles() {
+    return productosActuales.filter(productoVendible);
+}
+
+// Productos que coinciden con el texto y la categoría elegida
+function filtrarProductosVenta() {
+    const consulta = normalizarBusqueda(ventaBusquedaInput.value);
+    const categoria = ventaCategoriaFiltro.value;
+
+    return productosVentaDisponibles().filter(producto => {
+        if (categoria && (producto.categoria || '') !== categoria) {
+            return false;
+        }
+
+        if (!consulta) return true;
+
+        return normalizarBusqueda(producto.nombre).includes(consulta)
+            || normalizarBusqueda(producto.codigo).includes(consulta)
+            || normalizarBusqueda(producto.codigoBarras).includes(consulta);
+    });
+}
+
+// Llena el filtro con las categorías que tienen productos vendibles
+function pintarCategoriasVenta() {
+    const actual = ventaCategoriaFiltro.value;
+
+    const categorias = [...new Set(
+        productosVentaDisponibles()
+            .map(producto => (producto.categoria || '').trim())
+            .filter(Boolean)
+    )].sort((a, b) => a.localeCompare(b, 'es'));
+
+    ventaCategoriaFiltro.innerHTML = '';
+    ventaCategoriaFiltro.appendChild(new Option('Todas las categorías', ''));
+
+    categorias.forEach(categoria => {
+        ventaCategoriaFiltro.appendChild(new Option(categoria, categoria));
+    });
+
+    ventaCategoriaFiltro.value = categorias.includes(actual) ? actual : '';
+}
+
+// Pinta los resultados del buscador de productos
+function pintarResultadosVenta() {
+    ventaResultadosActuales = filtrarProductosVenta();
+    ventaIndiceActivo = -1;
+    ventaResultados.innerHTML = '';
+
+    if (productosVentaDisponibles().length === 0) {
+        const vacio = document.createElement('li');
+        vacio.className = 'product-result-empty';
+        vacio.textContent = 'No hay productos con stock disponible. Repón inventario para poder vender.';
+        ventaResultados.appendChild(vacio);
+        return;
+    }
+
+    if (ventaResultadosActuales.length === 0) {
+        const vacio = document.createElement('li');
+        vacio.className = 'product-result-empty';
+        vacio.textContent = 'No hay productos que coincidan con la búsqueda.';
+        ventaResultados.appendChild(vacio);
+        return;
+    }
+
+    ventaResultadosActuales.forEach((producto, indice) => {
+        const item = document.createElement('li');
+        item.className = 'product-result';
+        item.id = `ventaProductoOpcion-${producto.idProducto}`;
+        item.dataset.id = producto.idProducto;
+        item.dataset.indice = indice;
+        item.setAttribute('role', 'option');
+
+        const principal = document.createElement('span');
+        principal.className = 'product-result-main';
+
+        const nombre = document.createElement('strong');
+        nombre.textContent = producto.nombre;
+
+        const meta = document.createElement('span');
+        meta.className = 'product-result-meta';
+        meta.textContent = [producto.codigo, producto.categoria]
+            .filter(Boolean)
+            .join(' · ');
+
+        principal.append(nombre, meta);
+
+        const lateral = document.createElement('span');
+        lateral.className = 'product-result-side';
+
+        const precio = document.createElement('span');
+        precio.className = 'product-result-price';
+        precio.textContent = formatearMoneda(producto.precioVenta);
+
+        const stock = document.createElement('span');
+        stock.className = 'product-result-stock';
+        stock.textContent = `${formatearCantidad(producto.cantidad)} `
+            + abreviaturaUnidad(producto.unidadMedida);
+
+        lateral.append(precio, stock);
+        item.append(principal, lateral);
+
+        item.addEventListener('click', () => elegirProductoVenta(producto.idProducto));
+        ventaResultados.appendChild(item);
+    });
+}
+
+function abrirResultadosVenta() {
+    ventaResultados.hidden = false;
+    ventaBusquedaInput.setAttribute('aria-expanded', 'true');
+}
+
+function cerrarResultadosVenta() {
+    ventaResultados.hidden = true;
+    ventaBusquedaInput.setAttribute('aria-expanded', 'false');
+    ventaBusquedaInput.removeAttribute('aria-activedescendant');
+    ventaIndiceActivo = -1;
+}
+
+function marcarOpcionVentaActiva(opciones) {
+    opciones.forEach((opcion, indice) => {
+        opcion.classList.toggle('active', indice === ventaIndiceActivo);
+    });
+
+    const activa = opciones[ventaIndiceActivo];
+
+    if (activa) {
+        activa.scrollIntoView({ block: 'nearest' });
+        ventaBusquedaInput.setAttribute('aria-activedescendant', activa.id);
+    } else {
+        ventaBusquedaInput.removeAttribute('aria-activedescendant');
+    }
+}
+
+// Selecciona un producto desde el buscador
+function elegirProductoVenta(id) {
+    ventaProductoSelect.value = String(id);
+    seleccionarProductoVenta(id);
+    ventaBusquedaInput.value = '';
+    ventaBusquedaLimpiar.hidden = true;
+    cerrarResultadosVenta();
+    ventaCantidadInput.focus();
+}
+
+// Llena el desplegable oculto y el buscador con los productos disponibles
 function pintarProductosVenta() {
     const seleccionado = ventaProductoSelect.value
         || (productoVentaActual ? String(productoVentaActual.idProducto) : '');
 
-    const vendibles = productosActuales.filter(productoVendible);
+    const vendibles = productosVentaDisponibles();
 
     ventaProductoSelect.innerHTML = '';
     ventaProductoSelect.appendChild(new Option('Selecciona un producto', ''));
@@ -1213,14 +1534,15 @@ function pintarProductosVenta() {
         ventaProductoSelect.appendChild(opcion);
     });
 
+    pintarCategoriasVenta();
+    pintarResultadosVenta();
+
     if (seleccionado && vendibles.some(producto => String(producto.idProducto) === seleccionado)) {
         ventaProductoSelect.value = seleccionado;
         seleccionarProductoVenta(seleccionado, false);
     } else {
         ventaProductoSelect.value = '';
-        productoVentaActual = null;
-        ventaPrecioInput.value = 0;
-        ventaCantidadInput.step = '1';
+        seleccionarProductoVenta('', false);
         ventaStockAyuda.textContent = vendibles.length
             ? 'Elige un producto para ver el stock disponible.'
             : 'No hay productos con stock disponible. Repón inventario para poder vender.';
@@ -1238,6 +1560,8 @@ function seleccionarProductoVenta(id, reiniciarCantidad = true) {
         ventaPrecioInput.value = 0;
         ventaCantidadInput.step = '1';
         ventaStockAyuda.textContent = 'Elige un producto para ver el stock disponible.';
+        ventaSeleccionado.hidden = true;
+        ventaSeleccionadoNombre.textContent = '';
         return;
     }
 
@@ -1245,6 +1569,8 @@ function seleccionarProductoVenta(id, reiniciarCantidad = true) {
     const admiteDecimales = unidad ? unidad.permiteDecimales : false;
     const stock = Number(producto.cantidad) || 0;
 
+    ventaSeleccionado.hidden = false;
+    ventaSeleccionadoNombre.textContent = `${producto.nombre} · ${producto.codigo}`;
     ventaCantidadInput.step = admiteDecimales ? '0.01' : '1';
     ventaPrecioInput.value = Number(producto.precioVenta) || 0;
     ventaStockAyuda.textContent = `Stock disponible: ${formatearCantidad(stock)} `
@@ -1264,7 +1590,7 @@ function agregarAlCarrito() {
 
     if (!productoVentaActual) {
         mostrarMensajeVenta('Selecciona un producto para agregarlo a la venta.', 'error');
-        ventaProductoSelect.focus();
+        ventaBusquedaInput.focus();
         return;
     }
 
@@ -1357,6 +1683,7 @@ function pintarCarrito() {
             const fila = document.createElement('tr');
 
             const celdaProducto = document.createElement('td');
+            celdaProducto.dataset.label = 'Producto';
             const nombre = document.createElement('span');
             nombre.className = 'cart-product';
             nombre.textContent = item.nombre;
@@ -1368,13 +1695,14 @@ function pintarCarrito() {
             fila.appendChild(celdaProducto);
 
             fila.appendChild(crearCelda(
-                `${formatearCantidad(item.cantidad)} ${abreviaturaUnidad(item.unidadMedida)}`
+                `${formatearCantidad(item.cantidad)} ${abreviaturaUnidad(item.unidadMedida)}`,
+                'Cantidad'
             ));
-            fila.appendChild(crearCelda(formatearMoneda(item.precioUnitario)));
+            fila.appendChild(crearCelda(formatearMoneda(item.precioUnitario), 'Precio'));
 
             const subtotal = item.cantidad * item.precioUnitario;
             total += subtotal;
-            fila.appendChild(crearCelda(formatearMoneda(subtotal)));
+            fila.appendChild(crearCelda(formatearMoneda(subtotal), 'Subtotal'));
 
             const celdaAccion = document.createElement('td');
             const boton = document.createElement('button');
@@ -1524,13 +1852,14 @@ function pintarVentas(ventas) {
             .reduce((suma, detalle) => suma + Number(detalle.cantidad || 0), 0);
 
         const fila = document.createElement('tr');
-        fila.appendChild(crearCelda(`#${venta.idVenta}`));
-        fila.appendChild(crearCelda(formatearFechaVenta(venta.fecha)));
+        fila.appendChild(crearCelda(`#${venta.idVenta}`, 'Venta'));
+        fila.appendChild(crearCelda(formatearFechaVenta(venta.fecha), 'Fecha'));
         fila.appendChild(crearCelda(
             `${detalles.length} ${detalles.length === 1 ? 'producto' : 'productos'}`
-            + ` · ${formatearCantidad(unidades)} en total`
+            + ` · ${formatearCantidad(unidades)} en total`,
+            'Productos'
         ));
-        fila.appendChild(crearCelda(formatearMoneda(venta.total)));
+        fila.appendChild(crearCelda(formatearMoneda(venta.total), 'Total'));
 
         const celdaDetalle = document.createElement('td');
         const boton = document.createElement('button');
@@ -1616,6 +1945,13 @@ function venderDesdeInventario(producto) {
     }
 
     mostrarVista('ventas');
+
+    // Se limpian los filtros para que el producto elegido quede visible
+    ventaBusquedaInput.value = '';
+    ventaBusquedaLimpiar.hidden = true;
+    ventaCategoriaFiltro.value = '';
+    cerrarResultadosVenta();
+
     pintarProductosVenta();
 
     ventaProductoSelect.value = String(producto.idProducto);
@@ -1628,6 +1964,74 @@ function venderDesdeInventario(producto) {
 
 ventaProductoSelect.addEventListener('change', () => {
     seleccionarProductoVenta(ventaProductoSelect.value);
+});
+
+// Buscador de productos: filtra por nombre, código o código de barras
+ventaBusquedaInput.addEventListener('focus', () => {
+    pintarResultadosVenta();
+    abrirResultadosVenta();
+});
+
+ventaBusquedaInput.addEventListener('input', () => {
+    ventaBusquedaLimpiar.hidden = !ventaBusquedaInput.value;
+    pintarResultadosVenta();
+    abrirResultadosVenta();
+});
+
+ventaBusquedaLimpiar.addEventListener('click', () => {
+    ventaBusquedaInput.value = '';
+    ventaBusquedaLimpiar.hidden = true;
+    pintarResultadosVenta();
+    abrirResultadosVenta();
+    ventaBusquedaInput.focus();
+});
+
+ventaCategoriaFiltro.addEventListener('change', () => {
+    pintarResultadosVenta();
+    abrirResultadosVenta();
+});
+
+ventaQuitarSeleccionBtn.addEventListener('click', () => {
+    ventaProductoSelect.value = '';
+    seleccionarProductoVenta('', false);
+    ventaBusquedaInput.focus();
+});
+
+ventaBusquedaInput.addEventListener('keydown', (evento) => {
+    const opciones = [...ventaResultados.querySelectorAll('.product-result')];
+
+    if (evento.key === 'Escape') {
+        cerrarResultadosVenta();
+        return;
+    }
+
+    if (opciones.length === 0) return;
+
+    if (evento.key === 'ArrowDown' || evento.key === 'ArrowUp') {
+        evento.preventDefault();
+
+        if (ventaResultados.hidden) {
+            abrirResultadosVenta();
+        }
+
+        const paso = evento.key === 'ArrowDown' ? 1 : -1;
+        ventaIndiceActivo = (ventaIndiceActivo + paso + opciones.length) % opciones.length;
+        marcarOpcionVentaActiva(opciones);
+        return;
+    }
+
+    if (evento.key === 'Enter') {
+        evento.preventDefault();
+        const opcion = opciones[ventaIndiceActivo] || opciones[0];
+        if (opcion) elegirProductoVenta(opcion.dataset.id);
+    }
+});
+
+// Cierra la lista de resultados al tocar fuera del buscador
+document.addEventListener('pointerdown', (evento) => {
+    if (!evento.target.closest('.product-picker')) {
+        cerrarResultadosVenta();
+    }
 });
 
 document.getElementById('agregarCarritoBtn').addEventListener('click', agregarAlCarrito);

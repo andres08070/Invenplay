@@ -77,6 +77,12 @@
                     <artifactId>pdfbox</artifactId>
                     <version>3.0.4</version>
                 </dependency>
+
+                <!-- 6. Envio de correos -->
+                <dependency>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-starter-mail</artifactId>
+                </dependency>
 	</dependencies>
 	<build>
 		<plugins>

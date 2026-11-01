@@ -21,4 +21,6 @@ public interface  RepositorioUsuario extends JpaRepository<Usuario, Integer> {
     Optional<UsuarioCredencialesDto> findCorreoYContrasenaByCorreo(@Param("correo") String correo);
     Optional<Usuario> findByIdUsuario(Integer idUsuario);
     Optional<Usuario> findByCorreo(String correo);
+    Optional<Usuario> findByCorreoIgnoreCase(String correo);
+    Optional<Usuario> findByNit(String nit);
 }

@@ -18,7 +18,7 @@
             document.documentElement.setAttribute('data-theme', tema);
         })();
     </script>
-    <link rel="stylesheet" href="css/dashboard.css?v=20261029-4">
+    <link rel="stylesheet" href="css/dashboard.css?v=20261031-2">
 </head>
 <body>
     <!-- Mobile menu toggle -->
@@ -87,6 +87,14 @@
                     Configuración
                 </a>
             </li>
+            <li id="adminLinkItem" hidden>
+                <a href="Dashboard-admin.html">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                    Administrar usuarios
+                </a>
+            </li>
         </ul>
 
         <div class="sidebar-footer">
@@ -108,6 +116,10 @@
                 <p id="currentDate">Cargando fecha...</p>
             </div>
             <div class="header-right">
+                <div class="subscription-info" id="subscriptionInfo">
+                    <span class="subscription-label">Suscripción:</span>
+                    <span class="subscription-time" id="subscriptionTime">--</span>
+                </div>
                 <div class="user-profile" id="openConfig2">
                     <div class="user-avatar" id="userAvatar">IP</div>
                     <div class="user-info">
@@ -120,6 +132,15 @@
 
         <!-- Welcome card -->
         <div class="dashboard-view" id="dashboardView">
+        <div class="subscription-lock" id="subscriptionLock" hidden>
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+            </svg>
+            <div>
+                <strong>Tu suscripción terminó</strong>
+                <p>Solo puedes usar el inicio. Inventario, ventas y reportes se desbloquearán cuando vuelvas a tener tiempo en tu suscripción.</p>
+            </div>
+        </div>
         <div class="welcome-card">
             <div class="welcome-content">
                 <div class="greeting">Panel de control</div>
@@ -338,10 +359,32 @@
 
                     <div class="form-grid">
                         <div class="form-field form-field-full">
-                            <label for="ventaProducto">Producto *</label>
-                            <select id="ventaProducto">
-                                <option value="">Selecciona un producto</option>
-                            </select>
+                            <label for="ventaProductoBusqueda">Producto *</label>
+                            <div class="product-picker">
+                                <div class="product-picker-tools">
+                                    <div class="product-search">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z"/>
+                                        </svg>
+                                        <input id="ventaProductoBusqueda" type="search" placeholder="Buscar por nombre o código..." autocomplete="off" role="combobox" aria-expanded="false" aria-controls="ventaProductoResultados" aria-autocomplete="list">
+                                        <button type="button" class="product-search-clear" id="ventaBusquedaLimpiar" aria-label="Limpiar búsqueda" hidden>×</button>
+                                    </div>
+                                    <select id="ventaCategoriaFiltro" aria-label="Filtrar productos por categoría">
+                                        <option value="">Todas las categorías</option>
+                                    </select>
+                                </div>
+
+                                <select id="ventaProducto" class="product-select-oculto" tabindex="-1" aria-hidden="true">
+                                    <option value="">Selecciona un producto</option>
+                                </select>
+
+                                <div class="product-selected" id="ventaProductoSeleccionado" hidden>
+                                    <span id="ventaProductoSeleccionadoNombre"></span>
+                                    <button type="button" id="ventaProductoQuitar" aria-label="Quitar producto seleccionado">×</button>
+                                </div>
+
+                                <ul class="product-results" id="ventaProductoResultados" role="listbox" aria-label="Productos disponibles" hidden></ul>
+                            </div>
                             <small id="ventaStockAyuda">Elige un producto para ver el stock disponible.</small>
                         </div>
                         <div class="form-field">
@@ -684,6 +727,6 @@
     </div>
 
     <script src="js/config.js"></script>
-    <script src="js/dashboard.js?v=20261029-6"></script>
+    <script src="js/dashboard.js?v=20261031-6"></script>
 </body>
 </html>

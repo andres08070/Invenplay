@@ -112,6 +112,15 @@ loginForm.addEventListener('submit', function (e) {
             localStorage.setItem('userName', usuario.name);
         }
 
+        if (data.fechaExpiracion || data.fecha_expiracion || data.expiracionSuscripcion) {
+            localStorage.setItem('subscriptionFechaFin', data.fechaExpiracion || data.fecha_expiracion || data.expiracionSuscripcion);
+        } else if (data.suscripcion && (data.suscripcion.fechaFin || data.suscripcion.fecha_expiracion)) {
+            localStorage.setItem('subscriptionFechaFin', data.suscripcion.fechaFin || data.suscripcion.fecha_expiracion);
+        } else {
+            // Si el backend no envía fecha, no se reutiliza una vencida de otra sesión
+            localStorage.removeItem('subscriptionFechaFin');
+        }
+
         localStorage.setItem('inventoryTotalProductos', Number(resumen.totalProductos) || 0);
         localStorage.setItem('inventoryStockBajo', Number(resumen.stockBajo) || 0);
         localStorage.setItem('inventoryMovimientosHoy', Number(resumen.movimientosHoy) || 0);
@@ -147,26 +156,42 @@ loginForm.addEventListener('submit', function (e) {
 });
 
 // Recuperar contraseña
-forgotLink.addEventListener('click', function (e) {
+forgotLink.addEventListener('click', async function (e) {
 
     e.preventDefault();
 
     const email = document.getElementById('email').value.trim();
 
-    if (email) {
+    if (!email) {
+        showToast('Ingresa tu correo primero', 'error');
+        return;
+    }
 
-        showToast(
-            `Se ha enviado un enlace de recuperación a ${email}`,
-            'success'
-        );
+    forgotLink.style.pointerEvents = 'none';
+    forgotLink.textContent = 'Enviando...';
 
-    } else {
+    try {
+        const respuesta = await fetch(`${BASE_URL}/api/auth/recuperar`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ correo: email })
+        });
 
-        showToast(
-            'Ingresa tu correo primero',
-            'error'
-        );
+        const datos = await respuesta.json().catch(() => ({}));
 
+        if (!respuesta.ok || !datos.success) {
+            throw new Error(datos.message || 'No se pudo enviar el correo');
+        }
+
+        showToast(datos.message || `Se ha enviado un enlace de recuperación a ${email}`, 'success');
+    } catch (error) {
+        console.error('Error al recuperar contraseña:', error);
+        showToast(error.message || 'No se pudo enviar el correo', 'error');
+    } finally {
+        forgotLink.style.pointerEvents = 'auto';
+        forgotLink.textContent = '¿Olvidaste tu contraseña?';
     }
 
 });

@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InvenPlay - Administrar Usuarios</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/poppins@5.0.0/index.min.css">
+    <script>
+        (function () {
+            var temas = ['clasico', 'oceano', 'bosque', 'atardecer', 'lavanda'];
+            var coincidencia = document.cookie.match(/(?:^|;\s*)invenplay_tema=([^;]+)/);
+            var tema = coincidencia ? decodeURIComponent(coincidencia[1]) : 'clasico';
+
+            if (temas.indexOf(tema) === -1) {
+                tema = 'clasico';
+            }
+
+            document.documentElement.setAttribute('data-theme', tema);
+        })();
+    </script>
+    <link rel="stylesheet" href="css/dashboard.css?v=20261031-2">
+    <link rel="stylesheet" href="css/admin.css?v=20261031-1">
+</head>
+<body>
+    <!-- Mobile menu toggle -->
+    <button class="menu-toggle" id="menuToggle" aria-label="Abrir menú">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+    </button>
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-logo">
+            <div class="sidebar-logo-icon">
+                <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="50" cy="35" r="18" fill="#ffc300" opacity="0.95"/>
+                    <path d="M 10 60 Q 30 50 50 60 Q 70 70 90 60 L 90 85 L 10 85 Z" fill="#ff6b35" opacity="0.9"/>
+                    <path d="M 10 70 Q 30 62 50 70 Q 70 78 90 70 L 90 85 L 10 85 Z" fill="#c70039" opacity="0.85"/>
+                    <path d="M 10 78 Q 30 72 50 78 Q 70 84 90 78 L 90 85 L 10 85 Z" fill="#4a1942" opacity="0.9"/>
+                </svg>
+            </div>
+            <div class="sidebar-logo-text">
+                InvenPlay
+                <span>Administración</span>
+            </div>
+        </div>
+
+        <ul class="sidebar-menu">
+            <li>
+                <a href="Dashboard-admin.html" class="active" aria-current="page">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
+                    </svg>
+                    Administrar Usuarios
+                </a>
+            </li>
+            <li>
+                <a href="Dashboar-inicio.html">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+                    </svg>
+                    Volver al dashboard
+                </a>
+            </li>
+            <li>
+                <a href="#" id="openConfig">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                    Configuración
+                </a>
+            </li>
+        </ul>
+
+        <div class="sidebar-footer">
+            <a href="#" id="logoutBtn">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                </svg>
+                Cerrar sesión
+            </a>
+        </div>
+    </aside>
+
+    <!-- Main content -->
+    <main class="main-content">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-left">
+                <h1>Administrar Usuarios</h1>
+                <p id="currentDate">Cargando fecha...</p>
+            </div>
+            <div class="header-right">
+                <div class="admin-access-badge" title="Acceso completo al panel">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                    </svg>
+                    Acceso administrador
+                </div>
+                <div class="user-profile" id="openConfig2">
+                    <div class="user-avatar" id="userAvatar">AD</div>
+                    <div class="user-info">
+                        <span class="name" id="userName">Administrador</span>
+                        <span class="role" id="userRole">Administrador</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Resumen -->
+        <div class="stats-grid admin-stats">
+            <div class="stat-card">
+                <div class="stat-header">
+                    <div class="stat-icon purple">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        </svg>
+                    </div>
+                </div>
+                <div class="stat-value" id="statTotalUsuarios">0</div>
+                <div class="stat-label">Usuarios registrados</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-header">
+                    <div class="stat-icon green">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                    </div>
+                </div>
+                <div class="stat-value" id="statUsuariosActivos">0</div>
+                <div class="stat-label">Usuarios activos</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-header">
+                    <div class="stat-icon yellow">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                    </div>
+                </div>
+                <div class="stat-value" id="statPorVencer">0</div>
+                <div class="stat-label">Vencen en 7 días</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-header">
+                    <div class="stat-icon red">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                        </svg>
+                    </div>
+                </div>
+                <div class="stat-value" id="statVencidas">0</div>
+                <div class="stat-label">Suscripciones vencidas</div>
+            </div>
+        </div>
+
+        <!-- Usuarios -->
+        <section class="panel admin-users-panel">
+            <div class="admin-section-header">
+                <div>
+                    <h2>Usuarios registrados</h2>
+                    <p>Gestiona roles, estados y el tiempo de suscripción de cada cuenta.</p>
+                </div>
+                <span class="count-pill" id="usersCount">0</span>
+            </div>
+
+            <div class="users-toolbar">
+                <div class="search-box">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                    <input type="search" id="searchInput" placeholder="Buscar por nombre, correo o NIT..." autocomplete="off" aria-label="Buscar usuarios">
+                </div>
+
+                <select class="filter-select" id="roleFilter" aria-label="Filtrar por rol">
+                    <option value="">Todos los roles</option>
+                </select>
+
+                <select class="filter-select" id="estadoFilter" aria-label="Filtrar por estado">
+                    <option value="">Todos los estados</option>
+                </select>
+
+                <button class="btn btn-secondary icon-btn" id="refreshBtn" type="button" title="Actualizar lista">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                    </svg>
+                    Actualizar
+                </button>
+
+                <button class="btn btn-primary" id="addUserBtn" type="button">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    Nuevo usuario
+                </button>
+            </div>
+
+            <div class="users-table-wrapper">
+                <table class="users-table" id="usersTable">
+                    <thead>
+                        <tr>
+                            <th>Usuario</th>
+                            <th>NIT</th>
+                            <th>Rol</th>
+                            <th>Estado</th>
+                            <th>Suscripción</th>
+                            <th>Registro</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="usersTableBody">
+                        <tr>
+                            <td colspan="7" class="empty-row">Cargando usuarios...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="admin-empty" id="emptyState">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/>
+                </svg>
+                <h4>No se encontraron usuarios</h4>
+                <p>Cambia la búsqueda o los filtros para ver otros resultados.</p>
+            </div>
+
+            <div class="table-footer">
+                <div class="table-info" id="tableInfo">Cargando usuarios...</div>
+                <div class="table-hint">Los administradores tienen acceso sin límite de suscripción.</div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal crear / editar usuario -->
+    <div class="modal-overlay" id="userModal">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h2>
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>
+                    </svg>
+                    <span id="userModalTitleText">Nuevo usuario</span>
+                </h2>
+                <button class="modal-close" id="closeUserModal" type="button" aria-label="Cerrar">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <form id="userForm" novalidate>
+                <div class="modal-body">
+                    <input type="hidden" id="userId">
+
+                    <div class="form-row">
+                        <div class="form-field">
+                            <label for="userNombre">Nombre / empresa *</label>
+                            <input id="userNombre" type="text" maxlength="120" required autocomplete="organization">
+                        </div>
+                        <div class="form-field">
+                            <label for="userNit">NIT *</label>
+                            <input id="userNit" type="text" maxlength="20" required autocomplete="off">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-field">
+                            <label for="userCorreo">Correo electrónico *</label>
+                            <input id="userCorreo" type="email" maxlength="120" required autocomplete="email">
+                        </div>
+                        <div class="form-field">
+                            <label for="userContrasena">Contraseña <span id="passwordRequired">*</span></label>
+                            <input id="userContrasena" type="password" minlength="6" autocomplete="new-password">
+                            <small id="passwordHelp">Mínimo 6 caracteres.</small>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-field">
+                            <label for="userTelefono">Teléfono</label>
+                            <input id="userTelefono" type="tel" maxlength="20" autocomplete="tel">
+                        </div>
+                        <div class="form-field">
+                            <label for="userDireccion">Dirección</label>
+                            <input id="userDireccion" type="text" maxlength="150" autocomplete="street-address">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-field">
+                            <label for="userRol">Rol *</label>
+                            <select id="userRol" required></select>
+                            <small id="roleHelp">El rol define los permisos dentro del panel.</small>
+                        </div>
+                        <div class="form-field">
+                            <label for="userEstado">Estado *</label>
+                            <select id="userEstado" required></select>
+                            <small>Los usuarios inactivos no pueden iniciar sesión.</small>
+                        </div>
+                    </div>
+
+                    <div class="form-field" id="userDiasField">
+                        <label for="userDias">Días de suscripción iniciales</label>
+                        <input id="userDias" type="number" min="0" max="3650" step="1" value="30">
+                        <small id="userDiasHelp">Se cuentan desde hoy. Puedes ajustarlos después.</small>
+                    </div>
+
+                    <div class="config-message" id="userFormMessage" role="status"></div>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" id="cancelUser" type="button">Cancelar</button>
+                    <button class="btn btn-primary" id="saveUser" type="submit">Guardar usuario</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal ajustar suscripción -->
+    <div class="modal-overlay" id="subModal">
+        <div class="modal modal-md">
+            <div class="modal-header">
+                <h2>
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                    </svg>
+                    Ajustar suscripción
+                </h2>
+                <button class="modal-close" id="closeSubModal" type="button" aria-label="Cerrar">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="modal-body">
+                <input type="hidden" id="subUserId">
+
+                <div class="sub-user">
+                    <div class="user-cell-avatar" id="subUserAvatar">--</div>
+                    <div>
+                        <strong id="subUserName">Usuario</strong>
+                        <span id="subUserEmail">correo@ejemplo.com</span>
+                    </div>
+                </div>
+
+                <div class="sub-current">
+                    <span>Suscripción actual</span>
+                    <strong id="subCurrentDate">—</strong>
+                </div>
+
+                <p class="sub-label">Sumar tiempo</p>
+                <div class="sub-quick-grid">
+                    <button class="sub-quick-btn add" type="button" data-dias="7">+7 días</button>
+                    <button class="sub-quick-btn add" type="button" data-dias="15">+15 días</button>
+                    <button class="sub-quick-btn add active" type="button" data-dias="30">+30 días</button>
+                    <button class="sub-quick-btn add" type="button" data-dias="90">+90 días</button>
+                    <button class="sub-quick-btn add" type="button" data-dias="180">+180 días</button>
+                    <button class="sub-quick-btn add" type="button" data-dias="365">+1 año</button>
+                </div>
+
+                <p class="sub-label">Quitar tiempo</p>
+                <div class="sub-quick-grid">
+                    <button class="sub-quick-btn remove" type="button" data-dias="-7">−7 días</button>
+                    <button class="sub-quick-btn remove" type="button" data-dias="-15">−15 días</button>
+                    <button class="sub-quick-btn remove" type="button" data-dias="-30">−30 días</button>
+                </div>
+
+                <div class="form-field sub-custom">
+                    <label for="subDias">Ajuste personalizado (días)</label>
+                    <input id="subDias" type="number" min="-3650" max="3650" step="1" value="30">
+                    <small>Usa números negativos para quitar tiempo. Ejemplo: −10.</small>
+                </div>
+
+                <div class="sub-preview">
+                    <span>Nueva fecha de fin</span>
+                    <strong id="subPreview">—</strong>
+                    <small id="subPreviewDetalle">—</small>
+                </div>
+
+                <div class="config-message" id="subMensaje" role="status"></div>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="cancelSub" type="button">Cancelar</button>
+                <button class="btn btn-primary" id="saveSub" type="button">Aplicar ajuste</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal configuración -->
+    <div class="modal-overlay" id="configModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                    Configuración
+                </h2>
+                <button class="modal-close" id="closeModal" type="button" aria-label="Cerrar">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="modal-body">
+                <div class="config-section">
+                    <h4>
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                        </svg>
+                        Perfil
+                    </h4>
+                    <div class="config-item">
+                        <div class="config-item-info">
+                            <div class="label" id="configUserName">Administrador</div>
+                            <div class="desc" id="configUserEmail">admin@invenplay.com</div>
+                        </div>
+                        <a class="btn btn-secondary btn-small" href="Dashboar-inicio.html">Editar en el dashboard</a>
+                    </div>
+                </div>
+
+                <div class="config-section">
+                    <h4>
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/>
+                        </svg>
+                        Tema de colores
+                    </h4>
+                    <p class="config-hint">Elige el tema del panel. Tu elección se guarda en este navegador.</p>
+                    <div class="theme-grid" id="themeGrid">
+                        <button type="button" class="theme-card active" data-theme="clasico" aria-pressed="true">
+                            <span class="theme-swatch theme-swatch-clasico"></span>
+                            <span>Clásico</span>
+                        </button>
+                        <button type="button" class="theme-card" data-theme="oceano" aria-pressed="false">
+                            <span class="theme-swatch theme-swatch-oceano"></span>
+                            <span>Océano</span>
+                        </button>
+                        <button type="button" class="theme-card" data-theme="bosque" aria-pressed="false">
+                            <span class="theme-swatch theme-swatch-bosque"></span>
+                            <span>Bosque</span>
+                        </button>
+                        <button type="button" class="theme-card" data-theme="atardecer" aria-pressed="false">
+                            <span class="theme-swatch theme-swatch-atardecer"></span>
+                            <span>Atardecer</span>
+                        </button>
+                        <button type="button" class="theme-card" data-theme="lavanda" aria-pressed="false">
+                            <span class="theme-swatch theme-swatch-lavanda"></span>
+                            <span>Lavanda</span>
+                        </button>
+                    </div>
+                    <div class="config-message" id="temaEstado" role="status"></div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="cancelConfig" type="button">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast">
+        <span id="toastMessage"></span>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script src="js/admin.js?v=20261031-1"></script>
+</body>
+</html>
