@@ -14,10 +14,13 @@ import com.invenplay.demo.Servicio.RecuperacionServicio;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import org.springframework.beans.factory.annotation.Autowired; // 1. Importar Autowired
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mail.MailException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -29,6 +32,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/auth")
 public class Controlador_Principal {
+
+    private static final Logger LOG =
+            LoggerFactory.getLogger(Controlador_Principal.class);
 
     // 2. Inyectar el repositorio correctamente
     @Autowired
@@ -167,21 +173,34 @@ public class Controlador_Principal {
         }
     }
 
+    /**
+     * Envía un enlace de recuperación si el correo está registrado. La
+     * respuesta es la misma exista o no la cuenta para no revelar datos.
+     */
     @PostMapping("/recuperar")
     public ResponseEntity<?> recuperar(@RequestBody Map<String, String> body) {
         String correo = body.get("correo");
         try {
             recuperacionServicio.enviarRecuperacion(correo);
             return ResponseEntity.ok(
-                Map.of("success", true, "message", "Si el correo existe te enviaremos un enlace para restablecer tu contraseña")
+                Map.of("success", true, "message", "Si el correo está registrado, recibirás un enlace para restablecer tu contraseña")
             );
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(
                 Map.of("success", false, "message", e.getMessage())
             );
+        } catch (MailException | IllegalStateException e) {
+            LOG.error("No se pudo enviar el correo de recuperación", e);
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(
+                Map.of("success", false, "message", "No se pudo enviar el correo. Intenta nuevamente en unos minutos")
+            );
         }
     }
 
+    /**
+     * Aplica la nueva contraseña usando el token del enlace enviado por
+     * correo. El token queda invalidado después de usarse.
+     */
     @PostMapping("/restablecer")
     public ResponseEntity<?> restablecer(@RequestBody Map<String, String> body) {
         String token = body.get("token");

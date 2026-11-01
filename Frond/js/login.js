@@ -30,6 +30,13 @@ function showToast(message, type = 'success') {
 
 }
 
+// Aviso al volver desde Restablecer.html después de cambiar la contraseña
+const paramsLogin = new URLSearchParams(window.location.search);
+if (paramsLogin.get('reset') === '1') {
+    showToast('Contraseña restablecida. Inicia sesión con tu nueva contraseña.', 'success');
+    window.history.replaceState({}, document.title, window.location.pathname);
+}
+
 // Login
 loginForm.addEventListener('submit', function (e) {
 
@@ -185,7 +192,7 @@ forgotLink.addEventListener('click', async function (e) {
             throw new Error(datos.message || 'No se pudo enviar el correo');
         }
 
-        showToast(datos.message || `Se ha enviado un enlace de recuperación a ${email}`, 'success');
+        showToast(datos.message || 'Si el correo está registrado, recibirás un enlace de recuperación', 'success');
     } catch (error) {
         console.error('Error al recuperar contraseña:', error);
         showToast(error.message || 'No se pudo enviar el correo', 'error');

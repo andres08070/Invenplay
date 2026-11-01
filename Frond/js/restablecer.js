@@ -1,6 +1,7 @@
 const form = document.getElementById('resetForm');
 const nueva = document.getElementById('nueva');
 const confirmar = document.getElementById('confirmar');
+const subtitle = document.getElementById('resetSubtitle');
 const toast = document.getElementById('toast');
 const toastMessage = document.getElementById('toastMessage');
 
@@ -17,15 +18,25 @@ function getToken() {
     return params.get('token') || '';
 }
 
+const token = getToken();
+
+if (!token) {
+    subtitle.textContent = 'El enlace está incompleto o no es válido. Solicita uno nuevo desde el inicio de sesión.';
+    form.querySelectorAll('input, button').forEach(campo => {
+        campo.disabled = true;
+    });
+    form.querySelector('.login-btn').textContent = 'Enlace no válido';
+    showToast('El enlace de recuperación no es válido', 'error');
+}
+
 form.addEventListener('submit', async function (e) {
     e.preventDefault();
 
-    const token = getToken();
     const pass1 = nueva.value.trim();
     const pass2 = confirmar.value.trim();
 
     if (!token) {
-        showToast('Token inválido o faltante', 'error');
+        showToast('El enlace de recuperación no es válido', 'error');
         return;
     }
     if (!pass1 || !pass2) {
@@ -60,11 +71,11 @@ form.addEventListener('submit', async function (e) {
 
         showToast(datos.message || 'Contraseña restablecida correctamente', 'success');
         setTimeout(() => {
-            window.location.href = 'Index.html';
+            window.location.href = 'Index.html?reset=1';
         }, 1500);
     } catch (error) {
         console.error('Error al restablecer:', error);
-        showToast(error.message, 'error');
+        showToast(error.message || 'No se pudo restablecer la contraseña', 'error');
     } finally {
         btn.textContent = 'Restablecer';
         btn.disabled = false;

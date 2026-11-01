@@ -4,11 +4,12 @@ import com.invenplay.demo.BD.Usuario;
 import com.invenplay.demo.Repositorio.RepositorioUsuario;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
+import jakarta.persistence.EntityManager;
 import java.io.UnsupportedEncodingException;
-import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,25 +18,25 @@ import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.util.HtmlUtils;
 
 /**
- * Recuperación de contraseña mediante una contraseña temporal enviada por
+ * Recuperación de contraseña mediante un enlace de un solo uso enviado por
  * correo electrónico.
  *
- * La contraseña temporal no se guarda en la base de datos hasta que el
- * usuario la usa para iniciar sesión. Así, si alguien solicita un cambio
- * para un correo ajeno, la contraseña real del titular no se modifica.
+ * El enlace contiene un token aleatorio que se guarda en memoria junto con la
+ * cuenta y la contraseña que tenía al momento de solicitarlo. Al abrirlo, el
+ * usuario define su nueva contraseña y el token queda invalidado.
  */
 @Service
 public class RecuperacionServicio {
 
-    /** Minutos durante los que la contraseña temporal es válida. */
+    /** Minutos durante los que el enlace de recuperación es válido. */
     public static final int EXPIRACION_MINUTOS = 30;
 
-    private static final char[] LETRAS = "ABCDEFGHJKLMNPQRSTUVWXYZ".toCharArray();
-    private static final char[] DIGITOS = "23456789".toCharArray();
-    private static final SecureRandom AZAR = new SecureRandom();
+    /** Longitud mínima aceptada para la nueva contraseña. */
+    private static final int LONGITUD_MINIMA_CONTRASENA = 6;
 
     @Autowired
     private RepositorioUsuario repositorioUsuario;
@@ -43,22 +44,22 @@ public class RecuperacionServicio {
     @Autowired
     private JavaMailSender mailSender;
 
+    @Autowired
+    private EntityManager entityManager;
+
     @Value("${spring.mail.username}")
     private String remitente;
 
     @Value("${app.frontend.url:http://localhost:5500}")
     private String frontendUrl;
 
-    /**
-     * Solicitudes vigentes: correo normalizado -> contraseña temporal.
-     * Se guarda también la contraseña que tenía el usuario al momento de
-     * solicitarla para invalidar la temporal si alguien la cambia antes.
-     */
-    private final Map<String, Temporal> temporales = new ConcurrentHashMap<>();
+    /** Enlaces vigentes: token -> datos de la solicitud. */
+    private final Map<String, Solicitud> solicitudes = new ConcurrentHashMap<>();
 
     /**
-     * Genera una contraseña temporal, la envía por correo y la deja vigente
-     * durante {@link #EXPIRACION_MINUTOS} minutos.
+     * Genera un enlace de recuperación y lo envía por correo. El enlace es
+     * válido durante {@link #EXPIRACION_MINUTOS} minutos y solo puede usarse
+     * una vez.
      *
      * Si el correo no existe no se lanza ningún error: la respuesta es la
      * misma para no revelar qué cuentas están registradas.
@@ -75,89 +76,102 @@ public class RecuperacionServicio {
         }
 
         Usuario datos = usuario.get();
-        String clave = generarContrasenaTemporal();
-        temporales.put(normalizado, new Temporal(
-                clave, datos.getContrasena(),
-                LocalDateTime.now().plusMinutes(EXPIRACION_MINUTOS)));
+        String token = generarToken();
+        String url = urlRestablecer(token);
+        LocalDateTime ahora = LocalDateTime.now();
+
+        // Limpia enlaces vencidos y deja un solo enlace vigente por cuenta.
+        solicitudes.entrySet().removeIf(entrada ->
+                entrada.getValue().expira.isBefore(ahora)
+                || entrada.getValue().correo.equalsIgnoreCase(normalizado));
+
+        solicitudes.put(token, new Solicitud(
+                datos.getIdUsuario(),
+                datos.getCorreo(),
+                datos.getContrasena(),
+                ahora.plusMinutes(EXPIRACION_MINUTOS)));
 
         try {
             MimeMessage mensaje = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(mensaje, true, "UTF-8");
             helper.setFrom(remitente, "InvenPlay");
             helper.setTo(datos.getCorreo());
-            helper.setSubject("Tu contraseña temporal de InvenPlay");
-            helper.setText(textoPlano(datos, clave), html(datos, clave));
+            helper.setSubject("Restablece tu contraseña de InvenPlay");
+            helper.setText(textoPlano(datos, url), html(datos, url));
             helper.addInline("logoInvenPlay",
                     new ClassPathResource("email/logo-invenplay.png"), "image/png");
             mailSender.send(mensaje);
         } catch (MessagingException | UnsupportedEncodingException e) {
-            temporales.remove(normalizado);
+            solicitudes.remove(token);
             throw new IllegalStateException("No se pudo preparar el correo de recuperación", e);
         } catch (MailException e) {
-            temporales.remove(normalizado);
+            solicitudes.remove(token);
             throw e;
         }
     }
 
     /**
-     * Comprueba si la contraseña corresponde a una temporal vigente. Si es
-     * así, la guarda como contraseña del usuario y consume la temporal.
-     *
-     * @return {@code true} si la contraseña temporal era válida y ya quedó
-     *         aplicada a la cuenta.
+     * Valida el token y guarda la nueva contraseña. El token se retira antes
+     * de guardar para que no pueda reutilizarse.
      */
-    public boolean consumirTemporal(String correo, String contrasena) {
-        if (correo == null || contrasena == null) {
-            return false;
+    @Transactional
+    public void restablecer(String token, String nuevaContrasena) {
+        if (token == null || token.isBlank()) {
+            throw new IllegalArgumentException("El enlace de recuperación no es válido");
         }
 
-        String normalizado = correo.trim().toLowerCase();
-        Temporal temporal = temporales.get(normalizado);
-        if (temporal == null || !temporal.clave.equals(contrasena)) {
-            return false;
+        String limpia = nuevaContrasena == null ? "" : nuevaContrasena.trim();
+        if (limpia.isEmpty()) {
+            throw new IllegalArgumentException("Debes ingresar la nueva contraseña");
         }
-        if (temporal.expira.isBefore(LocalDateTime.now())) {
-            temporales.remove(normalizado);
-            return false;
+        if (limpia.length() < LONGITUD_MINIMA_CONTRASENA) {
+            throw new IllegalArgumentException(
+                    "La contraseña debe tener al menos "
+                    + LONGITUD_MINIMA_CONTRASENA + " caracteres");
         }
 
-        Optional<Usuario> usuario = repositorioUsuario.findByCorreoIgnoreCase(normalizado);
+        // Se retira de inmediato para que el enlace no pueda usarse dos veces.
+        Solicitud solicitud = solicitudes.remove(token.trim());
+        if (solicitud == null) {
+            throw new IllegalArgumentException("El enlace no es válido o ya fue utilizado");
+        }
+        if (solicitud.expira.isBefore(LocalDateTime.now())) {
+            throw new IllegalArgumentException("El enlace expiró. Solicita uno nuevo");
+        }
+
+        Optional<Usuario> usuario = repositorioUsuario.findByIdUsuario(solicitud.idUsuario);
         if (usuario.isEmpty()) {
-            temporales.remove(normalizado);
-            return false;
+            throw new IllegalArgumentException("La cuenta asociada al enlace ya no existe");
         }
 
         Usuario datos = usuario.get();
-        // Si la contraseña cambió después de solicitar la temporal, la
-        // solicitud queda invalidada para no sobrescribir el cambio.
-        if (!datos.getContrasena().equals(temporal.claveAnterior)) {
-            temporales.remove(normalizado);
-            return false;
+        // Si la contraseña cambió después de solicitar el enlace, se invalida
+        // para no sobrescribir un cambio hecho por el titular.
+        if (!datos.getContrasena().equals(solicitud.claveAnterior)) {
+            throw new IllegalArgumentException(
+                    "El enlace ya no es válido porque la contraseña cambió. Solicita uno nuevo");
+        }
+        if (datos.getContrasena().equals(limpia)) {
+            throw new IllegalArgumentException(
+                    "La nueva contraseña debe ser diferente a la actual");
         }
 
-        datos.setContrasena(contrasena);
-        repositorioUsuario.save(datos);
-        temporales.remove(normalizado);
-        return true;
+        registrarUsuarioAuditoria(datos.getIdUsuario());
+        datos.setContrasena(limpia);
+        repositorioUsuario.saveAndFlush(datos);
     }
 
-    private String generarContrasenaTemporal() {
-        StringBuilder sb = new StringBuilder("Inv-");
-        for (int i = 0; i < 4; i++) {
-            sb.append(LETRAS[AZAR.nextInt(LETRAS.length)]);
-        }
-        for (int i = 0; i < 3; i++) {
-            sb.append(DIGITOS[AZAR.nextInt(DIGITOS.length)]);
-        }
-        return sb.toString();
+    private String generarToken() {
+        return UUID.randomUUID().toString().replace("-", "")
+                + UUID.randomUUID().toString().replace("-", "");
     }
 
-    private String urlAcceso() {
+    private String urlRestablecer(String token) {
         String base = frontendUrl == null ? "" : frontendUrl.trim();
         while (base.endsWith("/")) {
             base = base.substring(0, base.length() - 1);
         }
-        return base + "/Index.html";
+        return base + "/Restablecer.html?token=" + token;
     }
 
     private String nombreVisible(Usuario usuario) {
@@ -165,29 +179,24 @@ public class RecuperacionServicio {
         return (nombre == null || nombre.isBlank()) ? "usuario" : nombre.trim();
     }
 
-    private String textoPlano(Usuario usuario, String clave) {
+    private String textoPlano(Usuario usuario, String url) {
         return "Hola, " + nombreVisible(usuario) + ":\n\n"
-                + "Recibimos una solicitud para recuperar el acceso a tu cuenta de "
-                + "InvenPlay asociada al correo " + usuario.getCorreo() + ".\n\n"
-                + "Tu contraseña temporal es: " + clave + "\n"
-                + "Válida por " + EXPIRACION_MINUTOS + " minutos.\n\n"
-                + "Cómo ingresar:\n"
-                + "1. Abre InvenPlay y escribe tu correo.\n"
-                + "2. Pega la contraseña temporal tal como aparece arriba.\n"
-                + "3. Elige tu rol (Empresa, Empleado o Administrador).\n"
-                + "4. Al entrar, cámbiala en Configuración > Seguridad.\n\n"
-                + "Ingresa en: " + urlAcceso() + "\n\n"
+                + "Recibimos una solicitud para restablecer la contraseña de tu "
+                + "cuenta de InvenPlay asociada al correo " + usuario.getCorreo() + ".\n\n"
+                + "Abre este enlace para crear una nueva contraseña:\n"
+                + url + "\n\n"
+                + "El enlace es válido por " + EXPIRACION_MINUTOS + " minutos y "
+                + "solo puede usarse una vez.\n\n"
                 + "Si no solicitaste este cambio, ignora este correo: tu contraseña "
-                + "actual seguirá funcionando y la temporal dejará de ser válida al "
+                + "actual seguirá funcionando y el enlace dejará de ser válido al "
                 + "cumplirse el tiempo indicado.\n\n"
                 + "Equipo InvenPlay\n";
     }
 
-    private String html(Usuario usuario, String clave) {
+    private String html(Usuario usuario, String url) {
         String nombre = HtmlUtils.htmlEscape(nombreVisible(usuario));
         String correo = HtmlUtils.htmlEscape(usuario.getCorreo());
-        String url = HtmlUtils.htmlEscape(urlAcceso());
-        String claveHtml = HtmlUtils.htmlEscape(clave);
+        String urlHtml = HtmlUtils.htmlEscape(url);
 
         return """
                 <!DOCTYPE html>
@@ -196,11 +205,11 @@ public class RecuperacionServicio {
                   <meta charset="UTF-8">
                   <meta name="viewport" content="width=device-width, initial-scale=1.0">
                   <meta name="x-apple-disable-message-reformatting">
-                  <title>Contraseña temporal de InvenPlay</title>
+                  <title>Restablece tu contraseña de InvenPlay</title>
                 </head>
                 <body style="margin:0;padding:0;background-color:#f4eaf0;">
                   <div style="display:none;font-size:1px;color:#f4eaf0;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;">
-                    Tu contraseña temporal de InvenPlay está lista. Válida por {{MINUTOS}} minutos.
+                    El enlace para restablecer tu contraseña de InvenPlay vence en {{MINUTOS}} minutos.
                   </div>
                   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4eaf0;">
                     <tr>
@@ -225,25 +234,13 @@ public class RecuperacionServicio {
                             <td style="padding:36px 36px 8px 36px;">
                               <div style="font-family:'Segoe UI',Arial,sans-serif;font-size:21px;line-height:27px;font-weight:700;color:#4a1942;">Hola, {{NOMBRE}}</div>
                               <p style="margin:14px 0 0 0;font-family:'Segoe UI',Arial,sans-serif;font-size:15px;line-height:23px;color:#5a4657;">
-                                Recibimos una solicitud para recuperar el acceso a tu cuenta de InvenPlay asociada al correo
+                                Recibimos una solicitud para restablecer la contraseña de tu cuenta de InvenPlay asociada al correo
                                 <strong style="color:#4a1942;">{{CORREO}}</strong>.
                               </p>
                               <p style="margin:12px 0 0 0;font-family:'Segoe UI',Arial,sans-serif;font-size:15px;line-height:23px;color:#5a4657;">
-                                Generamos una contraseña temporal para que puedas ingresar ahora mismo:
+                                Haz clic en el botón para crear una nueva contraseña. Por seguridad, el enlace vence en
+                                <strong style="color:#4a1942;">{{MINUTOS}} minutos</strong> y solo puede usarse una vez.
                               </p>
-                            </td>
-                          </tr>
-                          <tr>
-                            <td style="padding:22px 36px 0 36px;">
-                              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#fbf6f9;border:1px dashed #d9b6c9;border-radius:14px;">
-                                <tr>
-                                  <td align="center" style="padding:22px 18px 20px 18px;">
-                                    <div style="font-family:'Segoe UI',Arial,sans-serif;font-size:11px;line-height:14px;letter-spacing:1.8px;text-transform:uppercase;color:#8a7683;font-weight:600;">Contraseña temporal</div>
-                                    <div style="font-family:Consolas,'Courier New',monospace;font-size:31px;line-height:38px;font-weight:700;color:#c70039;letter-spacing:5px;padding-top:10px;">{{CLAVE}}</div>
-                                    <div style="font-family:'Segoe UI',Arial,sans-serif;font-size:12px;line-height:17px;color:#8a7683;padding-top:8px;">Válida por {{MINUTOS}} minutos</div>
-                                  </td>
-                                </tr>
-                              </table>
                             </td>
                           </tr>
                           <tr>
@@ -251,13 +248,13 @@ public class RecuperacionServicio {
                               <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                                 <tr>
                                   <td align="center" bgcolor="#c70039" style="border-radius:10px;background-color:#c70039;">
-                                    <a href="{{URL}}" target="_blank" style="display:inline-block;padding:14px 34px;font-family:'Segoe UI',Arial,sans-serif;font-size:15px;line-height:18px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">Iniciar sesión</a>
+                                    <a href="{{URL}}" target="_blank" style="display:inline-block;padding:14px 34px;font-family:'Segoe UI',Arial,sans-serif;font-size:15px;line-height:18px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">Restablecer contraseña</a>
                                   </td>
                                 </tr>
                               </table>
                               <div style="font-family:'Segoe UI',Arial,sans-serif;font-size:11px;line-height:16px;color:#a08b99;padding-top:10px;">
-                                o copia este enlace:
-                                <a href="{{URL}}" style="color:#8b1a4a;text-decoration:underline;">{{URL}}</a>
+                                Si el botón no funciona, copia este enlace:
+                                <a href="{{URL}}" style="color:#8b1a4a;text-decoration:underline;word-break:break-all;">{{URL}}</a>
                               </div>
                             </td>
                           </tr>
@@ -266,12 +263,11 @@ public class RecuperacionServicio {
                               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#faf5f7;border-left:4px solid #ffc300;border-radius:0 10px 10px 0;">
                                 <tr>
                                   <td style="padding:16px 20px;">
-                                    <div style="font-family:'Segoe UI',Arial,sans-serif;font-size:13px;line-height:18px;font-weight:700;color:#4a1942;padding-bottom:6px;">Cómo ingresar</div>
+                                    <div style="font-family:'Segoe UI',Arial,sans-serif;font-size:13px;line-height:18px;font-weight:700;color:#4a1942;padding-bottom:6px;">Qué va a pasar</div>
                                     <div style="font-family:'Segoe UI',Arial,sans-serif;font-size:13px;line-height:21px;color:#5a4657;">
-                                      1. Abre InvenPlay y escribe tu correo.<br>
-                                      2. Pega la contraseña temporal tal como aparece arriba.<br>
-                                      3. Elige tu rol (Empresa, Empleado o Administrador).<br>
-                                      4. Al entrar, cámbiala en <strong>Configuración &rarr; Seguridad</strong>.
+                                      1. Abre el enlace y escribe tu nueva contraseña.<br>
+                                      2. Confírmala para guardar el cambio.<br>
+                                      3. Inicia sesión con tu nueva contraseña y tu rol habitual.
                                     </div>
                                   </td>
                                 </tr>
@@ -281,7 +277,7 @@ public class RecuperacionServicio {
                           <tr>
                             <td style="padding:20px 36px 0 36px;">
                               <p style="margin:0;font-family:'Segoe UI',Arial,sans-serif;font-size:13px;line-height:20px;color:#7a6a76;">
-                                <strong style="color:#4a1942;">Importante:</strong> si no solicitaste este cambio, puedes ignorar este correo. Tu contraseña actual seguirá funcionando y la temporal dejará de ser válida al cumplirse el tiempo indicado.
+                                <strong style="color:#4a1942;">Importante:</strong> si no solicitaste este cambio, puedes ignorar este correo. Tu contraseña actual seguirá funcionando y el enlace dejará de ser válido al cumplirse el tiempo indicado.
                               </p>
                             </td>
                           </tr>
@@ -305,18 +301,30 @@ public class RecuperacionServicio {
                 """
                 .replace("{{NOMBRE}}", nombre)
                 .replace("{{CORREO}}", correo)
-                .replace("{{CLAVE}}", claveHtml)
                 .replace("{{MINUTOS}}", String.valueOf(EXPIRACION_MINUTOS))
-                .replace("{{URL}}", url);
+                .replace("{{URL}}", urlHtml);
     }
 
-    private static class Temporal {
-        private final String clave;
+    /**
+     * El trigger de auditoría toma el usuario desde esta variable de sesión
+     * para registrar el cambio de contraseña.
+     */
+    private void registrarUsuarioAuditoria(Integer idUsuario) {
+        entityManager.createNativeQuery(
+                        "SELECT set_config('app.id_usuario_actual', :id, true)")
+                .setParameter("id", String.valueOf(idUsuario))
+                .getSingleResult();
+    }
+
+    private static class Solicitud {
+        private final Integer idUsuario;
+        private final String correo;
         private final String claveAnterior;
         private final LocalDateTime expira;
 
-        Temporal(String clave, String claveAnterior, LocalDateTime expira) {
-            this.clave = clave;
+        Solicitud(Integer idUsuario, String correo, String claveAnterior, LocalDateTime expira) {
+            this.idUsuario = idUsuario;
+            this.correo = correo;
             this.claveAnterior = claveAnterior;
             this.expira = expira;
         }
