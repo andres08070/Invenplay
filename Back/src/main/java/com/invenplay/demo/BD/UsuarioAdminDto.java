@@ -1,5 +1,7 @@
 package com.invenplay.demo.BD;
 
+import java.time.OffsetDateTime;
+
 /**
  * Datos de un usuario que se muestran en el panel de administración.
  * Evita exponer la contraseña y aplana las relaciones rol/estado.
@@ -16,11 +18,18 @@ public class UsuarioAdminDto {
     private final String estado;
     private final String fechaRegistro;
     private final String fechaFinSuscripcion;
+    private final Integer idEmpresa;
+    private final String empresaNombre;
 
     public UsuarioAdminDto(Usuario usuario) {
+        Usuario empresa = usuario.getEmpresa();
+
         this.idUsuario = usuario.getIdUsuario();
         this.nombreEmpresa = usuario.getNombreEmpresa();
-        this.nit = usuario.getNit();
+        // El NIT y la suscripción efectivos de un empleado son los de su empresa.
+        this.nit = empresa != null && empresa.getNit() != null
+                ? empresa.getNit()
+                : usuario.getNit();
         this.correo = usuario.getCorreo();
         this.telefono = usuario.getTelefono();
         this.direccion = usuario.getDireccion();
@@ -29,9 +38,16 @@ public class UsuarioAdminDto {
         this.fechaRegistro = usuario.getFechaRegistro() != null
                 ? usuario.getFechaRegistro().toString()
                 : null;
-        this.fechaFinSuscripcion = usuario.getFechaFinSuscripcion() != null
-                ? usuario.getFechaFinSuscripcion().toString()
+
+        OffsetDateTime finSuscripcion = empresa != null
+                ? empresa.getFechaFinSuscripcion()
+                : usuario.getFechaFinSuscripcion();
+        this.fechaFinSuscripcion = finSuscripcion != null
+                ? finSuscripcion.toString()
                 : null;
+
+        this.idEmpresa = empresa != null ? empresa.getIdUsuario() : null;
+        this.empresaNombre = empresa != null ? empresa.getNombreEmpresa() : null;
     }
 
     public Integer getIdUsuario() {
@@ -72,5 +88,18 @@ public class UsuarioAdminDto {
 
     public String getFechaFinSuscripcion() {
         return fechaFinSuscripcion;
+    }
+
+    public Integer getIdEmpresa() {
+        return idEmpresa;
+    }
+
+    public String getEmpresaNombre() {
+        return empresaNombre;
+    }
+
+    /** Un empleado hereda la suscripción de su empresa. */
+    public boolean isSuscripcionHeredada() {
+        return idEmpresa != null;
     }
 }

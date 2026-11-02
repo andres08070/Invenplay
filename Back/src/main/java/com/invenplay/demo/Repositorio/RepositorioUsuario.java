@@ -23,4 +23,7 @@ public interface  RepositorioUsuario extends JpaRepository<Usuario, Integer> {
     Optional<Usuario> findByCorreo(String correo);
     Optional<Usuario> findByCorreoIgnoreCase(String correo);
     Optional<Usuario> findByNit(String nit);
+
+    // Empleados asociados a una empresa
+    long countByEmpresa_IdUsuario(Integer idEmpresa);
 }

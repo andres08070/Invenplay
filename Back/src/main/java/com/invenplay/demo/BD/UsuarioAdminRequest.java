@@ -15,6 +15,8 @@ public class UsuarioAdminRequest {
     private String rol;
     private String estado;
     private Integer diasSuscripcion;
+    // Empresa a la que se asocia un empleado (solo para el rol Empleado).
+    private Integer idEmpresa;
 
     public String getNombreEmpresa() {
         return nombreEmpresa;
@@ -86,5 +88,13 @@ public class UsuarioAdminRequest {
 
     public void setDiasSuscripcion(Integer diasSuscripcion) {
         this.diasSuscripcion = diasSuscripcion;
+    }
+
+    public Integer getIdEmpresa() {
+        return idEmpresa;
+    }
+
+    public void setIdEmpresa(Integer idEmpresa) {
+        this.idEmpresa = idEmpresa;
     }
 }

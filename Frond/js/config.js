@@ -1,11 +1,16 @@
 // js/config.js
 
 const CONFIG = {
-    // Desarrollo
+    // Desarrollo local (backend Spring Boot)
     DEV_URL: 'http://localhost:8080',
 
-    // Producción
-    PROD_URL: 'https://tu-dominio-en-produccion.com'
+    // Producción.
+    // Recomendado: servir el frontend en el mismo dominio que la API con
+    // Nginx (location /api/ -> backend). En ese caso deja '' para usar
+    // rutas relativas: /api/auth/login, /api/inventario, etc.
+    // Si el backend está en otro dominio, escribe la URL completa, por
+    // ejemplo 'https://api.tudominio.com'.
+    PROD_URL: ''
 };
 
 // Detectar automáticamente el entorno

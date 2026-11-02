@@ -618,6 +618,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const displayName = getDisplayName(userName, userEmail);
 
     idUsuarioActual = Number(localStorage.getItem('userId')) || null;
+    idEmpresaActual = Number(localStorage.getItem('empresaId')) || idUsuarioActual;
 
     const userNameEl = document.getElementById('userName');
     const userRoleEl = document.getElementById('userRole');
@@ -661,6 +662,9 @@ document.addEventListener('DOMContentLoaded', async () => {
    nuevos o reponer stock de los existentes.
    ------------------------------------------------------------- */
 let idUsuarioActual = null;
+// Empresa dueña de los datos. Para una cuenta de empresa coincide con el
+// usuario; para un empleado es la empresa a la que está asociado.
+let idEmpresaActual = null;
 let umbralStockBajo = 5;
 
 const productosBody = document.getElementById('productosBody');
@@ -916,8 +920,8 @@ async function buscarCodigoBarras() {
         return;
     }
 
-    if (!idUsuarioActual) {
-        mostrarMensaje('No se encontró el usuario de la sesión. Vuelve a iniciar sesión.', 'error');
+    if (!idEmpresaActual) {
+        mostrarMensaje('No se encontró la empresa de la sesión. Vuelve a iniciar sesión.', 'error');
         return;
     }
 
@@ -931,7 +935,7 @@ async function buscarCodigoBarras() {
     try {
         const respuesta = await fetch(
             `${BASE_URL}/api/productos/buscar?codigo=${encodeURIComponent(codigo)}`
-            + `&idUsuario=${idUsuarioActual}`
+            + `&idUsuario=${idEmpresaActual}`
         );
 
         const datos = await respuesta.json();
@@ -1068,13 +1072,13 @@ function pintarResumen(resumen) {
 }
 
 async function cargarInventario() {
-    if (!idUsuarioActual) {
-        mostrarMensaje('No se encontró el usuario de la sesión. Vuelve a iniciar sesión.', 'error');
+    if (!idEmpresaActual) {
+        mostrarMensaje('No se encontró la empresa de la sesión. Vuelve a iniciar sesión.', 'error');
         return;
     }
 
     try {
-        const respuesta = await fetch(`${BASE_URL}/api/inventario/${idUsuarioActual}`);
+        const respuesta = await fetch(`${BASE_URL}/api/inventario/${idEmpresaActual}`);
 
         if (!respuesta.ok) {
             throw new Error('No se pudo cargar el inventario');
@@ -1246,8 +1250,8 @@ document.getElementById('limpiarProductoBtn').addEventListener('click', limpiarF
 productoForm.addEventListener('submit', async (e) => {
     e.preventDefault();
 
-    if (!idUsuarioActual) {
-        mostrarMensaje('No se encontró el usuario de la sesión. Vuelve a iniciar sesión.', 'error');
+    if (!idEmpresaActual) {
+        mostrarMensaje('No se encontró la empresa de la sesión. Vuelve a iniciar sesión.', 'error');
         return;
     }
 
@@ -1260,7 +1264,8 @@ productoForm.addEventListener('submit', async (e) => {
     }
 
     const payload = {
-        idUsuario: idUsuarioActual,
+        idUsuario: idEmpresaActual,
+        idUsuarioActual: idUsuarioActual,
         codigo: productoReponiendo ? productoReponiendo.codigo : '',
         codigoBarras,
         nombre: document.getElementById('prodNombre').value.trim(),
@@ -1583,8 +1588,8 @@ function seleccionarProductoVenta(id, reiniciarCantidad = true) {
 }
 
 function agregarAlCarrito() {
-    if (!idUsuarioActual) {
-        mostrarMensajeVenta('No se encontró el usuario de la sesión. Vuelve a iniciar sesión.', 'error');
+    if (!idEmpresaActual) {
+        mostrarMensajeVenta('No se encontró la empresa de la sesión. Vuelve a iniciar sesión.', 'error');
         return;
     }
 
@@ -1738,8 +1743,8 @@ function vaciarCarrito() {
 }
 
 async function registrarVenta() {
-    if (!idUsuarioActual) {
-        mostrarMensajeVenta('No se encontró el usuario de la sesión. Vuelve a iniciar sesión.', 'error');
+    if (!idEmpresaActual) {
+        mostrarMensajeVenta('No se encontró la empresa de la sesión. Vuelve a iniciar sesión.', 'error');
         return;
     }
 
@@ -1759,7 +1764,8 @@ async function registrarVenta() {
                 'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-                idUsuario: idUsuarioActual,
+                idUsuario: idEmpresaActual,
+                idUsuarioActual: idUsuarioActual,
                 items: carrito.map(item => ({
                     idProducto: item.idProducto,
                     cantidad: item.cantidad,
@@ -1909,12 +1915,12 @@ function pintarVentas(ventas) {
 }
 
 async function cargarVentas() {
-    if (!idUsuarioActual) {
+    if (!idEmpresaActual) {
         return;
     }
 
     try {
-        const respuesta = await fetch(`${BASE_URL}/api/ventas/${idUsuarioActual}`);
+        const respuesta = await fetch(`${BASE_URL}/api/ventas/${idEmpresaActual}`);
 
         if (!respuesta.ok) {
             throw new Error('No se pudieron cargar las ventas');
@@ -2113,7 +2119,7 @@ function horaReporte() {
 }
 
 async function consultarReporte(dias = reportesDias) {
-    const respuesta = await fetch(`${BASE_URL}/api/reportes/ventas/${idUsuarioActual}?dias=${dias}`);
+    const respuesta = await fetch(`${BASE_URL}/api/reportes/ventas/${idEmpresaActual}?dias=${dias}`);
 
     if (!respuesta.ok) {
         throw new Error('No se pudo cargar el reporte');
@@ -2154,7 +2160,7 @@ function nombreArchivoPdf(respuesta, dias) {
 
 async function descargarReportePdf(dias = reportesDias) {
     const respuesta = await fetch(
-        `${BASE_URL}/api/reportes/ventas/${idUsuarioActual}/pdf?dias=${dias}`
+        `${BASE_URL}/api/reportes/ventas/${idEmpresaActual}/pdf?dias=${dias}`
     );
 
     if (!respuesta.ok) {
@@ -2177,7 +2183,7 @@ async function descargarReportePdf(dias = reportesDias) {
 }
 
 async function generarReporte(dias = reportesDias) {
-    if (!idUsuarioActual) {
+    if (!idEmpresaActual) {
         mostrarEstadoReporte('Inicia sesión para generar el reporte.', true);
         return;
     }
@@ -2215,7 +2221,7 @@ async function generarReporte(dias = reportesDias) {
 }
 
 function cargarReportes(dias = reportesDias) {
-    if (!idUsuarioActual) {
+    if (!idEmpresaActual) {
         mostrarEstadoReporte('Inicia sesión para generar el reporte.', true);
         return Promise.resolve();
     }

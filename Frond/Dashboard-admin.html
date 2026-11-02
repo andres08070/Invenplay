@@ -83,6 +83,12 @@
                 Cerrar sesión
             </a>
         </div>
+
+        <div class="sidebar-legal">
+            <a href="Terminos.html" target="_blank" rel="noopener">Términos</a>
+            <a href="Privacidad.html" target="_blank" rel="noopener">Privacidad</a>
+            <a href="Cookies.html" target="_blank" rel="noopener">Cookies</a>
+        </div>
     </aside>
 
     <!-- Main content -->
@@ -264,10 +270,16 @@
                             <label for="userNombre">Nombre / empresa *</label>
                             <input id="userNombre" type="text" maxlength="120" required autocomplete="organization">
                         </div>
-                        <div class="form-field">
+                        <div class="form-field" id="userNitField">
                             <label for="userNit">NIT *</label>
                             <input id="userNit" type="text" maxlength="20" required autocomplete="off">
                         </div>
+                    </div>
+
+                    <div class="form-field" id="userEmpresaField" hidden>
+                        <label for="userEmpresa">Empresa *</label>
+                        <select id="userEmpresa"></select>
+                        <small>El inventario, las ventas y los reportes del empleado pertenecen a esta empresa.</small>
                     </div>
 
                     <div class="form-row">
@@ -476,6 +488,6 @@
     </div>
 
     <script src="js/config.js"></script>
-    <script src="js/admin.js?v=20261031-1"></script>
+    <script src="js/admin.js?v=20261102-1"></script>
 </body>
 </html>

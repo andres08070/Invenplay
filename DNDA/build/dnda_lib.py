@@ -371,9 +371,12 @@ def draw_cover(c, meta):
         ['Tipo de obra', 'Programa de computador (soporte lógico)'],
         ['Versión', '1.0'],
         ['Año de creación', '2026'],
-        ['Autor', 'Andrés Iván (persona natural)'],
-        ['Titular de derechos', 'Andrés Iván (persona natural)'],
+        ['Autor', 'Andrés Iván González Guerrero (persona natural)'],
+        ['Documento de identidad', 'C.C. 1077294332'],
+        ['Titular de derechos', 'Andrés Iván González Guerrero (persona natural)'],
         ['Contacto', 'andresivan0807@gmail.com'],
+        ['Domicilio', 'Calle 12 #43-81-1, La Primavera, Colombia'],
+        ['Teléfono', '+57 324 310 0882'],
         ['Documento', meta['label']],
         ['Fecha de generación', meta['date']],
     ]
@@ -459,7 +462,7 @@ class Doc(BaseDocTemplate):
             self, filename, pagesize=A4,
             leftMargin=MARGIN_L, rightMargin=MARGIN_R,
             topMargin=MARGIN_T, bottomMargin=MARGIN_B,
-            title=meta['pdf_title'], author='Andrés Iván',
+            title=meta['pdf_title'], author='Andrés Iván González Guerrero',
             subject=meta['kind'], creator='InvenPlay · Generador de documentos DNDA',
             keywords='InvenPlay, software, DNDA, derecho de autor, Colombia')
         self.meta = meta

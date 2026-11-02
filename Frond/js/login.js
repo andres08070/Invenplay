@@ -110,9 +110,11 @@ loginForm.addEventListener('submit', function (e) {
 
         localStorage.setItem('isLoggedIn', 'true');
         localStorage.setItem('userId', data.idUsuario || '');
+        localStorage.setItem('empresaId', data.idEmpresa || data.idUsuario || '');
         localStorage.setItem('userEmail', usuario.email);
         localStorage.setItem('userRole', usuario.role);
         localStorage.setItem('companyNit', data.nit || '');
+        localStorage.setItem('nombreEmpresa', data.nombreEmpresa || data.nombre || '');
         localStorage.setItem('empresaPrefijo', data.empresaPrefijo || '');
 
         if (usuario.name) {

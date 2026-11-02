@@ -1,0 +1,24 @@
+[Unit]
+Description=InvenPlay API (Spring Boot)
+Documentation=https://github.com/andresivan0807/Invenplay
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=invenplay
+Group=invenplay
+WorkingDirectory=/opt/invenplay
+EnvironmentFile=/etc/invenplay/invenplay.env
+ExecStart=/usr/bin/java -XX:MaxRAMPercentage=75 -jar /opt/invenplay/invenplay.jar
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

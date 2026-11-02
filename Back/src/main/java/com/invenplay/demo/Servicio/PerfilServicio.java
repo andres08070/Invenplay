@@ -32,6 +32,9 @@ public class PerfilServicio {
     @Autowired
     private EntityManager entityManager;
 
+    @Autowired
+    private ContrasenaServicio contrasenaServicio;
+
     @Transactional
     public Map<String, Object> actualizarPerfil(PerfilRequest solicitud) {
 
@@ -105,11 +108,11 @@ public class PerfilServicio {
 
         Usuario usuario = obtenerUsuario(solicitud.getIdUsuario());
 
-        if (!usuario.getContrasena().equals(actual)) {
+        if (!contrasenaServicio.coincide(actual, usuario.getContrasena())) {
             throw new IllegalArgumentException("La contraseña actual no es correcta");
         }
 
-        usuario.setContrasena(nueva);
+        usuario.setContrasena(contrasenaServicio.hashear(nueva));
         registrarUsuarioAuditoria(usuario.getIdUsuario());
         repositorioUsuario.saveAndFlush(usuario);
     }

@@ -8,6 +8,8 @@ import java.math.BigDecimal;
 public class ProductoInventarioRequest {
 
     private Integer idUsuario;
+    // Usuario de la sesión que ejecuta la acción (empleado o empresa).
+    private Integer idUsuarioActual;
     private String codigo;
     private String codigoBarras;
     private String nombre;
@@ -27,6 +29,14 @@ public class ProductoInventarioRequest {
 
     public void setIdUsuario(Integer idUsuario) {
         this.idUsuario = idUsuario;
+    }
+
+    public Integer getIdUsuarioActual() {
+        return idUsuarioActual;
+    }
+
+    public void setIdUsuarioActual(Integer idUsuarioActual) {
+        this.idUsuarioActual = idUsuarioActual;
     }
 
     public String getCodigo() {

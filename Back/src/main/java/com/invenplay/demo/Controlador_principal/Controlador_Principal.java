@@ -11,6 +11,7 @@ import com.invenplay.demo.Servicio.EmpresaUtil;
 import com.invenplay.demo.Servicio.InventarioServicio;
 import com.invenplay.demo.Servicio.PerfilServicio;
 import com.invenplay.demo.Servicio.RecuperacionServicio;
+import com.invenplay.demo.Servicio.ContrasenaServicio;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -49,6 +50,9 @@ public class Controlador_Principal {
     @Autowired
     private RecuperacionServicio recuperacionServicio;
 
+    @Autowired
+    private ContrasenaServicio contrasenaServicio;
+
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody Map<String, String> credentials) {
 
@@ -66,7 +70,8 @@ public class Controlador_Principal {
                 repositorioUsuario.findCorreoYContrasenaByCorreo(email);
 
         // Un solo mensaje para ambos casos (correo no existe o contraseña incorrecta)
-        if (usuario.isEmpty() || !usuario.get().getContrasena().equals(password)) {
+        if (usuario.isEmpty()
+                || !contrasenaServicio.coincide(password, usuario.get().getContrasena())) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
                 Map.of("success", false, "message", "Correo o contraseña incorrectos")
             );
@@ -80,29 +85,51 @@ public class Controlador_Principal {
         Optional<Usuario> usuarioB =
                 repositorioUsuario.findByIdUsuario(usuario.get().getId());
 
+        // Migración transparente: si la cuenta aún tiene la contraseña en
+        // texto plano, se reemplaza por su hash en el primer acceso correcto.
+        usuarioB.filter(u -> !contrasenaServicio.esHash(u.getContrasena()))
+                .ifPresent(u -> {
+                    u.setContrasena(contrasenaServicio.hashear(password));
+                    repositorioUsuario.save(u);
+                });
+
         Integer idUsuario = usuario.get().getId();
+        Usuario cuenta = usuarioB.orElse(null);
+
+        // El empleado opera con los datos de su empresa: inventario, ventas,
+        // reportes y suscripción pertenecen a la empresa asociada.
+        Usuario empresa = cuenta != null && cuenta.getEmpresa() != null
+                ? cuenta.getEmpresa()
+                : cuenta;
+        Integer idEmpresa = empresa != null ? empresa.getIdUsuario() : idUsuario;
 
         // Resumen del inventario que se muestra en el dashboard
-        ResumenInventarioDto resumen = inventarioServicio.obtenerResumen(idUsuario);
+        ResumenInventarioDto resumen = inventarioServicio.obtenerResumen(idEmpresa);
 
         Map<String, Object> respuesta = new LinkedHashMap<>();
         respuesta.put("success", true);
         respuesta.put("message", "¡Inicio de sesión exitoso!");
-        String nit = usuarioB.map(Usuario::getNit).orElse("");
+        String nit = empresa != null && empresa.getNit() != null
+                ? empresa.getNit()
+                : "";
 
         respuesta.put("idUsuario", idUsuario);
-        respuesta.put("nombre", usuarioB.map(Usuario::getNombreEmpresa).orElse(""));
+        respuesta.put("idEmpresa", idEmpresa);
+        respuesta.put("nombre", cuenta != null ? cuenta.getNombreEmpresa() : "");
+        respuesta.put("nombreEmpresa", empresa != null ? empresa.getNombreEmpresa() : "");
         respuesta.put("nit", nit);
-        respuesta.put("empresaPrefijo", EmpresaUtil.prefijo(nit, idUsuario));
+        respuesta.put("empresaPrefijo", EmpresaUtil.prefijo(nit, idEmpresa));
         respuesta.put("email", usuario.get().getCorreo());
         respuesta.put("rol", usuario.get().getRol().getNombre());
+        respuesta.put("suscripcionHeredada", cuenta != null && cuenta.getEmpresa() != null);
 
         // Fecha de fin de suscripción. El frontend la usa para mostrar el
         // tiempo restante y bloquear las secciones cuando llega a 0.
-        String fechaFinSuscripcion = usuarioB
-                .map(Usuario::getFechaFinSuscripcion)
-                .map(fecha -> fecha.toString())
-                .orElse(null);
+        String fechaFinSuscripcion = empresa != null
+                ? Optional.ofNullable(empresa.getFechaFinSuscripcion())
+                        .map(fecha -> fecha.toString())
+                        .orElse(null)
+                : null;
 
         respuesta.put("fechaExpiracion", fechaFinSuscripcion);
         respuesta.put("resumen", resumen);
@@ -126,10 +153,14 @@ public class Controlador_Principal {
         }
 
         Usuario datos = usuario.get();
+        // Si es un empleado, la suscripción efectiva es la de su empresa.
+        Usuario empresa = datos.getEmpresa() != null ? datos.getEmpresa() : datos;
+
         Map<String, Object> respuesta = new LinkedHashMap<>();
         respuesta.put("success", true);
-        respuesta.put("fechaExpiracion", datos.getFechaFinSuscripcion() != null
-                ? datos.getFechaFinSuscripcion().toString()
+        respuesta.put("idEmpresa", empresa.getIdUsuario());
+        respuesta.put("fechaExpiracion", empresa.getFechaFinSuscripcion() != null
+                ? empresa.getFechaFinSuscripcion().toString()
                 : null);
 
         return ResponseEntity.ok(respuesta);

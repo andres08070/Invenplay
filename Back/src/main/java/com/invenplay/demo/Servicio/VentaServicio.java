@@ -224,13 +224,31 @@ public class VentaServicio {
         venta.setTotal(total.setScale(2, RoundingMode.HALF_UP));
 
         // El trigger de auditoría registra los cambios de stock con el usuario
-        // que realizó la venta.
+        // que realizó la venta (el empleado, si pertenece a la empresa).
         entityManager.createNativeQuery(
                         "SELECT set_config('app.id_usuario_actual', :id, true)")
-                .setParameter("id", String.valueOf(idUsuario))
+                .setParameter("id", String.valueOf(
+                        resolverUsuarioAuditoria(idUsuario, request.getIdUsuarioActual())))
                 .getSingleResult();
 
         return repositorioVenta.saveAndFlush(venta);
+    }
+
+    /**
+     * Solo se acepta como responsable de auditoría al usuario de la sesión si
+     * es la empresa dueña de los datos o un empleado asociado a ella.
+     */
+    private Integer resolverUsuarioAuditoria(Integer idEmpresa, Integer idUsuarioActual) {
+        if (idUsuarioActual == null) {
+            return idEmpresa;
+        }
+
+        return repositorioUsuario.findByIdUsuario(idUsuarioActual)
+                .filter(usuario -> usuario.getIdUsuario().equals(idEmpresa)
+                        || (usuario.getEmpresa() != null
+                                && usuario.getEmpresa().getIdUsuario().equals(idEmpresa)))
+                .map(Usuario::getIdUsuario)
+                .orElse(idEmpresa);
     }
 
     private Estado obtenerEstado(String nombre) {

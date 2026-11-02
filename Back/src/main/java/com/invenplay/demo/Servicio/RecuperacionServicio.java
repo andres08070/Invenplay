@@ -47,6 +47,9 @@ public class RecuperacionServicio {
     @Autowired
     private EntityManager entityManager;
 
+    @Autowired
+    private ContrasenaServicio contrasenaServicio;
+
     @Value("${spring.mail.username}")
     private String remitente;
 
@@ -151,13 +154,13 @@ public class RecuperacionServicio {
             throw new IllegalArgumentException(
                     "El enlace ya no es válido porque la contraseña cambió. Solicita uno nuevo");
         }
-        if (datos.getContrasena().equals(limpia)) {
+        if (contrasenaServicio.coincide(limpia, datos.getContrasena())) {
             throw new IllegalArgumentException(
                     "La nueva contraseña debe ser diferente a la actual");
         }
 
         registrarUsuarioAuditoria(datos.getIdUsuario());
-        datos.setContrasena(limpia);
+        datos.setContrasena(contrasenaServicio.hashear(limpia));
         repositorioUsuario.saveAndFlush(datos);
     }
 

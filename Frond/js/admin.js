@@ -41,6 +41,9 @@ const userFormMessage = document.getElementById('userFormMessage');
 const userId = document.getElementById('userId');
 const userNombre = document.getElementById('userNombre');
 const userNit = document.getElementById('userNit');
+const userNitField = document.getElementById('userNitField');
+const userEmpresaField = document.getElementById('userEmpresaField');
+const userEmpresa = document.getElementById('userEmpresa');
 const userCorreo = document.getElementById('userCorreo');
 const userContrasena = document.getElementById('userContrasena');
 const userTelefono = document.getElementById('userTelefono');
@@ -345,6 +348,7 @@ async function cargarUsuarios() {
     try {
         const datos = await peticion('/api/admin/usuarios');
         usuarios = datos.usuarios || [];
+        pintarEmpresas(userEmpresa.value);
         pintarResumen();
         pintarUsuarios();
     } catch (error) {
@@ -359,7 +363,9 @@ async function cargarUsuarios() {
 function pintarResumen() {
     const total = usuarios.length;
     const activos = usuarios.filter(usuario => usuario.estado === 'Activo').length;
-    const noAdministradores = usuarios.filter(usuario => usuario.rol !== 'Administrador');
+    const noAdministradores = usuarios.filter(usuario =>
+        usuario.rol !== 'Administrador' && !usuario.suscripcionHeredada
+    );
 
     const porVencer = noAdministradores.filter(usuario => {
         const dias = diasRestantes(usuario.fechaFinSuscripcion);
@@ -392,7 +398,8 @@ function filtrarUsuarios() {
 
         return normalizar(usuario.nombreEmpresa).includes(busqueda)
             || normalizar(usuario.correo).includes(busqueda)
-            || normalizar(usuario.nit).includes(busqueda);
+            || normalizar(usuario.nit).includes(busqueda)
+            || normalizar(usuario.empresaNombre).includes(busqueda);
     });
 }
 
@@ -478,6 +485,14 @@ function crearFilaUsuario(usuario) {
     correo.textContent = usuario.correo || '';
 
     info.append(nombre, correo);
+
+    if (usuario.empresaNombre) {
+        const empresa = document.createElement('div');
+        empresa.className = 'ucompany';
+        empresa.textContent = `Empresa: ${usuario.empresaNombre}`;
+        info.appendChild(empresa);
+    }
+
     userCell.append(avatar, info);
     celdaUsuario.appendChild(userCell);
     fila.appendChild(celdaUsuario);
@@ -486,6 +501,9 @@ function crearFilaUsuario(usuario) {
     const celdaNit = crearCelda('NIT');
     celdaNit.className = 'nit-cell';
     celdaNit.textContent = usuario.nit || '—';
+    if (usuario.empresaNombre) {
+        celdaNit.title = `NIT de ${usuario.empresaNombre}`;
+    }
     fila.appendChild(celdaNit);
 
     // Rol
@@ -518,7 +536,9 @@ function crearFilaUsuario(usuario) {
     fecha.className = 'sub-date';
     fecha.textContent = esAdministrador
         ? 'Acceso total'
-        : formatearFecha(usuario.fechaFinSuscripcion);
+        : usuario.suscripcionHeredada
+            ? `${formatearFecha(usuario.fechaFinSuscripcion)} · empresa`
+            : formatearFecha(usuario.fechaFinSuscripcion);
 
     const estadoSub = estadoSuscripcion(usuario);
     const subBadge = document.createElement('span');
@@ -541,11 +561,15 @@ function crearFilaUsuario(usuario) {
 
     const btnTiempo = crearBotonAccion(
         'time',
-        esAdministrador ? 'Los administradores no tienen límite' : 'Ajustar suscripción',
+        esAdministrador
+            ? 'Los administradores no tienen límite'
+            : usuario.suscripcionHeredada
+                ? 'La suscripción se gestiona desde la empresa'
+                : 'Ajustar suscripción',
         '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>'
     );
 
-    if (esAdministrador) {
+    if (esAdministrador || usuario.suscripcionHeredada) {
         btnTiempo.disabled = true;
     } else {
         btnTiempo.addEventListener('click', () => abrirModalSuscripcion(usuario));
@@ -602,19 +626,67 @@ function mostrarMensajeUsuario(mensaje, tipo = 'error') {
 }
 
 function actualizarDiasCreacion() {
-    if (usuarioEditando) return;
-
     const esAdmin = userRol.value === 'Administrador';
-    userDias.disabled = esAdmin;
+    const esEmpleado = userRol.value === 'Empleado';
+
+    if (esEmpleado) {
+        userDias.disabled = true;
+        userDias.value = 0;
+        userDiasHelp.textContent = 'El empleado hereda la suscripción de su empresa.';
+        return;
+    }
+
+    userDias.disabled = esAdmin || Boolean(usuarioEditando);
     userDiasHelp.textContent = esAdmin
         ? 'Los administradores tienen acceso sin límite.'
         : 'Se cuentan desde hoy. Puedes ajustarlos después.';
+
+    if (usuarioEditando) return;
 
     if (esAdmin) {
         userDias.value = 0;
     } else if (Number(userDias.value) === 0) {
         userDias.value = 30;
     }
+}
+
+// Muestra u oculta los campos que dependen del rol seleccionado
+function actualizarCamposRol() {
+    const esEmpleado = userRol.value === 'Empleado';
+
+    userNitField.hidden = esEmpleado;
+    userNit.required = !esEmpleado;
+    userEmpresaField.hidden = !esEmpleado;
+    userEmpresa.required = esEmpleado;
+
+    if (esEmpleado) {
+        pintarEmpresas(userEmpresa.value);
+    }
+
+    actualizarDiasCreacion();
+}
+
+// Opciones de empresa para asociar empleados: solo cuentas con rol Empresa
+function pintarEmpresas(valorSeleccionado = '') {
+    const empresas = usuarios.filter(usuario => usuario.rol === 'Empresa');
+    const actual = String(valorSeleccionado || '');
+
+    userEmpresa.innerHTML = '';
+
+    if (empresas.length === 0) {
+        userEmpresa.appendChild(new Option('No hay empresas registradas', ''));
+        return;
+    }
+
+    userEmpresa.appendChild(new Option('Selecciona una empresa', ''));
+
+    empresas.forEach(empresa => {
+        const etiqueta = `${empresa.nombreEmpresa || 'Sin nombre'} · NIT ${empresa.nit || '—'}`;
+        userEmpresa.appendChild(new Option(etiqueta, empresa.idUsuario));
+    });
+
+    const existe = empresas.some(empresa => String(empresa.idUsuario) === actual);
+    userEmpresa.value = existe ? actual : '';
 }
 
 function abrirModalUsuario(usuario = null) {
@@ -652,13 +724,15 @@ function abrirModalUsuario(usuario = null) {
         userDias.value = 30;
     }
 
+    pintarEmpresas(usuario ? usuario.idEmpresa : '');
+
     userRol.disabled = esPropio;
     userEstado.disabled = esPropio;
     roleHelp.textContent = esPropio
         ? 'No puedes cambiar tu propio rol ni desactivar tu cuenta.'
         : 'El rol define los permisos dentro del panel.';
 
-    actualizarDiasCreacion();
+    actualizarCamposRol();
 
     userModal.classList.add('show');
     setTimeout(() => userNombre.focus(), 60);
@@ -687,9 +761,18 @@ async function guardarUsuario(evento) {
     const rol = userRol.value;
     const estado = userEstado.value;
     const dias = Number(userDias.value);
+    const esEmpleado = rol === 'Empleado';
+    const idEmpresa = Number(userEmpresa.value) || null;
 
-    if (!nombre || !nit || !correo) {
-        mostrarMensajeUsuario('Completa el nombre, el NIT y el correo.');
+    if (!nombre || !correo || (!esEmpleado && !nit)) {
+        mostrarMensajeUsuario(esEmpleado
+            ? 'Completa el nombre y el correo del empleado.'
+            : 'Completa el nombre, el NIT y el correo.');
+        return;
+    }
+
+    if (esEmpleado && !idEmpresa) {
+        mostrarMensajeUsuario('Selecciona la empresa a la que pertenece el empleado.');
         return;
     }
 
@@ -715,7 +798,6 @@ async function guardarUsuario(evento) {
 
     const cuerpo = {
         nombreEmpresa: nombre,
-        nit,
         correo,
         telefono,
         direccion,
@@ -723,8 +805,14 @@ async function guardarUsuario(evento) {
         estado
     };
 
+    if (esEmpleado) {
+        cuerpo.idEmpresa = idEmpresa;
+    } else {
+        cuerpo.nit = nit;
+    }
+
     if (contrasena) cuerpo.contrasena = contrasena;
-    if (!id) cuerpo.diasSuscripcion = dias;
+    if (!id) cuerpo.diasSuscripcion = esEmpleado ? 0 : dias;
 
     saveUserBtn.disabled = true;
     saveUserBtn.textContent = id ? 'Guardando...' : 'Creando...';

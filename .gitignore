@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Entornos y artefactos de build
+target/
+*.log
+
+# Variables de entorno con credenciales reales
+*.env
+!*.env.example
+deploy/*.env
+
+# Respaldos de base de datos con datos reales: no deben versionarse
+Invenplay.sql
+*.dump
+*.backup
+/var/backups/

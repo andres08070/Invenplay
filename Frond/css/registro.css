@@ -430,3 +430,77 @@
     
 
 /* Fin de estilos */
+
+
+/* ============================================================
+   Enlaces legales (login, registro y restablecer)
+   ============================================================ */
+.legal-footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 4px 8px;
+    margin-top: 14px;
+    font-size: 11px;
+    line-height: 1.5;
+    color: #7a6a76;
+}
+
+.legal-footer-links a {
+    color: #8b1a4a;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.legal-footer-links a:hover {
+    text-decoration: underline;
+}
+
+.legal-footer-links span {
+    opacity: 0.55;
+}
+
+
+/* ============================================================
+   Aceptación de documentos legales en el registro
+   ============================================================ */
+.legal-acceptance {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 4px 0 16px;
+    padding: 12px 14px;
+    background: rgba(74, 25, 66, 0.04);
+    border: 1px solid rgba(74, 25, 66, 0.12);
+    border-radius: 12px;
+}
+
+.legal-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 12px;
+    line-height: 1.55;
+    color: #5a4657;
+    cursor: pointer;
+}
+
+.legal-check input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    accent-color: #c70039;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.legal-check a {
+    color: #8b1a4a;
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+.legal-check a:hover {
+    color: #c70039;
+}

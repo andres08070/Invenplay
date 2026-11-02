@@ -195,10 +195,13 @@ public class Controlador_Inventario {
             }
         }
 
-        // El trigger de auditoría toma el usuario desde esta variable de sesión
+        // El trigger de auditoría toma el usuario desde esta variable de sesión.
+        // Se registra el empleado que ejecutó la acción cuando pertenece a la
+        // empresa; si no, se registra la cuenta de la empresa.
         entityManager.createNativeQuery(
                         "SELECT set_config('app.id_usuario_actual', :id, true)")
-                .setParameter("id", String.valueOf(request.getIdUsuario()))
+                .setParameter("id", String.valueOf(
+                        resolverUsuarioAuditoria(request.getIdUsuario(), request.getIdUsuarioActual())))
                 .getSingleResult();
 
         Inventario producto;
@@ -289,6 +292,24 @@ public class Controlador_Inventario {
         return repositorioEstado.findByNombreIgnoreCase(nombre)
                 .orElseThrow(() -> new IllegalStateException(
                         "No existe el estado '" + nombre + "' en la base de datos"));
+    }
+
+    /**
+     * Devuelve el usuario que debe quedar en la auditoría. Solo se acepta el
+     * usuario de la sesión si es la propia empresa o un empleado asociado a
+     * ella; en cualquier otro caso se registra la empresa dueña de los datos.
+     */
+    private Integer resolverUsuarioAuditoria(Integer idEmpresa, Integer idUsuarioActual) {
+        if (idUsuarioActual == null) {
+            return idEmpresa;
+        }
+
+        return repositorioUsuario.findByIdUsuario(idUsuarioActual)
+                .filter(usuario -> usuario.getIdUsuario().equals(idEmpresa)
+                        || (usuario.getEmpresa() != null
+                                && usuario.getEmpresa().getIdUsuario().equals(idEmpresa)))
+                .map(Usuario::getIdUsuario)
+                .orElse(idEmpresa);
     }
 
     private UnidadMedida obtenerUnidad(String nombre) {

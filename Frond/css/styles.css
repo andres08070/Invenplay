@@ -449,3 +449,33 @@
                 min-height: clamp(50px, 7vh, 56px);
             }
         }
+
+
+/* ============================================================
+   Enlaces legales (login, registro y restablecer)
+   ============================================================ */
+.legal-footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 4px 8px;
+    margin-top: 14px;
+    font-size: 11px;
+    line-height: 1.5;
+    color: #7a6a76;
+}
+
+.legal-footer-links a {
+    color: #8b1a4a;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.legal-footer-links a:hover {
+    text-decoration: underline;
+}
+
+.legal-footer-links span {
+    opacity: 0.55;
+}

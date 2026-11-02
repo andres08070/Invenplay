@@ -6,6 +6,8 @@ package com.invenplay.demo.BD;
 public class VentaRequest {
 
     private Integer idUsuario;
+    // Usuario de la sesión que registra la venta (empleado o empresa).
+    private Integer idUsuarioActual;
     private java.util.List<VentaItemRequest> items;
 
     public VentaRequest() {
@@ -17,6 +19,14 @@ public class VentaRequest {
 
     public void setIdUsuario(Integer idUsuario) {
         this.idUsuario = idUsuario;
+    }
+
+    public Integer getIdUsuarioActual() {
+        return idUsuarioActual;
+    }
+
+    public void setIdUsuarioActual(Integer idUsuarioActual) {
+        this.idUsuarioActual = idUsuarioActual;
     }
 
     public java.util.List<VentaItemRequest> getItems() {
