@@ -374,6 +374,19 @@ function aplicarSesion(usuario) {
     correoActual = usuario.email || '';
     fechaFinSuscripcion = usuario.fechaExpiracion || null;
     empresaPrefijo = usuario.empresaPrefijo || empresaPrefijo;
+
+    // Para un empleado se muestra a qué empresa pertenece: sus datos,
+    // inventario y suscripción son los de esa única empresa.
+    const empresaItem = document.getElementById('empresaItem');
+    const empresaDesc = document.getElementById('empresaDesc');
+
+    if (empresaItem && empresaDesc) {
+        const esEmpleado = Boolean(usuario.suscripcionHeredada);
+        empresaItem.hidden = !esEmpleado;
+        empresaDesc.textContent = esEmpleado
+            ? `${usuario.nombreEmpresa || 'Sin empresa'} · NIT ${usuario.nit || '—'}`
+            : '';
+    }
 }
 
 async function cargarSesion() {
@@ -570,9 +583,9 @@ document.addEventListener('keydown', (e) => {
 
 /* -------------------------------------------------------------
    8. SESIÓN DEL USUARIO
-   Al cargar el panel valida que exista una sesión en localStorage.
-   Si no hay sesión, redirige al login. Si existe, pinta el correo,
-   el rol y el nombre del usuario en la interfaz.
+   Al cargar el panel consulta /api/auth/sesion (la identidad vive en
+   la sesión HTTP del servidor). Si no hay sesión, Api redirige al
+   login. Si existe, pinta el nombre, el correo y el rol del usuario.
    ------------------------------------------------------------- */
 
 // Devuelve un nombre legible a partir del nombre guardado o del correo
@@ -617,6 +630,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const adminLinkItem = document.getElementById('adminLinkItem');
     if (adminLinkItem) adminLinkItem.hidden = rolActual !== 'Administrador';
+
+    // La cuenta de empresa tiene además su panel de gestión.
+    const empresaPanelItem = document.getElementById('empresaPanelItem');
+    if (empresaPanelItem) empresaPanelItem.hidden = rolActual !== 'Empresa';
 
     if (userNameEl) userNameEl.textContent = displayName;
     if (userRoleEl) userRoleEl.textContent = rolActual;

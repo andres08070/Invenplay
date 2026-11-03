@@ -25,6 +25,47 @@ Antes de publicar o vender la aplicación:
 4. Consulta la guía completa en `Documentacion/Legal/Guia_Legal_InvenPlay.md`.
 5. Usa la plantilla de venta/licencia en `Documentacion/Legal/Contrato_Licencia_Uso_InvenPlay.md`.
 
+## Desarrollo local
+
+- Backend: en `Back/`, ejecuta `.\mvnw.cmd spring-boot:run` y queda en `http://localhost:8080`.
+- Frontend: abre `Frond/Index.html` con Live Server (`http://127.0.0.1:5500`).
+
+`Frond/js/config.js` arma la URL de la API con el **mismo hostname** de la página. No mezcles `localhost` en la página con `127.0.0.1` en la API (o al revés): el navegador los trata como sitios distintos, no envía la cookie `XSRF-TOKEN` y el login falla con "Token CSRF inválido o ausente". Los orígenes permitidos por defecto están en `app.cors.allowed-origins` (`application.properties`).
+
+## Empleados
+
+Un empleado es una cuenta con rol `Empleado` asociada a **una sola** empresa (columna `usuarios.id_empresa`). No tiene NIT ni suscripción propios: ambos se heredan de la empresa, igual que el inventario, las ventas y los reportes. Por eso, al iniciar sesión ve el mismo dashboard que la cuenta de empresa, pero con los datos de su empresa.
+
+- Se crean y editan desde `Dashboard-admin.html` con rol `Empleado`: el formulario muestra el campo **Empresa** (obligatorio) y oculta el NIT.
+- Un empleado no puede quedar sin empresa, ni asociarse a una cuenta que no sea de rol `Empresa`, ni a su propia cuenta. La relación es una sola columna, así que no puede pertenecer a dos empresas.
+- Solo el administrador gestiona usuarios: `/api/admin/**` responde 403 a empresa y empleado.
+- `GET /api/admin/empresas` lista las empresas con cuántos empleados tiene cada una (es lo que llena el desplegable del formulario).
+
+## Panel Empresa
+
+`Frond/Dashboar-empresa.html` es el panel de gestión de la cuenta con rol `Empresa`. Estilos en `Frond/css/empresa.css` y lógica en `Frond/js/empresa.js`.
+
+Al iniciar sesión, la cuenta de empresa entra aquí; el empleado y el administrador siguen entrando al panel operativo (`Dashboar-inicio.html`). Desde el sidebar se puede abrir ese panel operativo, que es donde se registran productos y ventas y se descargan los reportes.
+
+Todo el panel usa datos reales de la API y de la sesión:
+
+- **Dashboard**: productos, stock bajo, ventas e ingresos del día, ingresos de los últimos 7 días y últimas ventas.
+- **Empleados**: los empleados de la empresa (`GET /api/empresa/empleados`), con estado y fecha de alta. Se crean y asignan desde el panel del administrador.
+- **Inventario**: productos reales con búsqueda y filtro por stock. El alta de productos se hace en el panel operativo.
+- **Ventas**: ingresos totales, ticket promedio, ingresos por categoría e historial. La venta se registra en el panel operativo.
+- **Configuración**: nombre y correo (se guardan en `/api/auth/perfil`), cambio de contraseña, estado de la suscripción y **temas de color** (clásico, océano, bosque, atardecer y lavanda).
+
+`/api/empresa/**` responde solo al rol `Empresa`; un empleado o un administrador reciben 403. Si la suscripción venció, el panel muestra el aviso y la API bloquea inventario y ventas.
+
+## Registro de empresas
+
+`Frond/Registro.html` crea la cuenta de la empresa en el backend (`POST /api/auth/registro`):
+
+- pide nombre de la empresa, NIT, correo, contraseña (mínimo 8 caracteres) y teléfono opcional;
+- exige aceptar los Términos y la Política de Tratamiento de Datos; la aceptación se guarda en `aceptaciones_legales` con fecha, versiones, IP y navegador;
+- crea la cuenta con rol `Empresa` y **15 días de prueba** (`app.registro.dias-prueba`), que el administrador puede ajustar;
+- al terminar deja la sesión iniciada y abre el panel de empresa.
+
 ## Base de datos
 
 El respaldo completo de PostgreSQL está en `Invenplay.sql` (esquema, funciones, triggers, índices y datos). Es el mismo esquema que usan las entidades JPA, con el respaldo de la base actual.
@@ -42,6 +83,8 @@ Importante:
 - Está en `.gitignore` por esa razón.
 - Antes de vender o entregar el software, genera un respaldo limpio sin datos personales o anonimiza la información.
 - Los scripts incrementales de `Back/sql/` siguen siendo útiles para actualizar una base existente.
+- Si la base es anterior a la sesión con empleados, aplica una vez `deploy/migracion-sesion-empleados.sql`. Sin la columna `usuarios.id_empresa` el inicio de sesión responde error 500, porque la entidad `Usuario` y la consulta de acceso ya la usan.
+- Si la base es anterior al registro público, aplica `deploy/migracion-aceptaciones-legales.sql` para crear `aceptaciones_legales`.
 
 ## Documentación DNDA
 

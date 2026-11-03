@@ -1,5 +1,6 @@
 package com.invenplay.demo.Servicio;
 
+import com.invenplay.demo.BD.EmpresaAdminDto;
 import com.invenplay.demo.BD.Estado;
 import com.invenplay.demo.BD.Rol;
 import com.invenplay.demo.BD.Usuario;
@@ -47,6 +48,31 @@ public class AdminServicio {
         return repositorioUsuario.findAll().stream()
                 .sorted(Comparator.comparing(Usuario::getIdUsuario))
                 .map(UsuarioAdminDto::new)
+                .toList();
+    }
+
+    /**
+     * Empresas a las que se puede asociar un empleado, con cuántos
+     * empleados tiene cada una. Un empleado pertenece a una sola empresa.
+     */
+    @Transactional(readOnly = true)
+    public List<EmpresaAdminDto> listarEmpresas() {
+        return repositorioUsuario.findAll().stream()
+                .filter(usuario -> esRolEmpresa(usuario.getRol()))
+                .sorted(Comparator.comparing(
+                        usuario -> usuario.getNombreEmpresa() == null
+                                ? ""
+                                : usuario.getNombreEmpresa(),
+                        String.CASE_INSENSITIVE_ORDER))
+                .map(usuario -> new EmpresaAdminDto(
+                        usuario.getIdUsuario(),
+                        usuario.getNombreEmpresa(),
+                        usuario.getNit(),
+                        usuario.getEstado() != null
+                                ? usuario.getEstado().getNombre()
+                                : null,
+                        repositorioUsuario.countByEmpresa_IdUsuario(
+                                usuario.getIdUsuario())))
                 .toList();
     }
 

@@ -1,4 +1,4 @@
-﻿const togglePassword = document.getElementById('togglePassword');
+const togglePassword = document.getElementById('togglePassword');
 const passwordInput = document.getElementById('password');
 const eyeIcon = document.getElementById('eyeIcon');
 const loginForm = document.getElementById('loginForm');
@@ -86,8 +86,13 @@ loginForm.addEventListener('submit', async function (e) {
             'success'
         );
 
-        // Redirige al dashboard tras un login exitoso
-        window.location.href = 'Dashboar-inicio.html';
+        // La cuenta de empresa entra a su panel de gestión; el empleado y
+        // el administrador siguen usando el panel operativo.
+        const destino = data.rol === 'Empresa'
+            ? 'Dashboar-empresa.html'
+            : 'Dashboar-inicio.html';
+
+        window.location.href = destino;
 
     } catch (error) {
 

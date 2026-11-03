@@ -1,4 +1,11 @@
-﻿const togglePassword = document.getElementById('togglePassword');
+/* =============================================================
+   InvenPlay - Registro de empresas
+   Crea la cuenta de la empresa en el backend y deja la sesión
+   iniciada. La aceptación de los documentos legales se guarda
+   también en el servidor.
+   ============================================================= */
+
+const togglePassword = document.getElementById('togglePassword');
 const passwordInput = document.getElementById('password');
 const eyeIcon = document.getElementById('eyeIcon');
 const registerForm = document.getElementById('registerForm');
@@ -6,6 +13,8 @@ const toast = document.getElementById('toast');
 const toastMessage = document.getElementById('toastMessage');
 const aceptaTerminos = document.getElementById('aceptaTerminos');
 const aceptaPrivacidad = document.getElementById('aceptaPrivacidad');
+
+const LONGITUD_MINIMA_CONTRASENA = 8;
 
 // Mostrar / ocultar contraseña
 togglePassword.addEventListener('click', function () {
@@ -31,8 +40,8 @@ passwordInput.addEventListener('input', function () {
     const strengthText = document.getElementById('strengthText');
 
     let strength = 0;
-    if (pwd.length >= 6) strength++;
-    if (pwd.length >= 10) strength++;
+    if (pwd.length >= LONGITUD_MINIMA_CONTRASENA) strength++;
+    if (pwd.length >= 12) strength++;
     if (/[A-Z]/.test(pwd) && /[0-9]/.test(pwd)) strength++;
     if (/[^A-Za-z0-9]/.test(pwd)) strength++;
 
@@ -56,28 +65,30 @@ passwordInput.addEventListener('input', function () {
 function showToast(message, type = 'success') {
     toastMessage.textContent = message;
     toast.className = 'toast ' + type + ' show';
-    setTimeout(() => {
+
+    clearTimeout(showToast.temporizador);
+    showToast.temporizador = setTimeout(() => {
         toast.classList.remove('show');
-    }, 3500);
+    }, 4000);
 }
 
-// Registro
-registerForm.addEventListener('submit', function (e) {
+// Registro real contra el backend
+registerForm.addEventListener('submit', async function (e) {
     e.preventDefault();
 
-    const codigo = document.getElementById('codigo').value.trim();
-    const nombre = document.getElementById('nombre').value.trim();
+    const nombreEmpresa = document.getElementById('nombreEmpresa').value.trim();
+    const nit = document.getElementById('nit').value.trim();
     const email = document.getElementById('email').value.trim();
-    const password = document.getElementById('password').value;
-    const role = document.querySelector('input[name="role"]:checked').value;
+    const password = passwordInput.value;
+    const telefono = document.getElementById('telefono').value.trim();
 
-    if (!codigo || !nombre || !email || !password) {
-        showToast('Por favor completa todos los campos', 'error');
+    if (!nombreEmpresa || !nit || !email || !password) {
+        showToast('Completa el nombre de la empresa, el NIT, el correo y la contraseña', 'error');
         return;
     }
 
-    if (password.length < 6) {
-        showToast('La contraseña debe tener al menos 6 caracteres', 'error');
+    if (password.length < LONGITUD_MINIMA_CONTRASENA) {
+        showToast('La contraseña debe tener al menos ' + LONGITUD_MINIMA_CONTRASENA + ' caracteres', 'error');
         return;
     }
 
@@ -87,30 +98,47 @@ registerForm.addEventListener('submit', function (e) {
         return;
     }
 
+    if (!/^[0-9A-Za-z.\- ]{5,20}$/.test(nit)) {
+        showToast('El NIT debe tener entre 5 y 20 caracteres', 'error');
+        return;
+    }
+
     // La aceptación de los documentos legales es obligatoria y separada.
     if (!aceptaTerminos.checked || !aceptaPrivacidad.checked) {
         showToast('Debes aceptar los Términos y Condiciones y la Política de Tratamiento de Datos', 'error');
         return;
     }
 
-    const btn = document.querySelector('.register-btn');
-    btn.textContent = 'Registrando...';
+    const btn = registerForm.querySelector('.register-btn');
+    btn.textContent = 'Creando cuenta...';
     btn.disabled = true;
 
-    // Evidencia local de la aceptación. En producción, el backend debe
-    // guardar la fecha, la versión de los documentos y la IP del usuario.
-    const aceptacion = {
-        fecha: new Date().toISOString(),
-        versionTerminos: '2026-11-01',
-        versionPrivacidad: '2026-11-01',
-        correo: email
-    };
-    localStorage.setItem('invenplayAceptacionLegal', JSON.stringify(aceptacion));
+    try {
+        const datos = await Api.json('/api/auth/registro', {
+            method: 'POST',
+            redirigir401: false,
+            body: {
+                nombreEmpresa,
+                nit,
+                correo: email,
+                contrasena: password,
+                telefono,
+                aceptaTerminos: true,
+                aceptaPrivacidad: true
+            }
+        });
 
-    setTimeout(() => {
-        showToast(`¡Cuenta creada exitosamente! Bienvenido ${nombre}`, 'success');
-        btn.textContent = 'Registrarse';
+        showToast(datos.message || '¡Cuenta creada! Ya puedes usar InvenPlay', 'success');
+
+        // El backend deja la sesión iniciada: se entra directo al panel.
+        setTimeout(() => {
+            window.location.href = 'Dashboar-empresa.html';
+        }, 900);
+
+    } catch (error) {
+        console.error('Error al registrar la empresa:', error);
+        showToast(error.message || 'No se pudo crear la cuenta. Inténtalo de nuevo', 'error');
+        btn.textContent = 'Crear cuenta';
         btn.disabled = false;
-        console.log('Registro:', { codigo, nombre, email, role, aceptacion });
-    }, 1500);
+    }
 });

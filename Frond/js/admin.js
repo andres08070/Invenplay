@@ -43,6 +43,7 @@ const userFormMessage = document.getElementById('userFormMessage');
 
 const userId = document.getElementById('userId');
 const userNombre = document.getElementById('userNombre');
+const userNombreLabel = document.getElementById('userNombreLabel');
 const userNit = document.getElementById('userNit');
 const userNitField = document.getElementById('userNitField');
 const userEmpresaField = document.getElementById('userEmpresaField');
@@ -91,6 +92,7 @@ const toastMessage = document.getElementById('toastMessage');
 let usuarios = [];
 let roles = [];
 let estados = [];
+let empresas = [];
 let usuarioEditando = null;
 let usuarioSuscripcion = null;
 
@@ -337,7 +339,7 @@ async function cargarUsuarios() {
     try {
         const datos = await peticion('/api/admin/usuarios');
         usuarios = datos.usuarios || [];
-        pintarEmpresas(userEmpresa.value);
+        await cargarEmpresas();
         pintarResumen();
         pintarUsuarios();
     } catch (error) {
@@ -347,6 +349,22 @@ async function cargarUsuarios() {
         tableInfo.textContent = 'Error de conexión';
         mostrarToast(error.message, 'error');
     }
+}
+
+/**
+ * Empresas a las que se puede asociar un empleado. Si la consulta falla se
+ * usa la lista de usuarios ya cargada para no dejar el desplegable vacío.
+ */
+async function cargarEmpresas() {
+    try {
+        const datos = await peticion('/api/admin/empresas');
+        empresas = datos.empresas || [];
+    } catch (error) {
+        console.error('No se pudieron cargar las empresas:', error);
+        empresas = [];
+    }
+
+    pintarEmpresas(userEmpresa.value);
 }
 
 function pintarResumen() {
@@ -639,7 +657,9 @@ function actualizarDiasCreacion() {
     }
 }
 
-// Muestra u oculta los campos que dependen del rol seleccionado
+// Muestra u oculta los campos que dependen del rol seleccionado. Un
+// empleado siempre va asociado a una empresa: por eso el campo "Empresa"
+// es obligatorio y el NIT deja de pedirse (lo hereda de la empresa).
 function actualizarCamposRol() {
     const esEmpleado = userRol.value === 'Empleado';
 
@@ -647,6 +667,12 @@ function actualizarCamposRol() {
     userNit.required = !esEmpleado;
     userEmpresaField.hidden = !esEmpleado;
     userEmpresa.required = esEmpleado;
+
+    if (userNombreLabel) {
+        userNombreLabel.textContent = esEmpleado
+            ? 'Nombre del empleado *'
+            : 'Nombre / empresa *';
+    }
 
     if (esEmpleado) {
         pintarEmpresas(userEmpresa.value);
@@ -657,24 +683,53 @@ function actualizarCamposRol() {
 
 // Opciones de empresa para asociar empleados: solo cuentas con rol Empresa
 function pintarEmpresas(valorSeleccionado = '') {
-    const empresas = usuarios.filter(usuario => usuario.rol === 'Empresa');
+    const disponibles = empresas.length
+        ? empresas
+        : usuarios
+            .filter(usuario => usuario.rol === 'Empresa')
+            .map(usuario => ({
+                idUsuario: usuario.idUsuario,
+                nombre: usuario.nombreEmpresa,
+                nit: usuario.nit,
+                estado: usuario.estado,
+                empleados: null
+            }));
+
     const actual = String(valorSeleccionado || '');
 
     userEmpresa.innerHTML = '';
 
-    if (empresas.length === 0) {
-        userEmpresa.appendChild(new Option('No hay empresas registradas', ''));
+    if (disponibles.length === 0) {
+        userEmpresa.appendChild(
+            new Option('No hay empresas registradas. Crea primero una cuenta de empresa.', '')
+        );
         return;
     }
 
     userEmpresa.appendChild(new Option('Selecciona una empresa', ''));
 
-    empresas.forEach(empresa => {
-        const etiqueta = `${empresa.nombreEmpresa || 'Sin nombre'} · NIT ${empresa.nit || '—'}`;
-        userEmpresa.appendChild(new Option(etiqueta, empresa.idUsuario));
+    disponibles.forEach(empresa => {
+        const etiqueta = [empresa.nombre || 'Sin nombre'];
+
+        if (empresa.nit) {
+            etiqueta.push(`NIT ${empresa.nit}`);
+        }
+        if (Number(empresa.empleados) > 0) {
+            etiqueta.push(`${empresa.empleados} `
+                + (Number(empresa.empleados) === 1 ? 'empleado' : 'empleados'));
+        }
+        if (empresa.estado && empresa.estado !== 'Activo') {
+            etiqueta.push(empresa.estado.toLowerCase());
+        }
+
+        userEmpresa.appendChild(
+            new Option(etiqueta.join(' · '), empresa.idUsuario)
+        );
     });
 
-    const existe = empresas.some(empresa => String(empresa.idUsuario) === actual);
+    const existe = disponibles.some(
+        empresa => String(empresa.idUsuario) === actual
+    );
     userEmpresa.value = existe ? actual : '';
 }
 
@@ -816,7 +871,21 @@ async function guardarUsuario(evento) {
         );
 
         cerrarModalUsuario();
-        mostrarToast(datos.message || 'Usuario guardado correctamente', 'success');
+
+        if (!id && esEmpleado) {
+            const empresa = empresas.find(
+                item => Number(item.idUsuario) === idEmpresa
+            );
+            mostrarToast(
+                empresa
+                    ? `Empleado creado y asociado a ${empresa.nombre}`
+                    : (datos.message || 'Empleado creado correctamente'),
+                'success'
+            );
+        } else {
+            mostrarToast(datos.message || 'Usuario guardado correctamente', 'success');
+        }
+
         await cargarUsuarios();
     } catch (error) {
         mostrarMensajeUsuario(error.message);

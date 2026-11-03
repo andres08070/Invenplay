@@ -64,7 +64,12 @@
 
 body {
     min-height: 100vh;
-    background: var(--color-bg);
+    background: linear-gradient(135deg,
+        var(--color-bg) 0%,
+        var(--color-surface-alt) 45%,
+        var(--color-surface-soft) 100%);
+    background-size: 300% 300%;
+    animation: gradientShift 24s ease infinite;
     color: var(--color-text);
     overflow-x: hidden;
 }

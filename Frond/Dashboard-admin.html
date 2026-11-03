@@ -19,7 +19,7 @@
             document.documentElement.setAttribute('data-theme', tema);
         })();
     </script>
-    <link rel="stylesheet" href="css/dashboard.css?v=20261031-2">
+    <link rel="stylesheet" href="css/dashboard.css?v=20261103-1">
     <link rel="stylesheet" href="css/admin.css?v=20261031-1">
 </head>
 <body>
@@ -267,7 +267,7 @@
 
                     <div class="form-row">
                         <div class="form-field">
-                            <label for="userNombre">Nombre / empresa *</label>
+                            <label for="userNombre" id="userNombreLabel">Nombre / empresa *</label>
                             <input id="userNombre" type="text" maxlength="120" required autocomplete="organization">
                         </div>
                         <div class="form-field" id="userNitField">
@@ -279,7 +279,7 @@
                     <div class="form-field" id="userEmpresaField" hidden>
                         <label for="userEmpresa">Empresa *</label>
                         <select id="userEmpresa"></select>
-                        <small>El inventario, las ventas y los reportes del empleado pertenecen a esta empresa.</small>
+                        <small>Cada empleado pertenece a una sola empresa: su inventario, ventas y reportes son los de esa empresa.</small>
                     </div>
 
                     <div class="form-row">
@@ -487,8 +487,8 @@
         <span id="toastMessage"></span>
     </div>
 
-    <script src="js/config.js"></script>
+    <script src="js/config.js?v=20261103-1"></script>
     <script src="js/api.js?v=20261102-1"></script>
-    <script src="js/admin.js?v=20261102-2"></script>
+    <script src="js/admin.js?v=20261103-1"></script>
 </body>
 </html>

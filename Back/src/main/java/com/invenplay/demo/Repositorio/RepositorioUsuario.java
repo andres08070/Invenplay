@@ -54,6 +54,15 @@ public interface  RepositorioUsuario extends JpaRepository<Usuario, Integer> {
     // Empleados asociados a una empresa
     long countByEmpresa_IdUsuario(Integer idEmpresa);
 
+    /**
+     * Empleados asociados a una empresa, con su rol y estado cargados para
+     * poder mostrarlos en el panel de la empresa.
+     */
+    @EntityGraph(attributePaths = {"rol", "estado"})
+    @Query("SELECT u FROM Usuario u WHERE u.empresa.idUsuario = :idEmpresa "
+            + "ORDER BY u.nombreEmpresa ASC")
+    java.util.List<Usuario> findEmpleadosDeEmpresa(@Param("idEmpresa") Integer idEmpresa);
+
     // Administradores activos: se usa para impedir que se elimine el último.
     long countByRol_NombreIgnoreCaseAndEstado_NombreIgnoreCase(
             String rol, String estado);

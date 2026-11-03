@@ -140,6 +140,18 @@ public class Controlador_Admin {
         return ResponseEntity.ok(respuesta);
     }
 
+    /**
+     * Empresas disponibles para asociar empleados, con el número de
+     * empleados que ya tiene cada una.
+     */
+    @GetMapping("/empresas")
+    public ResponseEntity<?> listarEmpresas() {
+        Map<String, Object> respuesta = new LinkedHashMap<>();
+        respuesta.put("success", true);
+        respuesta.put("empresas", adminServicio.listarEmpresas());
+        return ResponseEntity.ok(respuesta);
+    }
+
     @GetMapping("/estados")
     public ResponseEntity<?> listarEstados() {
         Map<String, Object> respuesta = new LinkedHashMap<>();

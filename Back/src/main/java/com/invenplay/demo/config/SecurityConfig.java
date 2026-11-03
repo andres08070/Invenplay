@@ -109,11 +109,15 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                 .requestMatchers(HttpMethod.POST,
                         "/api/auth/login",
+                        "/api/auth/registro",
                         "/api/auth/recuperar",
                         "/api/auth/restablecer").permitAll()
 
                 // Solo el administrador puede gestionar usuarios.
                 .requestMatchers("/api/admin/**").hasRole("Administrador")
+
+                // El panel propio de la empresa (empleados) es solo para ella.
+                .requestMatchers("/api/empresa/**").hasRole("Empresa")
 
                 // Datos operativos y de perfil: cualquier sesión válida.
                 .requestMatchers(
