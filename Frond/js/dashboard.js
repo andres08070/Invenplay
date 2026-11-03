@@ -170,8 +170,8 @@ editarPerfilBtn.addEventListener('click', () => {
     mostrarMensajeConfig(contrasenaEstado, '');
     mostrarMensajeConfig(perfilEstado, '');
 
-    perfilNombre.value = localStorage.getItem('userName') || '';
-    perfilCorreo.value = localStorage.getItem('userEmail') || '';
+    perfilNombre.value = nombreActual || '';
+    perfilCorreo.value = correoActual || '';
     perfilForm.classList.add('show');
     perfilNombre.focus();
 });
@@ -199,25 +199,18 @@ perfilForm.addEventListener('submit', async (e) => {
     mostrarMensajeConfig(perfilEstado, 'Guardando cambios...');
 
     try {
-        const respuesta = await fetch(`${BASE_URL}/api/auth/perfil`, {
+        const datos = await Api.json('/api/auth/perfil', {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+            body: {
                 idUsuario: idUsuarioActual,
                 nombreEmpresa: nombre,
                 correo: correo
-            })
+            }
         });
 
-        const datos = await respuesta.json().catch(() => ({}));
-
-        if (!respuesta.ok || !datos.success) {
-            throw new Error(datos.message || 'No se pudo actualizar el perfil');
-        }
-
         const perfil = datos.perfil || { nombre: nombre, email: correo };
-        localStorage.setItem('userName', perfil.nombre);
-        localStorage.setItem('userEmail', perfil.email);
+        nombreActual = perfil.nombre || nombre;
+        correoActual = perfil.email || correo;
 
         pintarPerfilUsuario(perfil.nombre, perfil.email);
         cerrarFormularioConfig(perfilForm);
@@ -274,21 +267,14 @@ contrasenaForm.addEventListener('submit', async (e) => {
     mostrarMensajeConfig(contrasenaEstado, 'Actualizando contraseña...');
 
     try {
-        const respuesta = await fetch(`${BASE_URL}/api/auth/contrasena`, {
+        const datos = await Api.json('/api/auth/contrasena', {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+            body: {
                 idUsuario: idUsuarioActual,
                 contrasenaActual: actual,
                 contrasenaNueva: nueva
-            })
+            }
         });
-
-        const datos = await respuesta.json().catch(() => ({}));
-
-        if (!respuesta.ok || !datos.success) {
-            throw new Error(datos.message || 'No se pudo cambiar la contraseña');
-        }
 
         cerrarFormularioConfig(contrasenaForm);
         mostrarMensajeConfig(contrasenaEstado, datos.message || 'Contraseña actualizada correctamente', 'success');
@@ -339,6 +325,14 @@ aplicarTema(temaGuardado(), false);
 let suscripcionExpirada = false;
 const CLAVE_SUSCRIPCION = 'subscriptionFechaFin';
 
+// Datos de la sesión autenticada. Se cargan siempre desde el servidor en
+// /api/auth/sesion; nunca se toman como ciertos los valores del navegador.
+let rolActual = 'Usuario';
+let nombreActual = '';
+let correoActual = '';
+let fechaFinSuscripcion = null;
+let resumenSesion = null;
+
 function formatearRestanteSuscripcion(fechaFin) {
     if (!fechaFin) return '--';
     const fin = new Date(fechaFin).getTime();
@@ -356,15 +350,42 @@ function formatearRestanteSuscripcion(fechaFin) {
 
 // Devuelve la fecha de fin en milisegundos, o null si no hay una válida
 function obtenerFinSuscripcion() {
-    const valor = localStorage.getItem(CLAVE_SUSCRIPCION);
-    if (!valor) return null;
+    if (!fechaFinSuscripcion) return null;
 
-    const fin = new Date(valor).getTime();
+    const fin = new Date(fechaFinSuscripcion).getTime();
     return Number.isNaN(fin) ? null : fin;
 }
 
 function esAdministrador() {
-    return (localStorage.getItem('userRole') || 'Usuario') === 'Administrador';
+    return rolActual === 'Administrador';
+}
+
+/**
+ * Aplica los datos que devuelve /api/auth/sesion. Para un empleado,
+ * idEmpresa y suscripción son los de su empresa.
+ */
+function aplicarSesion(usuario) {
+    if (!usuario) return;
+
+    idUsuarioActual = Number(usuario.idUsuario) || null;
+    idEmpresaActual = Number(usuario.idEmpresa) || idUsuarioActual;
+    rolActual = usuario.rol || 'Usuario';
+    nombreActual = usuario.nombre || usuario.nombreEmpresa || '';
+    correoActual = usuario.email || '';
+    fechaFinSuscripcion = usuario.fechaExpiracion || null;
+    empresaPrefijo = usuario.empresaPrefijo || empresaPrefijo;
+}
+
+async function cargarSesion() {
+    try {
+        const datos = await Api.sesion();
+        aplicarSesion(datos.usuario);
+        resumenSesion = datos.resumen || null;
+        return true;
+    } catch (error) {
+        console.error('No se pudo validar la sesión:', error);
+        return false;
+    }
 }
 
 function mostrarAvisoSuscripcion(visible) {
@@ -416,7 +437,7 @@ function actualizarSuscripcion() {
         return;
     }
 
-    const valor = localStorage.getItem(CLAVE_SUSCRIPCION);
+    const valor = fechaFinSuscripcion;
     const fin = obtenerFinSuscripcion();
 
     if (fin === null) {
@@ -436,29 +457,13 @@ function actualizarSuscripcion() {
     }
 }
 
-// Consulta la fecha real en el backend para detectar renovaciones sin re-login
+// Consulta la sesión real en el backend para detectar renovaciones o
+// cambios de rol/empresa sin volver a iniciar sesión.
 async function sincronizarSuscripcion() {
-    const idUsuario = Number(localStorage.getItem('userId')) || null;
-
-    if (idUsuario) {
-        try {
-            const respuesta = await fetch(`${BASE_URL}/api/auth/suscripcion/${idUsuario}`);
-
-            if (respuesta.ok) {
-                const datos = await respuesta.json();
-
-                if (datos.fechaExpiracion) {
-                    localStorage.setItem(CLAVE_SUSCRIPCION, datos.fechaExpiracion);
-                } else {
-                    localStorage.removeItem(CLAVE_SUSCRIPCION);
-                }
-            }
-        } catch (error) {
-            console.error('No se pudo consultar la suscripción:', error);
-        }
+    const cargada = await cargarSesion();
+    if (cargada) {
+        actualizarSuscripcion();
     }
-
-    actualizarSuscripcion();
 }
 
 // Revisa la suscripción cada 15 segundos para bloquear o desbloquear a tiempo
@@ -466,11 +471,6 @@ setInterval(actualizarSuscripcion, 15000);
 
 // Sincroniza con la base de datos cada minuto para detectar renovaciones
 setInterval(sincronizarSuscripcion, 60000);
-
-// Si la suscripción se renueva en otra pestaña, se aplica al instante
-window.addEventListener('storage', (e) => {
-    if (e.key === CLAVE_SUSCRIPCION) actualizarSuscripcion();
-});
 
 /* -------------------------------------------------------------
    3. NAVEGACIÓN DEL SIDEBAR
@@ -548,11 +548,8 @@ menuToggle.addEventListener('click', () => {
 document.getElementById('logoutBtn').addEventListener('click', (e) => {
     e.preventDefault();
 
-    // Elimina todos los datos de sesión del navegador
-    localStorage.clear();
-
-    // Vuelve al login sin dejar el dashboard en el historial
-    window.location.replace('Index.html');
+    // Cierra la sesión en el servidor y limpia los datos del navegador.
+    Api.cerrarSesion();
 });
 
 /* -------------------------------------------------------------
@@ -605,20 +602,12 @@ function getInitials(name, email) {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
-    const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
-    const userEmail = localStorage.getItem('userEmail');
+    // La sesión se valida contra el servidor. Si la cookie expiró o fue
+    // invalidada, Api redirige al login.
+    const sesionValida = await cargarSesion();
+    if (!sesionValida) return;
 
-    if (!isLoggedIn || !userEmail) {
-        window.location.replace('Index.html');
-        return;
-    }
-
-    const userRole = localStorage.getItem('userRole') || 'Usuario';
-    const userName = localStorage.getItem('userName');
-    const displayName = getDisplayName(userName, userEmail);
-
-    idUsuarioActual = Number(localStorage.getItem('userId')) || null;
-    idEmpresaActual = Number(localStorage.getItem('empresaId')) || idUsuarioActual;
+    const displayName = getDisplayName(nombreActual, correoActual);
 
     const userNameEl = document.getElementById('userName');
     const userRoleEl = document.getElementById('userRole');
@@ -627,15 +616,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     const profileDescEl = document.getElementById('profileDesc');
 
     const adminLinkItem = document.getElementById('adminLinkItem');
-    if (adminLinkItem) adminLinkItem.hidden = userRole !== 'Administrador';
+    if (adminLinkItem) adminLinkItem.hidden = rolActual !== 'Administrador';
 
     if (userNameEl) userNameEl.textContent = displayName;
-    if (userRoleEl) userRoleEl.textContent = userRole;
-    if (userAvatarEl) userAvatarEl.textContent = getInitials(displayName, userEmail);
+    if (userRoleEl) userRoleEl.textContent = rolActual;
+    if (userAvatarEl) userAvatarEl.textContent = getInitials(displayName, correoActual);
     if (welcomeTitleEl) welcomeTitleEl.textContent = `¡Bienvenido, ${displayName}!`;
-    if (profileDescEl) profileDescEl.textContent = `${displayName} · ${userEmail}`;
+    if (profileDescEl) profileDescEl.textContent = `${displayName} · ${correoActual}`;
 
-    await sincronizarSuscripcion();
+    actualizarSuscripcion();
     if (suscripcionExpirada) {
         bloquearPorSuscripcion();
         return;
@@ -645,11 +634,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         actualizarSkuPreview();
     }
 
-    pintarResumen({
-        totalProductos: Number(localStorage.getItem('inventoryTotalProductos')) || 0,
-        stockBajo: Number(localStorage.getItem('inventoryStockBajo')) || 0,
-        movimientosHoy: Number(localStorage.getItem('inventoryMovimientosHoy')) || 0
-    });
+    pintarResumen(resumenSesion || {});
 
     cargarCategorias();
     cargarUnidades();
@@ -689,7 +674,7 @@ let unidadesDisponibles = [];
 let productosActuales = [];
 
 // Prefijo de la empresa (NIT) para mostrar el SKU antes de guardar
-let empresaPrefijo = localStorage.getItem('empresaPrefijo') || '';
+let empresaPrefijo = '';
 
 // Producto que se está reponiendo (null cuando es un producto nuevo)
 let productoReponiendo = null;
@@ -698,13 +683,8 @@ let ultimaBusquedaBarcode = '';
 
 async function cargarCategorias() {
     try {
-        const respuesta = await fetch(`${BASE_URL}/api/categorias`);
+        const datos = await Api.json('/api/categorias');
 
-        if (!respuesta.ok) {
-            throw new Error('No se pudo cargar el catálogo de categorías');
-        }
-
-        const datos = await respuesta.json();
         categoriasDisponibles = (datos.categorias || []).map(categoria => categoria.nombre);
         pintarCategorias();
     } catch (error) {
@@ -743,13 +723,8 @@ function pintarCategorias(categoriaActual = '') {
 
 async function cargarUnidades() {
     try {
-        const respuesta = await fetch(`${BASE_URL}/api/unidades`);
+        const datos = await Api.json('/api/unidades');
 
-        if (!respuesta.ok) {
-            throw new Error('No se pudo cargar el catálogo de unidades');
-        }
-
-        const datos = await respuesta.json();
         unidadesDisponibles = (datos.unidades || []).map(unidad => ({
             nombre: unidad.nombre,
             abreviatura: unidad.abreviatura,
@@ -933,16 +908,10 @@ async function buscarCodigoBarras() {
     mostrarMensaje('Buscando producto...', 'info');
 
     try {
-        const respuesta = await fetch(
-            `${BASE_URL}/api/productos/buscar?codigo=${encodeURIComponent(codigo)}`
+        const datos = await Api.json(
+            `/api/productos/buscar?codigo=${encodeURIComponent(codigo)}`
             + `&idUsuario=${idEmpresaActual}`
         );
-
-        const datos = await respuesta.json();
-
-        if (!respuesta.ok) {
-            throw new Error(datos.message || 'No se pudo buscar el producto');
-        }
 
         if (datos.existe && datos.producto) {
             prepararReposicion(datos.producto);
@@ -1065,10 +1034,6 @@ function pintarResumen(resumen) {
     document.getElementById('statTotalProductos').textContent = formatearNumero(total);
     document.getElementById('statStockBajo').textContent = formatearNumero(bajo);
     document.getElementById('statMovimientosHoy').textContent = formatearNumero(movimientos);
-
-    localStorage.setItem('inventoryTotalProductos', total);
-    localStorage.setItem('inventoryStockBajo', bajo);
-    localStorage.setItem('inventoryMovimientosHoy', movimientos);
 }
 
 async function cargarInventario() {
@@ -1078,16 +1043,9 @@ async function cargarInventario() {
     }
 
     try {
-        const respuesta = await fetch(`${BASE_URL}/api/inventario/${idEmpresaActual}`);
-
-        if (!respuesta.ok) {
-            throw new Error('No se pudo cargar el inventario');
-        }
-
-        const datos = await respuesta.json();
+        const datos = await Api.json(`/api/inventario/${idEmpresaActual}`);
 
         empresaPrefijo = (datos.empresa && datos.empresa.prefijo) || empresaPrefijo;
-        localStorage.setItem('empresaPrefijo', empresaPrefijo);
         actualizarSkuPreview();
 
         umbralStockBajo = Number(datos.umbralStockBajo) || 5;
@@ -1286,19 +1244,10 @@ productoForm.addEventListener('submit', async (e) => {
     guardarProductoBtn.textContent = 'Guardando...';
 
     try {
-        const respuesta = await fetch(`${BASE_URL}/api/inventario`, {
+        const datos = await Api.json('/api/inventario', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(payload)
+            body: payload
         });
-
-        const datos = await respuesta.json();
-
-        if (!respuesta.ok) {
-            throw new Error(datos.message || 'No se pudo guardar el producto');
-        }
 
         pintarProductos(datos.productos || []);
         pintarResumen(datos.resumen);
@@ -1758,12 +1707,9 @@ async function registrarVenta() {
     registrarVentaBtn.textContent = 'Registrando...';
 
     try {
-        const respuesta = await fetch(`${BASE_URL}/api/ventas`, {
+        const datos = await Api.json('/api/ventas', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
+            body: {
                 idUsuario: idEmpresaActual,
                 idUsuarioActual: idUsuarioActual,
                 items: carrito.map(item => ({
@@ -1771,14 +1717,8 @@ async function registrarVenta() {
                     cantidad: item.cantidad,
                     precioUnitario: item.precioUnitario
                 }))
-            })
+            }
         });
-
-        const datos = await respuesta.json();
-
-        if (!respuesta.ok) {
-            throw new Error(datos.message || 'No se pudo registrar la venta');
-        }
 
         const totalVenta = datos.venta ? Number(datos.venta.total) : 0;
 
@@ -1920,13 +1860,7 @@ async function cargarVentas() {
     }
 
     try {
-        const respuesta = await fetch(`${BASE_URL}/api/ventas/${idEmpresaActual}`);
-
-        if (!respuesta.ok) {
-            throw new Error('No se pudieron cargar las ventas');
-        }
-
-        const datos = await respuesta.json();
+        const datos = await Api.json(`/api/ventas/${idEmpresaActual}`);
         pintarResumenVentas(datos.resumen);
         pintarVentas(datos.ventas || []);
 
@@ -2119,13 +2053,7 @@ function horaReporte() {
 }
 
 async function consultarReporte(dias = reportesDias) {
-    const respuesta = await fetch(`${BASE_URL}/api/reportes/ventas/${idEmpresaActual}?dias=${dias}`);
-
-    if (!respuesta.ok) {
-        throw new Error('No se pudo cargar el reporte');
-    }
-
-    const datos = await respuesta.json();
+    const datos = await Api.json(`/api/reportes/ventas/${idEmpresaActual}?dias=${dias}`);
     pintarReporte(datos.reporte || {});
     return datos;
 }
@@ -2159,15 +2087,10 @@ function nombreArchivoPdf(respuesta, dias) {
 }
 
 async function descargarReportePdf(dias = reportesDias) {
-    const respuesta = await fetch(
-        `${BASE_URL}/api/reportes/ventas/${idEmpresaActual}/pdf?dias=${dias}`
+    const { blob: archivo, respuesta } = await Api.archivo(
+        `/api/reportes/ventas/${idEmpresaActual}/pdf?dias=${dias}`
     );
 
-    if (!respuesta.ok) {
-        throw new Error('El servidor respondió ' + respuesta.status);
-    }
-
-    const archivo = await respuesta.blob();
     if (!archivo.size) {
         throw new Error('El PDF llegó vacío');
     }

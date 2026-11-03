@@ -6,10 +6,13 @@
 
 /* -------------------------------------------------------------
    1. SESIÓN Y ELEMENTOS
+   La identidad se carga desde /api/auth/sesion. Los valores de
+   localStorage no se usan para autorizar ni para decidir el rol.
    ------------------------------------------------------------- */
-const idUsuarioActual = Number(localStorage.getItem('userId')) || null;
-const emailActual = localStorage.getItem('userEmail') || '';
-const rolActual = localStorage.getItem('userRole') || 'Usuario';
+let idUsuarioActual = null;
+let emailActual = '';
+let rolActual = 'Usuario';
+let nombreActual = '';
 
 const menuToggle = document.getElementById('menuToggle');
 const sidebar = document.getElementById('sidebar');
@@ -201,28 +204,14 @@ function claseRol(rol) {
 }
 
 async function peticion(ruta, opciones = {}) {
-    const { headers, ...resto } = opciones;
-    let respuesta;
-
     try {
-        respuesta = await fetch(`${BASE_URL}${ruta}`, {
-            ...resto,
-            headers: {
-                'Content-Type': 'application/json',
-                ...(headers || {})
-            }
-        });
+        return await Api.json(ruta, opciones);
     } catch (error) {
-        throw new Error('No se pudo conectar con el servidor');
+        if (error.status === 403 && error.codigo === 'ACCESO_DENEGADO') {
+            throw new Error('No tienes permisos para realizar esta acción');
+        }
+        throw error;
     }
-
-    const datos = await respuesta.json().catch(() => ({}));
-
-    if (!respuesta.ok || datos.success === false) {
-        throw new Error(datos.message || 'No se pudo completar la operación');
-    }
-
-    return datos;
 }
 
 /* -------------------------------------------------------------
@@ -237,7 +226,7 @@ function updateDate() {
 }
 
 function pintarPerfil() {
-    const nombre = getDisplayName(localStorage.getItem('userName'), emailActual);
+    const nombre = getDisplayName(nombreActual, emailActual);
 
     document.getElementById('userName').textContent = nombre;
     document.getElementById('userRole').textContent = rolActual;
@@ -822,7 +811,7 @@ async function guardarUsuario(evento) {
             id ? `/api/admin/usuarios/${id}` : '/api/admin/usuarios',
             {
                 method: id ? 'PUT' : 'POST',
-                body: JSON.stringify(cuerpo)
+                body: cuerpo
             }
         );
 
@@ -851,7 +840,7 @@ async function alternarEstado(usuario) {
     try {
         const datos = await peticion(`/api/admin/usuarios/${usuario.idUsuario}/estado`, {
             method: 'PUT',
-            body: JSON.stringify({ estado: nuevoEstado })
+            body: { estado: nuevoEstado }
         });
 
         mostrarToast(datos.message || 'Estado actualizado', 'success');
@@ -991,7 +980,7 @@ async function guardarSuscripcion() {
             `/api/admin/usuarios/${usuarioSuscripcion.idUsuario}/suscripcion`,
             {
                 method: 'POST',
-                body: JSON.stringify({ dias })
+                body: { dias }
             }
         );
 
@@ -1041,7 +1030,7 @@ function registrarEventos() {
     closeUserModalBtn.addEventListener('click', cerrarModalUsuario);
     cancelUserBtn.addEventListener('click', cerrarModalUsuario);
     userForm.addEventListener('submit', guardarUsuario);
-    userRol.addEventListener('change', actualizarDiasCreacion);
+    userRol.addEventListener('change', actualizarCamposRol);
 
     userModal.addEventListener('click', (evento) => {
         if (evento.target === userModal) cerrarModalUsuario();
@@ -1092,11 +1081,10 @@ function registrarEventos() {
         temaEstado.className = 'config-message success';
     });
 
-    // Cerrar sesión
+    // Cerrar sesión (servidor + navegador)
     document.getElementById('logoutBtn').addEventListener('click', (evento) => {
         evento.preventDefault();
-        localStorage.clear();
-        window.location.replace('Index.html');
+        Api.cerrarSesion();
     });
 
     // Escape cierra los modales
@@ -1111,9 +1099,17 @@ function registrarEventos() {
 /* -------------------------------------------------------------
    11. INICIO
    ------------------------------------------------------------- */
-function validarSesion() {
-    if (localStorage.getItem('isLoggedIn') !== 'true' || !emailActual) {
-        window.location.replace('Index.html');
+async function validarSesion() {
+    try {
+        const datos = await Api.sesion();
+        const usuario = datos.usuario || {};
+
+        idUsuarioActual = Number(usuario.idUsuario) || null;
+        emailActual = usuario.email || '';
+        rolActual = usuario.rol || 'Usuario';
+        nombreActual = usuario.nombre || usuario.nombreEmpresa || '';
+    } catch (error) {
+        console.error('No se pudo validar la sesión:', error);
         return false;
     }
 
@@ -1126,7 +1122,7 @@ function validarSesion() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
-    if (!validarSesion()) return;
+    if (!(await validarSesion())) return;
 
     updateDate();
     pintarPerfil();

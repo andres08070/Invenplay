@@ -16,10 +16,10 @@ import com.invenplay.demo.Repositorio.RepositorioUnidadMedida;
 import com.invenplay.demo.Repositorio.RepositorioUsuario;
 import com.invenplay.demo.Servicio.EmpresaUtil;
 import com.invenplay.demo.Servicio.InventarioServicio;
+import com.invenplay.demo.config.SesionActual;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -57,6 +57,9 @@ public class Controlador_Inventario {
     @Autowired
     private InventarioServicio inventarioServicio;
 
+    @Autowired
+    private SesionActual sesionActual;
+
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -66,27 +69,23 @@ public class Controlador_Inventario {
     @GetMapping("/{idUsuario}")
     public ResponseEntity<?> listar(@PathVariable Integer idUsuario) {
 
-        Optional<Usuario> usuario = repositorioUsuario.findByIdUsuario(idUsuario);
+        Usuario empresa = empresaEfectiva(idUsuario);
+        Integer idEmpresa = empresa.getIdUsuario();
 
-        if (usuario.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
-                    Map.of("success", false, "message", "Usuario no encontrado")
-            );
-        }
+        List<ProductoInventarioDto> productos =
+                inventarioServicio.listarPorUsuario(idEmpresa);
 
-        List<ProductoInventarioDto> productos = inventarioServicio.listarPorUsuario(idUsuario);
-
-        Map<String, Object> empresa = new LinkedHashMap<>();
-        empresa.put("nombre", usuario.get().getNombreEmpresa());
-        empresa.put("nit", usuario.get().getNit());
-        empresa.put("prefijo", EmpresaUtil.prefijo(
-                usuario.get().getNit(), usuario.get().getIdUsuario()));
+        Map<String, Object> datosEmpresa = new LinkedHashMap<>();
+        datosEmpresa.put("nombre", empresa.getNombreEmpresa());
+        datosEmpresa.put("nit", empresa.getNit());
+        datosEmpresa.put("prefijo", EmpresaUtil.prefijo(
+                empresa.getNit(), empresa.getIdUsuario()));
 
         Map<String, Object> respuesta = new LinkedHashMap<>();
         respuesta.put("success", true);
-        respuesta.put("empresa", empresa);
+        respuesta.put("empresa", datosEmpresa);
         respuesta.put("umbralStockBajo", inventarioServicio.getStockBajoMinimo());
-        respuesta.put("resumen", inventarioServicio.obtenerResumen(idUsuario));
+        respuesta.put("resumen", inventarioServicio.obtenerResumen(idEmpresa));
         respuesta.put("productos", productos);
 
         return ResponseEntity.ok(respuesta);
@@ -100,9 +99,15 @@ public class Controlador_Inventario {
     @Transactional
     public ResponseEntity<?> guardar(@RequestBody ProductoInventarioRequest request) {
 
-        if (request.getIdUsuario() == null) {
-            return error("El usuario es obligatorio");
-        }
+        // La empresa y el usuario de auditoría se derivan de la sesión; los
+        // ids que lleguen en el cuerpo no se usan para decidir el alcance.
+        Usuario empresa = empresaEfectiva(request.getIdUsuario());
+        Integer idEmpresa = empresa.getIdUsuario();
+        Integer idUsuarioActual = sesionActual.idUsuario();
+
+        request.setIdUsuario(idEmpresa);
+        request.setIdUsuarioActual(idUsuarioActual);
+
         if (request.getCantidad() == null
                 || request.getCantidad().compareTo(BigDecimal.ZERO) < 0) {
             return error("La cantidad debe ser igual o mayor a cero");
@@ -115,13 +120,6 @@ public class Controlador_Inventario {
         }
         if (esNegativo(request.getPrecioCompra()) || esNegativo(request.getPrecioVenta())) {
             return error("Los precios no pueden ser negativos");
-        }
-
-        Optional<Usuario> usuario = repositorioUsuario.findByIdUsuario(request.getIdUsuario());
-        if (usuario.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
-                    Map.of("success", false, "message", "Usuario no encontrado")
-            );
         }
 
         // Código de barras: opcional, pero si viene debe ser un EAN/UPC válido.
@@ -143,13 +141,13 @@ public class Controlador_Inventario {
         if (!esVacio(codigoBarras)) {
             existente = repositorioInventario
                     .findByUsuario_IdUsuarioAndCodigoBarrasIgnoreCase(
-                            request.getIdUsuario(), codigoBarras);
+                            idEmpresa, codigoBarras);
         }
 
         if (existente.isEmpty() && !esVacio(codigo)) {
             existente = repositorioInventario
                     .findByUsuario_IdUsuarioAndCodigoIgnoreCase(
-                            request.getIdUsuario(), codigo);
+                            idEmpresa, codigo);
         }
 
         boolean esNuevo = existente.isEmpty();
@@ -161,7 +159,7 @@ public class Controlador_Inventario {
         // El SKU es automático. Si hay código de barras se usa NIT-código;
         // si no, se usa un consecutivo por empresa: NIT-000001.
         if (esNuevo && esVacio(codigo)) {
-            codigo = generarSku(usuario.get(), codigoBarras);
+            codigo = generarSku(empresa, codigoBarras);
         }
 
         // La categoría debe pertenecer al catálogo de la lista desplegable.
@@ -200,8 +198,7 @@ public class Controlador_Inventario {
         // empresa; si no, se registra la cuenta de la empresa.
         entityManager.createNativeQuery(
                         "SELECT set_config('app.id_usuario_actual', :id, true)")
-                .setParameter("id", String.valueOf(
-                        resolverUsuarioAuditoria(request.getIdUsuario(), request.getIdUsuarioActual())))
+                .setParameter("id", String.valueOf(idUsuarioActual))
                 .getSingleResult();
 
         Inventario producto;
@@ -209,7 +206,7 @@ public class Controlador_Inventario {
 
         if (esNuevo) {
             producto = new Inventario();
-            producto.setUsuario(usuario.get());
+            producto.setUsuario(empresa);
             producto.setCodigo(codigo);
             producto.setCodigoBarras(esVacio(codigoBarras) ? null : codigoBarras);
             producto.setCantidad(BigDecimal.ZERO);
@@ -282,8 +279,8 @@ public class Controlador_Inventario {
         respuesta.put("message", mensaje);
         respuesta.put("producto", new ProductoInventarioDto(producto));
         respuesta.put("umbralStockBajo", inventarioServicio.getStockBajoMinimo());
-        respuesta.put("resumen", inventarioServicio.obtenerResumen(request.getIdUsuario()));
-        respuesta.put("productos", inventarioServicio.listarPorUsuario(request.getIdUsuario()));
+        respuesta.put("resumen", inventarioServicio.obtenerResumen(idEmpresa));
+        respuesta.put("productos", inventarioServicio.listarPorUsuario(idEmpresa));
 
         return ResponseEntity.ok(respuesta);
     }
@@ -295,21 +292,19 @@ public class Controlador_Inventario {
     }
 
     /**
-     * Devuelve el usuario que debe quedar en la auditoría. Solo se acepta el
-     * usuario de la sesión si es la propia empresa o un empleado asociado a
-     * ella; en cualquier otro caso se registra la empresa dueña de los datos.
+     * Resuelve la empresa efectiva a partir de la sesión. Si el id pedido
+     * no coincide con la empresa del usuario, la sesión rechaza la petición.
+     * Un administrador puede consultar cualquier cuenta; si el id es de un
+     * empleado se resuelve su empresa.
      */
-    private Integer resolverUsuarioAuditoria(Integer idEmpresa, Integer idUsuarioActual) {
-        if (idUsuarioActual == null) {
-            return idEmpresa;
-        }
+    private Usuario empresaEfectiva(Integer idSolicitado) {
+        Integer id = sesionActual.empresaPermitida(idSolicitado);
 
-        return repositorioUsuario.findByIdUsuario(idUsuarioActual)
-                .filter(usuario -> usuario.getIdUsuario().equals(idEmpresa)
-                        || (usuario.getEmpresa() != null
-                                && usuario.getEmpresa().getIdUsuario().equals(idEmpresa)))
-                .map(Usuario::getIdUsuario)
-                .orElse(idEmpresa);
+        Usuario cuenta = repositorioUsuario.findConRelaciones(id)
+                .orElseThrow(() -> new java.util.NoSuchElementException(
+                        "Usuario no encontrado"));
+
+        return cuenta.getEmpresa() != null ? cuenta.getEmpresa() : cuenta;
     }
 
     private UnidadMedida obtenerUnidad(String nombre) {

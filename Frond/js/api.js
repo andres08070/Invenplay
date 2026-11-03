@@ -1,0 +1,248 @@
+/* =============================================================
+   InvenPlay - Cliente HTTP compartido
+   -------------------------------------------------------------
+   - Envía siempre la cookie de sesión (credentials: 'include').
+   - Obtiene el token CSRF y lo envía en X-XSRF-TOKEN en cada
+     petición que modifica datos.
+   - Normaliza los errores JSON del backend.
+   - Redirige al login cuando la sesión ya no es válida.
+   ============================================================= */
+(function (global) {
+    'use strict';
+
+    const BASE = typeof BASE_URL === 'string' ? BASE_URL : '';
+
+    let csrfToken = null;
+    let csrfEnCurso = null;
+
+    function construirUrl(ruta) {
+        if (/^https?:\/\//i.test(ruta)) return ruta;
+        return BASE + ruta;
+    }
+
+    function leerCookie(nombre) {
+        const coincidencia = document.cookie.match(
+            new RegExp('(?:^|;\\s*)' + nombre + '=([^;]+)')
+        );
+        return coincidencia ? decodeURIComponent(coincidencia[1]) : '';
+    }
+
+    function enPaginaDeLogin() {
+        const archivo = (window.location.pathname.split('/').pop() || '').toLowerCase();
+        return archivo === '' || archivo === 'index.html' || archivo === 'registro.html';
+    }
+
+    function redirigirAlLogin() {
+        if (enPaginaDeLogin()) return;
+        window.location.replace('Index.html');
+    }
+
+    /**
+     * Devuelve un token CSRF válido. El backend lo entrega en el JSON de
+     * /api/auth/csrf y además lo deja en la cookie XSRF-TOKEN.
+     */
+    async function obtenerTokenCsrf(forzar) {
+        if (csrfToken && !forzar) return csrfToken;
+        if (csrfEnCurso && !forzar) return csrfEnCurso;
+
+        csrfEnCurso = (async () => {
+            const respuesta = await fetch(construirUrl('/api/auth/csrf'), {
+                method: 'GET',
+                credentials: 'include',
+                cache: 'no-store',
+                headers: { 'Accept': 'application/json' }
+            });
+
+            if (!respuesta.ok) {
+                throw new Error('No se pudo preparar la seguridad de la sesión');
+            }
+
+            const datos = await respuesta.json().catch(() => ({}));
+            const token = datos.token || leerCookie('XSRF-TOKEN');
+
+            if (!token) {
+                throw new Error('El servidor no entregó el token CSRF');
+            }
+
+            csrfToken = token;
+            return token;
+        })();
+
+        try {
+            return await csrfEnCurso;
+        } finally {
+            csrfEnCurso = null;
+        }
+    }
+
+    function limpiarTokenCsrf() {
+        csrfToken = null;
+    }
+
+    /**
+     * Realiza una petición a la API. Devuelve el objeto Response para que
+     * cada pantalla decida si espera JSON o un archivo.
+     */
+    async function peticion(ruta, opciones) {
+        opciones = opciones || {};
+
+        const metodo = String(opciones.method || 'GET').toUpperCase();
+        const headers = Object.assign(
+            { 'Accept': opciones.aceptar || 'application/json' },
+            opciones.headers || {}
+        );
+
+        let cuerpo = opciones.body;
+        if (cuerpo !== undefined && cuerpo !== null
+                && !(cuerpo instanceof FormData)
+                && typeof cuerpo !== 'string'
+                && !(cuerpo instanceof Blob)) {
+            headers['Content-Type'] = 'application/json';
+            cuerpo = JSON.stringify(cuerpo);
+        }
+
+        const modifica = metodo !== 'GET' && metodo !== 'HEAD' && metodo !== 'OPTIONS';
+        if (modifica) {
+            headers['X-XSRF-TOKEN'] = await obtenerTokenCsrf();
+        }
+
+        const enviar = () => fetch(construirUrl(ruta), {
+            method: metodo,
+            headers,
+            body: cuerpo,
+            credentials: 'include',
+            cache: 'no-store'
+        });
+
+        let respuesta = await enviar();
+
+        // Si el token caducó, se renueva una sola vez y se reintenta.
+        if (respuesta.status === 403 && modifica && !opciones._reintentado) {
+            const copia = await respuesta.clone().json().catch(() => null);
+
+            if (!copia || copia.codigo === 'CSRF_INVALIDO') {
+                const token = await obtenerTokenCsrf(true);
+                headers['X-XSRF-TOKEN'] = token;
+
+                respuesta = await fetch(construirUrl(ruta), {
+                    method: metodo,
+                    headers,
+                    body: cuerpo,
+                    credentials: 'include',
+                    cache: 'no-store'
+                });
+            }
+        }
+
+        return respuesta;
+    }
+
+    async function leerJson(respuesta) {
+        return respuesta.json().catch(() => ({}));
+    }
+
+    function crearError(respuesta, datos) {
+        const error = new Error(
+            (datos && datos.message) || 'Error ' + respuesta.status
+        );
+        error.status = respuesta.status;
+        error.codigo = datos && datos.codigo;
+        error.datos = datos;
+        return error;
+    }
+
+    /**
+     * Petición que espera JSON. Lanza un Error con status, codigo y datos.
+     * Opciones:
+     *   redirigir401: false  -> no redirige al login (se usa en el login)
+     */
+    async function json(ruta, opciones) {
+        opciones = opciones || {};
+        const respuesta = await peticion(ruta, opciones);
+        const datos = await leerJson(respuesta);
+
+        if (!respuesta.ok || datos.success === false) {
+            if (respuesta.status === 401 && opciones.redirigir401 !== false) {
+                redirigirAlLogin();
+            }
+            throw crearError(respuesta, datos);
+        }
+
+        return datos;
+    }
+
+    /**
+     * Petición que espera un archivo (por ejemplo el PDF del reporte).
+     */
+    async function archivo(ruta, opciones) {
+        opciones = opciones || {};
+        const respuesta = await peticion(ruta, Object.assign({}, opciones, {
+            aceptar: opciones.aceptar || 'application/pdf'
+        }));
+
+        if (!respuesta.ok) {
+            const datos = await leerJson(respuesta);
+            if (respuesta.status === 401 && opciones.redirigir401 !== false) {
+                redirigirAlLogin();
+            }
+            throw crearError(respuesta, datos);
+        }
+
+        return {
+            blob: await respuesta.blob(),
+            respuesta
+        };
+    }
+
+    /** Identidad de la sesión actual (usuario, empresa efectiva y rol). */
+    function sesion() {
+        return json('/api/auth/sesion');
+    }
+
+    /** Cierra la sesión en el servidor y limpia los datos locales. */
+    async function cerrarSesion() {
+        try {
+            await peticion('/api/auth/logout', { method: 'POST' });
+        } catch (error) {
+            console.warn('No se pudo cerrar la sesión en el servidor:', error);
+        } finally {
+            limpiarDatosLocales();
+            limpiarTokenCsrf();
+            window.location.replace('Index.html');
+        }
+    }
+
+    /**
+     * Borra del navegador los datos que antes se usaban como prueba de
+     * identidad. La sesión real vive en el servidor.
+     */
+    function limpiarDatosLocales() {
+        [
+            'isLoggedIn',
+            'userId',
+            'empresaId',
+            'userEmail',
+            'userRole',
+            'userName',
+            'companyNit',
+            'nombreEmpresa',
+            'empresaPrefijo',
+            'subscriptionFechaFin',
+            'inventoryTotalProductos',
+            'inventoryStockBajo',
+            'inventoryMovimientosHoy'
+        ].forEach(clave => localStorage.removeItem(clave));
+    }
+
+    global.Api = {
+        peticion,
+        json,
+        archivo,
+        sesion,
+        cerrarSesion,
+        limpiarDatosLocales,
+        obtenerTokenCsrf,
+        limpiarTokenCsrf,
+        redirigirAlLogin
+    };
+})(window);

@@ -5,6 +5,7 @@ import com.invenplay.demo.BD.Usuario;
 import com.invenplay.demo.Repositorio.RepositorioUsuario;
 import com.invenplay.demo.Servicio.ReportePdfServicio;
 import com.invenplay.demo.Servicio.ReporteServicio;
+import com.invenplay.demo.config.SesionActual;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -21,7 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Optional;
+import java.util.NoSuchElementException;
 
 @RestController
 @RequestMapping("/api/reportes")
@@ -36,6 +37,9 @@ public class Controlador_Reportes {
     @Autowired
     private RepositorioUsuario repositorioUsuario;
 
+    @Autowired
+    private SesionActual sesionActual;
+
     /**
      * Reporte de ventas de la empresa para los últimos días indicados.
      * Ejemplo: /api/reportes/ventas/1?dias=30
@@ -45,16 +49,13 @@ public class Controlador_Reportes {
             @PathVariable Integer idUsuario,
             @RequestParam(name = "dias", defaultValue = "30") Integer dias) {
 
-        if (repositorioUsuario.findByIdUsuario(idUsuario).isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
-                    Map.of("success", false, "message", "Usuario no encontrado")
-            );
-        }
+        Usuario empresa = empresaEfectiva(idUsuario);
 
         try {
             Map<String, Object> respuesta = new LinkedHashMap<>();
             respuesta.put("success", true);
-            respuesta.put("reporte", reporteServicio.generar(idUsuario, dias));
+            respuesta.put("reporte",
+                    reporteServicio.generar(empresa.getIdUsuario(), dias));
             return ResponseEntity.ok(respuesta);
 
         } catch (IllegalArgumentException e) {
@@ -73,16 +74,11 @@ public class Controlador_Reportes {
             @PathVariable Integer idUsuario,
             @RequestParam(name = "dias", defaultValue = "30") Integer dias) {
 
-        Optional<Usuario> usuario = repositorioUsuario.findByIdUsuario(idUsuario);
-        if (usuario.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
-                    Map.of("success", false, "message", "Usuario no encontrado")
-            );
-        }
+        Usuario empresa = empresaEfectiva(idUsuario);
 
         try {
-            var reporte = reporteServicio.generar(idUsuario, dias);
-            byte[] pdf = reportePdfServicio.generar(reporte, usuario.get());
+            var reporte = reporteServicio.generar(empresa.getIdUsuario(), dias);
+            byte[] pdf = reportePdfServicio.generar(reporte, empresa);
 
             int diasPdf = reporte.getResumen() != null ? reporte.getResumen().getDias() : dias;
             String archivo = "reporte-ventas-"
@@ -103,5 +99,14 @@ public class Controlador_Reportes {
                     Map.of("success", false, "message", e.getMessage())
             );
         }
+    }
+
+    private Usuario empresaEfectiva(Integer idSolicitado) {
+        Integer id = sesionActual.empresaPermitida(idSolicitado);
+
+        Usuario cuenta = repositorioUsuario.findConRelaciones(id)
+                .orElseThrow(() -> new NoSuchElementException("Usuario no encontrado"));
+
+        return cuenta.getEmpresa() != null ? cuenta.getEmpresa() : cuenta;
     }
 }

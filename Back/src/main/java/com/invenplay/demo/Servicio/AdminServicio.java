@@ -139,12 +139,19 @@ public class AdminServicio {
     }
 
     @Transactional
-    public UsuarioAdminDto actualizarUsuario(Integer idUsuario, UsuarioAdminRequest solicitud) {
+    public UsuarioAdminDto actualizarUsuario(Integer idUsuario,
+                                             UsuarioAdminRequest solicitud,
+                                             Integer idAdminActual) {
         if (solicitud == null) {
             throw new IllegalArgumentException("No se recibieron los datos del usuario");
         }
 
         Usuario usuario = obtenerUsuario(idUsuario);
+
+        Rol rolAnterior = usuario.getRol();
+        String estadoAnterior = usuario.getEstado() != null
+                ? usuario.getEstado().getNombre()
+                : null;
 
         if (solicitud.getNombreEmpresa() != null) {
             String nombre = exigirTexto(solicitud.getNombreEmpresa(), "El nombre no puede estar vacío");
@@ -185,6 +192,14 @@ public class AdminServicio {
             usuario.setEstado(obtenerEstadoUsuario(solicitud.getEstado().trim()));
         }
 
+        String estadoNuevo = usuario.getEstado() != null
+                ? usuario.getEstado().getNombre()
+                : null;
+
+        validarCambioAdministrador(usuario, rolAnterior, estadoAnterior,
+                rol, estadoNuevo, idAdminActual);
+        validarEmpresaConEmpleados(usuario, rolAnterior, rol);
+
         if (esRolEmpleado(rol)) {
             Integer idEmpresa = solicitud.getIdEmpresa() != null
                     ? solicitud.getIdEmpresa()
@@ -217,9 +232,18 @@ public class AdminServicio {
     }
 
     @Transactional
-    public UsuarioAdminDto cambiarRol(Integer idUsuario, String rol) {
+    public UsuarioAdminDto cambiarRol(Integer idUsuario, String rol,
+                                      Integer idAdminActual) {
         Usuario usuario = obtenerUsuario(idUsuario);
+        Rol rolAnterior = usuario.getRol();
+        String estadoAnterior = usuario.getEstado() != null
+                ? usuario.getEstado().getNombre()
+                : null;
         Rol nuevoRol = obtenerRol(exigirTexto(rol, "El rol es obligatorio"));
+
+        validarCambioAdministrador(usuario, rolAnterior, estadoAnterior,
+                nuevoRol, estadoAnterior, idAdminActual);
+        validarEmpresaConEmpleados(usuario, rolAnterior, nuevoRol);
 
         if (esRolEmpleado(nuevoRol)) {
             if (usuario.getEmpresa() == null) {
@@ -240,9 +264,21 @@ public class AdminServicio {
     }
 
     @Transactional
-    public UsuarioAdminDto cambiarEstado(Integer idUsuario, String estado) {
+    public UsuarioAdminDto cambiarEstado(Integer idUsuario, String estado,
+                                         Integer idAdminActual) {
         Usuario usuario = obtenerUsuario(idUsuario);
-        usuario.setEstado(obtenerEstadoUsuario(exigirTexto(estado, "El estado es obligatorio")));
+        Rol rolActual = usuario.getRol();
+        String estadoAnterior = usuario.getEstado() != null
+                ? usuario.getEstado().getNombre()
+                : null;
+
+        Estado nuevoEstado = obtenerEstadoUsuario(
+                exigirTexto(estado, "El estado es obligatorio"));
+
+        validarCambioAdministrador(usuario, rolActual, estadoAnterior,
+                rolActual, nuevoEstado.getNombre(), idAdminActual);
+
+        usuario.setEstado(nuevoEstado);
         return new UsuarioAdminDto(repositorioUsuario.save(usuario));
     }
 
@@ -284,8 +320,18 @@ public class AdminServicio {
     }
 
     @Transactional
-    public void eliminarUsuario(Integer idUsuario) {
+    public void eliminarUsuario(Integer idUsuario, Integer idAdminActual) {
         Usuario usuario = obtenerUsuario(idUsuario);
+
+        if (usuario.getIdUsuario().equals(idAdminActual)) {
+            throw new IllegalArgumentException("No puedes eliminar tu propia cuenta");
+        }
+
+        if (esAdministradorActivo(usuario)
+                && contarAdministradoresActivos() <= 1) {
+            throw new IllegalArgumentException(
+                    "Debe quedar al menos un administrador activo");
+        }
 
         if (repositorioUsuario.countByEmpresa_IdUsuario(idUsuario) > 0) {
             throw new IllegalArgumentException(
@@ -315,6 +361,74 @@ public class AdminServicio {
 
     private boolean esRolAdministrador(Rol rol) {
         return rol != null && "Administrador".equalsIgnoreCase(rol.getNombre());
+    }
+
+    private boolean esRolEmpresa(Rol rol) {
+        return rol != null && "Empresa".equalsIgnoreCase(rol.getNombre());
+    }
+
+    private boolean esAdministradorActivo(Usuario usuario) {
+        return esRolAdministrador(usuario.getRol())
+                && usuario.getEstado() != null
+                && "Activo".equalsIgnoreCase(usuario.getEstado().getNombre());
+    }
+
+    private long contarAdministradoresActivos() {
+        return repositorioUsuario
+                .countByRol_NombreIgnoreCaseAndEstado_NombreIgnoreCase(
+                        "Administrador", "Activo");
+    }
+
+    /**
+     * Impide que un administrador se quite a sí mismo el rol o se
+     * desactive, y que la operación deje el sistema sin administradores
+     * activos.
+     */
+    private void validarCambioAdministrador(Usuario usuario,
+                                            Rol rolAnterior,
+                                            String estadoAnterior,
+                                            Rol rolNuevo,
+                                            String estadoNuevo,
+                                            Integer idAdminActual) {
+
+        boolean esMismoAdmin = usuario.getIdUsuario().equals(idAdminActual);
+
+        if (esMismoAdmin && !esRolAdministrador(rolNuevo)) {
+            throw new IllegalArgumentException(
+                    "No puedes quitarte el rol de administrador");
+        }
+        if (esMismoAdmin && !"Activo".equalsIgnoreCase(estadoNuevo)) {
+            throw new IllegalArgumentException(
+                    "No puedes desactivar tu propia cuenta");
+        }
+
+        boolean eraAdminActivo = esRolAdministrador(rolAnterior)
+                && "Activo".equalsIgnoreCase(estadoAnterior);
+        boolean seraAdminActivo = esRolAdministrador(rolNuevo)
+                && "Activo".equalsIgnoreCase(estadoNuevo);
+
+        if (eraAdminActivo && !seraAdminActivo
+                && contarAdministradoresActivos() <= 1) {
+            throw new IllegalArgumentException(
+                    "Debe quedar al menos un administrador activo");
+        }
+    }
+
+    /**
+     * Una cuenta con rol Empresa que tiene empleados no puede cambiar a
+     * otro rol sin reasignar o eliminar antes a sus empleados.
+     */
+    private void validarEmpresaConEmpleados(Usuario usuario,
+                                            Rol rolAnterior,
+                                            Rol rolNuevo) {
+
+        if (esRolEmpresa(rolAnterior)
+                && !esRolEmpresa(rolNuevo)
+                && repositorioUsuario.countByEmpresa_IdUsuario(
+                        usuario.getIdUsuario()) > 0) {
+            throw new IllegalArgumentException(
+                    "La empresa tiene empleados asociados. Reasígnalos o elimínalos antes de cambiar su rol");
+        }
     }
 
     /**

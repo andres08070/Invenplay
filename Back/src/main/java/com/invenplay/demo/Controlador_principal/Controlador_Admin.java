@@ -3,6 +3,7 @@ package com.invenplay.demo.Controlador_principal;
 import com.invenplay.demo.BD.UsuarioAdminDto;
 import com.invenplay.demo.BD.UsuarioAdminRequest;
 import com.invenplay.demo.Servicio.AdminServicio;
+import com.invenplay.demo.config.SesionActual;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -33,6 +34,9 @@ public class Controlador_Admin {
     @Autowired
     private AdminServicio adminServicio;
 
+    @Autowired
+    private SesionActual sesionActual;
+
     @GetMapping("/usuarios")
     public ResponseEntity<?> listarUsuarios() {
         List<UsuarioAdminDto> usuarios = adminServicio.listarUsuarios();
@@ -59,7 +63,8 @@ public class Controlador_Admin {
             @PathVariable Integer idUsuario,
             @RequestBody UsuarioAdminRequest solicitud) {
 
-        UsuarioAdminDto usuario = adminServicio.actualizarUsuario(idUsuario, solicitud);
+        UsuarioAdminDto usuario = adminServicio.actualizarUsuario(
+                idUsuario, solicitud, sesionActual.idUsuario());
 
         Map<String, Object> respuesta = new LinkedHashMap<>();
         respuesta.put("success", true);
@@ -70,7 +75,7 @@ public class Controlador_Admin {
 
     @DeleteMapping("/usuarios/{idUsuario}")
     public ResponseEntity<?> eliminarUsuario(@PathVariable Integer idUsuario) {
-        adminServicio.eliminarUsuario(idUsuario);
+        adminServicio.eliminarUsuario(idUsuario, sesionActual.idUsuario());
         return ResponseEntity.ok(
                 Map.of("success", true, "message", "Usuario eliminado correctamente")
         );
@@ -81,7 +86,8 @@ public class Controlador_Admin {
             @PathVariable Integer idUsuario,
             @RequestBody Map<String, String> body) {
 
-        UsuarioAdminDto usuario = adminServicio.cambiarRol(idUsuario, body.get("rol"));
+        UsuarioAdminDto usuario = adminServicio.cambiarRol(
+                idUsuario, body.get("rol"), sesionActual.idUsuario());
 
         Map<String, Object> respuesta = new LinkedHashMap<>();
         respuesta.put("success", true);
@@ -95,7 +101,8 @@ public class Controlador_Admin {
             @PathVariable Integer idUsuario,
             @RequestBody Map<String, String> body) {
 
-        UsuarioAdminDto usuario = adminServicio.cambiarEstado(idUsuario, body.get("estado"));
+        UsuarioAdminDto usuario = adminServicio.cambiarEstado(
+                idUsuario, body.get("estado"), sesionActual.idUsuario());
 
         Map<String, Object> respuesta = new LinkedHashMap<>();
         respuesta.put("success", true);

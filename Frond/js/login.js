@@ -37,8 +37,13 @@ if (paramsLogin.get('reset') === '1') {
     window.history.replaceState({}, document.title, window.location.pathname);
 }
 
+// Prepara el token CSRF antes de que el usuario envíe el formulario.
+Api.obtenerTokenCsrf().catch(error => {
+    console.error('No se pudo preparar el formulario de acceso:', error);
+});
+
 // Login
-loginForm.addEventListener('submit', function (e) {
+loginForm.addEventListener('submit', async function (e) {
 
     e.preventDefault();
 
@@ -61,106 +66,44 @@ loginForm.addEventListener('submit', function (e) {
     btn.textContent = 'Conectando...';
     btn.disabled = true;
 
-    // Conectar con Spring Boot
-    fetch(`${BASE_URL}/api/auth/login`, {
+    try {
+        const data = await Api.json('/api/auth/login', {
+            method: 'POST',
+            redirigir401: false,
+            body: {
+                email: email,
+                password: password,
+                rol: role
+            }
+        });
 
-        method: 'POST',
-
-        headers: {
-            'Content-Type': 'application/json'
-        },
-
-        body: JSON.stringify({
-            email: email,
-            password: password,
-            rol: role
-        })
-
-    })
-    .then(async response => {
-        // Convertimos la respuesta a JSON (tanto si es éxito 200 como si es error 400/401)
-        const data = await response.json();
-
-        // Si la respuesta no es OK, lanzamos el objeto JSON del backend para que lo atrape el catch
-        if (!response.ok) {
-            throw data;
-        }
-
-        return data;
-    })
-    .then(data => {
-
-        console.log('Respuesta del servidor:', data);
-
-        // ---------------------------------------------------------
-        // Persistencia de sesión
-        // Guarda los datos del usuario en localStorage para que el
-        // dashboard pueda validar la sesión y mostrar su información.
-        // Si el backend no devuelve estos campos, se usan los valores
-        // ingresados en el formulario.
-        // ---------------------------------------------------------
-        const usuario = {
-            email: data.email || data.correo || email,
-            role: data.rol || data.role || role,
-            name: data.nombre || data.nombreEmpresa || ''
-        };
-
-        // Resumen del inventario enviado por el backend
-        const resumen = data.resumen || {};
-
-        localStorage.setItem('isLoggedIn', 'true');
-        localStorage.setItem('userId', data.idUsuario || '');
-        localStorage.setItem('empresaId', data.idEmpresa || data.idUsuario || '');
-        localStorage.setItem('userEmail', usuario.email);
-        localStorage.setItem('userRole', usuario.role);
-        localStorage.setItem('companyNit', data.nit || '');
-        localStorage.setItem('nombreEmpresa', data.nombreEmpresa || data.nombre || '');
-        localStorage.setItem('empresaPrefijo', data.empresaPrefijo || '');
-
-        if (usuario.name) {
-            localStorage.setItem('userName', usuario.name);
-        }
-
-        if (data.fechaExpiracion || data.fecha_expiracion || data.expiracionSuscripcion) {
-            localStorage.setItem('subscriptionFechaFin', data.fechaExpiracion || data.fecha_expiracion || data.expiracionSuscripcion);
-        } else if (data.suscripcion && (data.suscripcion.fechaFin || data.suscripcion.fecha_expiracion)) {
-            localStorage.setItem('subscriptionFechaFin', data.suscripcion.fechaFin || data.suscripcion.fecha_expiracion);
-        } else {
-            // Si el backend no envía fecha, no se reutiliza una vencida de otra sesión
-            localStorage.removeItem('subscriptionFechaFin');
-        }
-
-        localStorage.setItem('inventoryTotalProductos', Number(resumen.totalProductos) || 0);
-        localStorage.setItem('inventoryStockBajo', Number(resumen.stockBajo) || 0);
-        localStorage.setItem('inventoryMovimientosHoy', Number(resumen.movimientosHoy) || 0);
+        // La sesión real vive en una cookie HttpOnly del servidor. No se
+        // guarda ninguna prueba de identidad en localStorage.
+        Api.limpiarDatosLocales();
 
         showToast(
-            data.message,
+            data.message || '¡Inicio de sesión exitoso!',
             'success'
         );
 
         // Redirige al dashboard tras un login exitoso
         window.location.href = 'Dashboar-inicio.html';
 
-    })
-    .catch(error => {
+    } catch (error) {
 
         console.error('Error:', error);
 
-        // Si el error viene estructurado desde el backend, mostramos su mensaje exacto (ej. "Contraseña incorrecta")
-        if (error && error.message) {
-            showToast(error.message, 'error');
-        } else {
-            showToast('Error al conectar con Spring Boot', 'error');
-        }
+        showToast(
+            error.message || 'Error al conectar con Spring Boot',
+            'error'
+        );
 
-    })
-    .finally(() => {
+    } finally {
 
         btn.textContent = 'Iniciar Sesión';
         btn.disabled = false;
 
-    });
+    }
 
 });
 
@@ -180,19 +123,11 @@ forgotLink.addEventListener('click', async function (e) {
     forgotLink.textContent = 'Enviando...';
 
     try {
-        const respuesta = await fetch(`${BASE_URL}/api/auth/recuperar`, {
+        const datos = await Api.json('/api/auth/recuperar', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ correo: email })
+            redirigir401: false,
+            body: { correo: email }
         });
-
-        const datos = await respuesta.json().catch(() => ({}));
-
-        if (!respuesta.ok || !datos.success) {
-            throw new Error(datos.message || 'No se pudo enviar el correo');
-        }
 
         showToast(datos.message || 'Si el correo está registrado, recibirás un enlace de recuperación', 'success');
     } catch (error) {

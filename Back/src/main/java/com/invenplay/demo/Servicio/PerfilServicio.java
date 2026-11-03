@@ -36,9 +36,10 @@ public class PerfilServicio {
     private ContrasenaServicio contrasenaServicio;
 
     @Transactional
-    public Map<String, Object> actualizarPerfil(PerfilRequest solicitud) {
+    public Map<String, Object> actualizarPerfil(Integer idUsuario,
+                                                PerfilRequest solicitud) {
 
-        if (solicitud == null || solicitud.getIdUsuario() == null) {
+        if (solicitud == null || idUsuario == null) {
             throw new IllegalArgumentException("No se identificó el usuario a actualizar");
         }
 
@@ -60,7 +61,7 @@ public class PerfilServicio {
             throw new IllegalArgumentException("Ingresa un correo electrónico válido");
         }
 
-        Usuario usuario = obtenerUsuario(solicitud.getIdUsuario());
+        Usuario usuario = obtenerUsuario(idUsuario);
 
         Optional<Usuario> existente = repositorioUsuario.findByCorreo(correo);
         if (existente.isPresent()
@@ -82,9 +83,10 @@ public class PerfilServicio {
     }
 
     @Transactional
-    public void cambiarContrasena(CambioContrasenaRequest solicitud) {
+    public void cambiarContrasena(Integer idUsuario,
+                                  CambioContrasenaRequest solicitud) {
 
-        if (solicitud == null || solicitud.getIdUsuario() == null) {
+        if (solicitud == null || idUsuario == null) {
             throw new IllegalArgumentException("No se identificó el usuario a actualizar");
         }
 
@@ -106,7 +108,7 @@ public class PerfilServicio {
                     "La nueva contraseña debe ser diferente a la actual");
         }
 
-        Usuario usuario = obtenerUsuario(solicitud.getIdUsuario());
+        Usuario usuario = obtenerUsuario(idUsuario);
 
         if (!contrasenaServicio.coincide(actual, usuario.getContrasena())) {
             throw new IllegalArgumentException("La contraseña actual no es correcta");

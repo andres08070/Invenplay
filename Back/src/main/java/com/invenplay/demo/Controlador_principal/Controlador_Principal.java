@@ -5,23 +5,32 @@ import com.invenplay.demo.BD.CambioContrasenaRequest;
 import com.invenplay.demo.BD.PerfilRequest;
 import com.invenplay.demo.BD.ResumenInventarioDto;
 import com.invenplay.demo.BD.Usuario;
-import com.invenplay.demo.BD.UsuarioCredencialesDto;
 import com.invenplay.demo.Repositorio.RepositorioUsuario;
-import com.invenplay.demo.Servicio.EmpresaUtil;
 import com.invenplay.demo.Servicio.InventarioServicio;
 import com.invenplay.demo.Servicio.PerfilServicio;
 import com.invenplay.demo.Servicio.RecuperacionServicio;
 import com.invenplay.demo.Servicio.ContrasenaServicio;
+import com.invenplay.demo.config.SesionActual;
+import com.invenplay.demo.config.SesionServicio;
+import com.invenplay.demo.config.UsuarioSesion;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import org.springframework.beans.factory.annotation.Autowired; // 1. Importar Autowired
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mail.MailException;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.csrf.DeferredCsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -37,7 +46,6 @@ public class Controlador_Principal {
     private static final Logger LOG =
             LoggerFactory.getLogger(Controlador_Principal.class);
 
-    // 2. Inyectar el repositorio correctamente
     @Autowired
     private RepositorioUsuario repositorioUsuario;
 
@@ -53,8 +61,30 @@ public class Controlador_Principal {
     @Autowired
     private ContrasenaServicio contrasenaServicio;
 
+    @Autowired
+    private SesionServicio sesionServicio;
+
+    @Autowired
+    private SesionActual sesionActual;
+
+    @Value("${server.servlet.session.cookie.name:JSESSIONID}")
+    private String nombreCookieSesion;
+
+    @Value("${server.servlet.session.cookie.secure:false}")
+    private boolean cookieSecure;
+
+    @Value("${server.servlet.session.cookie.same-site:Lax}")
+    private String cookieSameSite;
+
+    /**
+     * Inicia sesión en el servidor. La respuesta incluye los datos de la
+     * empresa efectiva (para un empleado, la de su empresa) y el resumen del
+     * inventario.
+     */
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody Map<String, String> credentials) {
+    public ResponseEntity<?> login(@RequestBody Map<String, String> credentials,
+                                   HttpServletRequest request,
+                                   HttpServletResponse response) {
 
         String email = credentials.get("email");
         String password = credentials.get("password");
@@ -66,94 +96,150 @@ public class Controlador_Principal {
             );
         }
 
-        Optional<UsuarioCredencialesDto> usuario =
-                repositorioUsuario.findCorreoYContrasenaByCorreo(email);
+        Optional<Usuario> cuentaOpt =
+                repositorioUsuario.findConRelacionesPorCorreo(email.trim());
 
         // Un solo mensaje para ambos casos (correo no existe o contraseña incorrecta)
-        if (usuario.isEmpty()
-                || !contrasenaServicio.coincide(password, usuario.get().getContrasena())) {
+        if (cuentaOpt.isEmpty()
+                || !contrasenaServicio.coincide(password, cuentaOpt.get().getContrasena())) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
                 Map.of("success", false, "message", "Correo o contraseña incorrectos")
             );
         }
-        if (!usuario.get().getRol().getNombre().equals(rol)) {
+
+        Usuario cuenta = cuentaOpt.get();
+
+        // El rol que envía el formulario es solo una preferencia de la
+        // interfaz: la autorización real sale de la base de datos.
+        String rolReal = cuenta.getRol() != null ? cuenta.getRol().getNombre() : null;
+        if (rol != null && !rol.isBlank()
+                && (rolReal == null || !rol.equalsIgnoreCase(rolReal))) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
                 Map.of("success", false, "message", "Rol no correspondiente")
             );
         }
 
-        Optional<Usuario> usuarioB =
-                repositorioUsuario.findByIdUsuario(usuario.get().getId());
-
         // Migración transparente: si la cuenta aún tiene la contraseña en
         // texto plano, se reemplaza por su hash en el primer acceso correcto.
-        usuarioB.filter(u -> !contrasenaServicio.esHash(u.getContrasena()))
-                .ifPresent(u -> {
-                    u.setContrasena(contrasenaServicio.hashear(password));
-                    repositorioUsuario.save(u);
-                });
+        if (!contrasenaServicio.esHash(cuenta.getContrasena())) {
+            cuenta.setContrasena(contrasenaServicio.hashear(password));
+            repositorioUsuario.save(cuenta);
+        }
 
-        Integer idUsuario = usuario.get().getId();
-        Usuario cuenta = usuarioB.orElse(null);
+        Optional<UsuarioSesion> identidad = sesionServicio.construir(cuenta);
 
-        // El empleado opera con los datos de su empresa: inventario, ventas,
-        // reportes y suscripción pertenecen a la empresa asociada.
-        Usuario empresa = cuenta != null && cuenta.getEmpresa() != null
-                ? cuenta.getEmpresa()
-                : cuenta;
-        Integer idEmpresa = empresa != null ? empresa.getIdUsuario() : idUsuario;
+        if (identidad.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "success", false,
+                    "message", "La cuenta está inactiva o su empresa no está disponible"
+            ));
+        }
 
-        // Resumen del inventario que se muestra en el dashboard
-        ResumenInventarioDto resumen = inventarioServicio.obtenerResumen(idEmpresa);
+        UsuarioSesion usuario = identidad.get();
+        sesionServicio.iniciar(request, response, usuario);
 
-        Map<String, Object> respuesta = new LinkedHashMap<>();
+        Map<String, Object> respuesta = respuestaSesion(usuario);
         respuesta.put("success", true);
         respuesta.put("message", "¡Inicio de sesión exitoso!");
-        String nit = empresa != null && empresa.getNit() != null
-                ? empresa.getNit()
-                : "";
 
-        respuesta.put("idUsuario", idUsuario);
-        respuesta.put("idEmpresa", idEmpresa);
-        respuesta.put("nombre", cuenta != null ? cuenta.getNombreEmpresa() : "");
-        respuesta.put("nombreEmpresa", empresa != null ? empresa.getNombreEmpresa() : "");
-        respuesta.put("nit", nit);
-        respuesta.put("empresaPrefijo", EmpresaUtil.prefijo(nit, idEmpresa));
-        respuesta.put("email", usuario.get().getCorreo());
-        respuesta.put("rol", usuario.get().getRol().getNombre());
-        respuesta.put("suscripcionHeredada", cuenta != null && cuenta.getEmpresa() != null);
-
-        // Fecha de fin de suscripción. El frontend la usa para mostrar el
-        // tiempo restante y bloquear las secciones cuando llega a 0.
-        String fechaFinSuscripcion = empresa != null
-                ? Optional.ofNullable(empresa.getFechaFinSuscripcion())
-                        .map(fecha -> fecha.toString())
-                        .orElse(null)
-                : null;
-
-        respuesta.put("fechaExpiracion", fechaFinSuscripcion);
+        ResumenInventarioDto resumen =
+                inventarioServicio.obtenerResumen(usuario.idEmpresa());
         respuesta.put("resumen", resumen);
 
         return ResponseEntity.ok(respuesta);
     }
 
     /**
-     * Devuelve la fecha de fin de suscripción del usuario para que el
-     * dashboard pueda mostrar el tiempo restante y bloquear las secciones
-     * cuando llegue a 0, incluso si la suscripción se renueva sin re-login.
+     * Bootstrap del token CSRF. El frontend debe llamar a este endpoint
+     * antes de cualquier POST/PUT/DELETE y enviar el token en la cabecera
+     * X-XSRF-TOKEN.
+     */
+    @GetMapping("/csrf")
+    public ResponseEntity<?> csrf(HttpServletRequest request) {
+
+        Object atributo = request.getAttribute(DeferredCsrfToken.class.getName());
+        CsrfToken token = null;
+
+        if (atributo instanceof DeferredCsrfToken diferido) {
+            token = diferido.get();
+        } else if (atributo instanceof CsrfToken directo) {
+            token = directo;
+        }
+
+        if (token == null) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(
+                    Map.of("success", false, "message", "No se pudo generar el token CSRF")
+            );
+        }
+
+        Map<String, Object> respuesta = new LinkedHashMap<>();
+        respuesta.put("success", true);
+        respuesta.put("token", token.getToken());
+        respuesta.put("headerName", token.getHeaderName());
+        respuesta.put("parameterName", token.getParameterName());
+        return ResponseEntity.ok(respuesta);
+    }
+
+    /**
+     * Devuelve la identidad de la sesión actual. El frontend la usa al
+     * cargar el dashboard para validar la sesión y pintar los datos.
+     */
+    @GetMapping("/sesion")
+    public ResponseEntity<?> sesion() {
+
+        UsuarioSesion usuario = sesionActual.usuario();
+
+        Map<String, Object> respuesta = new LinkedHashMap<>();
+        respuesta.put("success", true);
+        respuesta.put("usuario", respuestaSesion(usuario));
+        respuesta.put("resumen",
+                inventarioServicio.obtenerResumen(usuario.idEmpresa()));
+        return ResponseEntity.ok(respuesta);
+    }
+
+    /**
+     * Cierra la sesión en el servidor y elimina las cookies de sesión y
+     * CSRF. No basta con borrar datos del localStorage.
+     */
+    @PostMapping("/logout")
+    public ResponseEntity<?> logout(HttpServletRequest request,
+                                    HttpServletResponse response) {
+
+        sesionServicio.cerrar(request);
+
+        response.addHeader(HttpHeaders.SET_COOKIE, cookieVacia(
+                nombreCookieSesion, true).toString());
+        response.addHeader(HttpHeaders.SET_COOKIE, cookieVacia(
+                "XSRF-TOKEN", false).toString());
+
+        return ResponseEntity.ok(
+                Map.of("success", true, "message", "Sesión cerrada correctamente")
+        );
+    }
+
+    /**
+     * Fecha de fin de suscripción de la empresa efectiva. El id de la ruta
+     * se conserva por compatibilidad, pero nunca se usa para decidir de qué
+     * empresa se devuelven los datos.
      */
     @GetMapping("/suscripcion/{idUsuario}")
     public ResponseEntity<?> obtenerSuscripcion(@PathVariable Integer idUsuario) {
-        Optional<Usuario> usuario = repositorioUsuario.findByIdUsuario(idUsuario);
 
-        if (usuario.isEmpty()) {
+        UsuarioSesion sesion = sesionActual.usuario();
+        Integer idEmpresa = sesionActual.empresaPermitida(idUsuario);
+
+        Optional<Usuario> empresaOpt =
+                repositorioUsuario.findConRelaciones(idEmpresa);
+
+        if (empresaOpt.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
                 Map.of("success", false, "message", "Usuario no encontrado")
             );
         }
 
-        Usuario datos = usuario.get();
-        // Si es un empleado, la suscripción efectiva es la de su empresa.
+        Usuario datos = empresaOpt.get();
+        // Si el id corresponde a un empleado, la suscripción efectiva es la
+        // de su empresa.
         Usuario empresa = datos.getEmpresa() != null ? datos.getEmpresa() : datos;
 
         Map<String, Object> respuesta = new LinkedHashMap<>();
@@ -162,17 +248,21 @@ public class Controlador_Principal {
         respuesta.put("fechaExpiracion", empresa.getFechaFinSuscripcion() != null
                 ? empresa.getFechaFinSuscripcion().toString()
                 : null);
-
+        respuesta.put("suscripcionHeredada", datos.getEmpresa() != null);
+        respuesta.put("suscripcionVigente",
+                sesion.esAdministrador() || estaVigente(empresa.getFechaFinSuscripcion()));
         return ResponseEntity.ok(respuesta);
     }
 
     /**
-     * Edita el nombre de la empresa y el correo del usuario.
+     * Edita el nombre y el correo del usuario autenticado. El id que pueda
+     * venir en el cuerpo se ignora.
      */
     @PutMapping("/perfil")
     public ResponseEntity<?> actualizarPerfil(@RequestBody PerfilRequest solicitud) {
         try {
-            Map<String, Object> perfil = perfilServicio.actualizarPerfil(solicitud);
+            Map<String, Object> perfil = perfilServicio.actualizarPerfil(
+                    sesionActual.idUsuario(), solicitud);
 
             Map<String, Object> respuesta = new LinkedHashMap<>();
             respuesta.put("success", true);
@@ -187,13 +277,14 @@ public class Controlador_Principal {
     }
 
     /**
-     * Cambia la contraseña verificando primero la contraseña actual.
+     * Cambia la contraseña del usuario autenticado. El id que pueda venir
+     * en el cuerpo se ignora.
      */
     @PutMapping("/contrasena")
     public ResponseEntity<?> cambiarContrasena(
             @RequestBody CambioContrasenaRequest solicitud) {
         try {
-            perfilServicio.cambiarContrasena(solicitud);
+            perfilServicio.cambiarContrasena(sesionActual.idUsuario(), solicitud);
             return ResponseEntity.ok(
                 Map.of("success", true, "message", "Contraseña actualizada correctamente")
             );
@@ -247,5 +338,37 @@ public class Controlador_Principal {
             );
         }
     }
-}
 
+    private Map<String, Object> respuestaSesion(UsuarioSesion usuario) {
+        Map<String, Object> datos = new LinkedHashMap<>();
+        datos.put("idUsuario", usuario.idUsuario());
+        datos.put("idEmpresa", usuario.idEmpresa());
+        datos.put("nombre", usuario.nombre() != null ? usuario.nombre() : "");
+        datos.put("nombreEmpresa", usuario.nombreEmpresa() != null
+                ? usuario.nombreEmpresa() : "");
+        datos.put("nit", usuario.nit() != null ? usuario.nit() : "");
+        datos.put("empresaPrefijo", usuario.getEmpresaPrefijo());
+        datos.put("email", usuario.correo());
+        datos.put("rol", usuario.rol());
+        datos.put("suscripcionHeredada", usuario.suscripcionHeredada());
+        datos.put("suscripcionVigente", usuario.tieneSuscripcionVigente());
+        datos.put("fechaExpiracion", usuario.fechaExpiracion() != null
+                ? usuario.fechaExpiracion().toString()
+                : null);
+        return datos;
+    }
+
+    private ResponseCookie cookieVacia(String nombre, boolean httpOnly) {
+        return ResponseCookie.from(nombre, "")
+                .path("/")
+                .maxAge(0)
+                .httpOnly(httpOnly)
+                .secure(cookieSecure)
+                .sameSite(cookieSameSite)
+                .build();
+    }
+
+    private boolean estaVigente(OffsetDateTime fecha) {
+        return fecha != null && fecha.isAfter(OffsetDateTime.now());
+    }
+}

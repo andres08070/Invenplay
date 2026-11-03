@@ -57,17 +57,11 @@ form.addEventListener('submit', async function (e) {
     btn.disabled = true;
 
     try {
-        const respuesta = await fetch(`${BASE_URL}/api/auth/restablecer`, {
+        const datos = await Api.json('/api/auth/restablecer', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ token: token, nuevaContrasena: pass1 })
+            redirigir401: false,
+            body: { token: token, nuevaContrasena: pass1 }
         });
-
-        const datos = await respuesta.json().catch(() => ({}));
-
-        if (!respuesta.ok || !datos.success) {
-            throw new Error(datos.message || 'No se pudo restablecer la contraseña');
-        }
 
         showToast(datos.message || 'Contraseña restablecida correctamente', 'success');
         setTimeout(() => {
