@@ -309,12 +309,16 @@ function pintarSelects() {
         roles.forEach(rol => roleFilter.appendChild(new Option(rol, rol)));
         roleFilter.value = roles.includes(filtroRol) ? filtroRol : '';
 
+        // La cuenta de administrador está protegida: no se crean ni se
+        // editan administradores desde el panel.
+        const rolesDisponibles = roles.filter(rol => rol !== 'Administrador');
         const valorRol = userRol.value;
+
         userRol.innerHTML = '';
-        roles.forEach(rol => userRol.appendChild(new Option(rol, rol)));
-        userRol.value = roles.includes(valorRol)
+        rolesDisponibles.forEach(rol => userRol.appendChild(new Option(rol, rol)));
+        userRol.value = rolesDisponibles.includes(valorRol)
             ? valorRol
-            : (roles.includes('Empresa') ? 'Empresa' : roles[0]);
+            : (rolesDisponibles.includes('Empresa') ? 'Empresa' : rolesDisponibles[0]);
     }
 
     if (estados.length) {
@@ -500,6 +504,13 @@ function crearFilaUsuario(usuario) {
         info.appendChild(empresa);
     }
 
+    if (usuario.sesionActiva) {
+        const enLinea = document.createElement('div');
+        enLinea.className = 'usession';
+        enLinea.textContent = '● En línea';
+        info.appendChild(enLinea);
+    }
+
     userCell.append(avatar, info);
     celdaUsuario.appendChild(userCell);
     fila.appendChild(celdaUsuario);
@@ -587,7 +598,12 @@ function crearFilaUsuario(usuario) {
         'Editar usuario',
         '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>'
     );
-    btnEditar.addEventListener('click', () => abrirModalUsuario(usuario));
+    if (esAdministrador) {
+        btnEditar.disabled = true;
+        btnEditar.title = 'La cuenta de administrador está protegida';
+    } else {
+        btnEditar.addEventListener('click', () => abrirModalUsuario(usuario));
+    }
 
     const btnEstado = crearBotonAccion(
         'estado',
@@ -597,9 +613,11 @@ function crearFilaUsuario(usuario) {
             : '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>'
     );
 
-    if (esPropio) {
+    if (esPropio || esAdministrador) {
         btnEstado.disabled = true;
-        btnEstado.title = 'No puedes cambiar el estado de tu propia cuenta';
+        btnEstado.title = esAdministrador
+            ? 'La cuenta de administrador está protegida'
+            : 'No puedes cambiar el estado de tu propia cuenta';
     } else {
         btnEstado.addEventListener('click', () => alternarEstado(usuario));
     }
@@ -610,14 +628,31 @@ function crearFilaUsuario(usuario) {
         '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>'
     );
 
-    if (esPropio) {
+    if (esPropio || esAdministrador) {
         btnEliminar.disabled = true;
-        btnEliminar.title = 'No puedes eliminar tu propia cuenta';
+        btnEliminar.title = esAdministrador
+            ? 'La cuenta de administrador está protegida'
+            : 'No puedes eliminar tu propia cuenta';
     } else {
         btnEliminar.addEventListener('click', () => eliminarUsuario(usuario));
     }
 
-    acciones.append(btnTiempo, btnEditar, btnEstado, btnEliminar);
+    const btnSesion = crearBotonAccion(
+        'sesion',
+        'Cerrar la sesión activa',
+        '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>'
+    );
+
+    if (!usuario.sesionActiva || esPropio) {
+        btnSesion.disabled = true;
+        btnSesion.title = esPropio
+            ? 'No puedes cerrar tu propia sesión desde el panel'
+            : 'El usuario no tiene una sesión activa';
+    } else {
+        btnSesion.addEventListener('click', () => cerrarSesionUsuario(usuario));
+    }
+
+    acciones.append(btnTiempo, btnSesion, btnEditar, btnEstado, btnEliminar);
     celdaAcciones.appendChild(acciones);
     fila.appendChild(celdaAcciones);
 
@@ -734,6 +769,11 @@ function pintarEmpresas(valorSeleccionado = '') {
 }
 
 function abrirModalUsuario(usuario = null) {
+    if (usuario && usuario.rol === 'Administrador') {
+        mostrarToast('La cuenta de administrador está protegida y no se puede editar', 'error');
+        return;
+    }
+
     usuarioEditando = usuario;
     userForm.reset();
     mostrarMensajeUsuario('');
@@ -1200,3 +1240,28 @@ document.addEventListener('DOMContentLoaded', async () => {
     await cargarCatalogos();
     await cargarUsuarios();
 });
+
+/**
+ * Cierra la sesión activa de un usuario (por si dejó la sesión abierta en
+ * otro dispositivo). El usuario tendrá que iniciar sesión de nuevo.
+ */
+async function cerrarSesionUsuario(usuario) {
+    const confirmado = confirm(
+        `¿Cerrar la sesión activa de "${usuario.nombreEmpresa}"?\n\n`
+        + 'El usuario tendrá que volver a iniciar sesión.'
+    );
+
+    if (!confirmado) return;
+
+    try {
+        const datos = await peticion(
+            `/api/admin/usuarios/${usuario.idUsuario}/cerrar-sesion`,
+            { method: 'POST' }
+        );
+
+        mostrarToast(datos.message || 'Sesión cerrada', 'success');
+        await cargarUsuarios();
+    } catch (error) {
+        mostrarToast(error.message, 'error');
+    }
+}

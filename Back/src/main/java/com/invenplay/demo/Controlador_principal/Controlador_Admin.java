@@ -112,6 +112,24 @@ public class Controlador_Admin {
     }
 
     /**
+     * Cierra la sesión activa de un usuario. Si no tiene ninguna, responde
+     * igualmente con el detalle.
+     */
+    @PostMapping("/usuarios/{idUsuario}/cerrar-sesion")
+    public ResponseEntity<?> cerrarSesion(@PathVariable Integer idUsuario) {
+        int cerradas = adminServicio.cerrarSesion(
+                idUsuario, sesionActual.idUsuario());
+
+        Map<String, Object> respuesta = new LinkedHashMap<>();
+        respuesta.put("success", true);
+        respuesta.put("sesionesCerradas", cerradas);
+        respuesta.put("message", cerradas > 0
+                ? "Sesión cerrada correctamente"
+                : "El usuario no tenía una sesión activa");
+        return ResponseEntity.ok(respuesta);
+    }
+
+    /**
      * Suma o resta días a la suscripción del usuario.
      * Cuerpo: { "dias": 30 } o { "dias": -15 }
      */

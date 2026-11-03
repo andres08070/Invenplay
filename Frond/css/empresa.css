@@ -1302,6 +1302,37 @@ body {
     color: var(--color-text-light);
 }
 
+/* Tiempo restante de la suscripción en la cabecera */
+.subscription-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    color: var(--color-text-light);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.subscription-chip svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+
+.subscription-chip.warn {
+    border-color: var(--color-yellow-dark);
+    color: var(--color-yellow-dark);
+}
+
+.subscription-chip.expired {
+    border-color: var(--color-red);
+    color: var(--color-red);
+}
+
 /* Formularios de configuración */
 .config-form {
     display: grid;

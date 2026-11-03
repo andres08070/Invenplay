@@ -40,6 +40,19 @@ Un empleado es una cuenta con rol `Empleado` asociada a **una sola** empresa (co
 - Un empleado no puede quedar sin empresa, ni asociarse a una cuenta que no sea de rol `Empresa`, ni a su propia cuenta. La relación es una sola columna, así que no puede pertenecer a dos empresas.
 - Solo el administrador gestiona usuarios: `/api/admin/**` responde 403 a empresa y empleado.
 - `GET /api/admin/empresas` lista las empresas con cuántos empleados tiene cada una (es lo que llena el desplegable del formulario).
+- En el panel operativo, el empleado ve en la cabecera el nombre de la empresa a la que pertenece (además de los ajustes).
+
+## Inicio de sesión único
+
+Cada cuenta admite **una sola sesión activa**. Si se intenta iniciar sesión desde otro dispositivo mientras la sesión sigue viva, la API responde `409` con `codigo: "SESION_ACTIVA"` y el mensaje “Esta cuenta ya tiene una sesión activa en otro dispositivo”. Hay que cerrar sesión en el primer dispositivo o esperar a que caduque (30 minutos).
+
+El registro se apoya en el `SessionRegistry` de Spring Security y se limpia al cerrar sesión o al caducar.
+
+## Panel de administración
+
+- **La cuenta de administrador está protegida**: no se puede editar, cambiar de rol o estado, ajustar su suscripción ni eliminar desde el panel, y tampoco se pueden crear más administradores desde ahí (si algún día hiciera falta, se crea por SQL).
+- En la lista de usuarios, cada cuenta con sesión abierta muestra **“● En línea”** y el botón de **cerrar sesión activa**. Al usarlo, el usuario queda desconectado en su siguiente petición y puede volver a entrar normalmente.
+- El administrador no puede cerrar su propia sesión desde el panel (para eso está el botón de Cerrar sesión).
 
 ## Panel Empresa
 
@@ -49,7 +62,7 @@ Al iniciar sesión, la cuenta de empresa entra aquí; el empleado y el administr
 
 Todo el panel usa datos reales de la API y de la sesión:
 
-- **Dashboard**: productos, stock bajo, ventas e ingresos del día, ingresos de los últimos 7 días y últimas ventas.
+- **Dashboard**: productos, stock bajo, ventas e ingresos del día, ingresos de los últimos 7 días y últimas ventas. La cabecera muestra el **tiempo restante de la suscripción**.
 - **Empleados**: los empleados de la empresa (`GET /api/empresa/empleados`), con estado y fecha de alta. Se crean y asignan desde el panel del administrador.
 - **Inventario**: productos reales con búsqueda y filtro por stock. El alta de productos se hace en el panel operativo.
 - **Ventas**: ingresos totales, ticket promedio, ingresos por categoría e historial. La venta se registra en el panel operativo.

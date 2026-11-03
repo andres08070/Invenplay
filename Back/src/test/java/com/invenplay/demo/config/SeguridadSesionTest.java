@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.invenplay.demo.Servicio.ContrasenaServicio;
@@ -105,6 +106,20 @@ class SeguridadSesionTest {
                 correo("empleado" + sufijo),
                 contrasenaServicio.hashear(CLAVE),
                 idEmpresa);
+    }
+
+    private Integer crearAdmin(String sufijo) {
+        return jdbcTemplate.queryForObject(
+                "INSERT INTO usuarios (nombre_empresa, nit, correo, contrasena, id_rol, "
+                        + "id_estado, fecha_fin_suscripcion) VALUES (?, ?, ?, ?, "
+                        + "(SELECT id_rol FROM roles WHERE nombre = 'Administrador'), "
+                        + "(SELECT id_estado FROM estados WHERE nombre = 'Activo'), "
+                        + "now() + interval '3650 days') RETURNING id_usuario",
+                Integer.class,
+                "Admin prueba " + sufijo,
+                "ADM-" + sufijo,
+                correo("admin" + sufijo),
+                contrasenaServicio.hashear(CLAVE));
     }
 
     private String correoDe(Integer idUsuario) {
@@ -381,6 +396,110 @@ class SeguridadSesionTest {
                 "Solo debe ver el empleado de su propia empresa");
         assertTrue(empleados.get(0).get("correo").asText().contains("empleadoLISTA"),
                 "El empleado listado debe ser el de la empresa A");
+    }
+
+    @Test
+    void permiteUnaSolaSesionActivaPorCuenta() throws Exception {
+        Integer empresa = crearEmpresa("UNICA");
+        Sesion primera = iniciarSesion(empresa, "Empresa");
+
+        // Mientras la primera sesión sigue viva, el segundo login se rechaza.
+        MvcResult segunda = login(correoDe(empresa), CLAVE, "Empresa", obtenerCsrf());
+
+        assertEquals(409, segunda.getResponse().getStatus(),
+                "Un segundo inicio de sesión debe rechazarse");
+        assertTrue(segunda.getResponse().getContentAsString()
+                        .contains("SESION_ACTIVA"),
+                "La respuesta debe indicar SESION_ACTIVA");
+
+        // Al cerrar sesión en el primer dispositivo, se permite de nuevo.
+        mockMvc.perform(post("/api/auth/logout")
+                        .session(primera.httpSession())
+                        .cookie(primera.csrf().cookie())
+                        .header("X-XSRF-TOKEN", primera.csrf().token()))
+                .andExpect(status().isOk());
+
+        MvcResult tercera = login(correoDe(empresa), CLAVE, "Empresa", obtenerCsrf());
+        assertEquals(200, tercera.getResponse().getStatus(),
+                "Tras cerrar la sesión se debe poder entrar de nuevo");
+    }
+
+    // ------------------------------------------------------------------
+    // Panel de administración
+    // ------------------------------------------------------------------
+
+    @Test
+    void laCuentaDeAdministradorNoSePuedeModificar() throws Exception {
+        Integer adminA = crearAdmin("A");
+        Integer adminB = crearAdmin("B");
+        Sesion sesionA = iniciarSesion(adminA, "Administrador");
+
+        // Editar a otro administrador.
+        mockMvc.perform(put("/api/admin/usuarios/" + adminB)
+                        .session(sesionA.httpSession())
+                        .cookie(sesionA.csrf().cookie())
+                        .header("X-XSRF-TOKEN", sesionA.csrf().token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                                "nombreEmpresa", "Cambiado"))))
+                .andExpect(status().isBadRequest());
+
+        // Editarse a sí mismo desde el panel.
+        mockMvc.perform(put("/api/admin/usuarios/" + adminA)
+                        .session(sesionA.httpSession())
+                        .cookie(sesionA.csrf().cookie())
+                        .header("X-XSRF-TOKEN", sesionA.csrf().token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                                "nombreEmpresa", "Cambiado"))))
+                .andExpect(status().isBadRequest());
+
+        // Crear otro administrador.
+        mockMvc.perform(post("/api/admin/usuarios")
+                        .session(sesionA.httpSession())
+                        .cookie(sesionA.csrf().cookie())
+                        .header("X-XSRF-TOKEN", sesionA.csrf().token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                                "nombreEmpresa", "Nuevo admin",
+                                "correo", correo("nuevoadmin"),
+                                "contrasena", CLAVE,
+                                "rol", "Administrador",
+                                "estado", "Activo",
+                                "nit", "NEW-" + System.nanoTime(),
+                                "diasSuscripcion", 30))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void elAdministradorPuedeCerrarLaSesionDeUnUsuario() throws Exception {
+        Integer empresa = crearEmpresa("CERRAR");
+        Sesion empresaSesion = iniciarSesion(empresa, "Empresa");
+
+        Integer admin = crearAdmin("CERRAR");
+        Sesion adminSesion = iniciarSesion(admin, "Administrador");
+
+        MvcResult cierre = mockMvc.perform(
+                        post("/api/admin/usuarios/" + empresa + "/cerrar-sesion")
+                                .session(adminSesion.httpSession())
+                                .cookie(adminSesion.csrf().cookie())
+                                .header("X-XSRF-TOKEN", adminSesion.csrf().token()))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        assertTrue(cierre.getResponse().getContentAsString()
+                        .contains("\"sesionesCerradas\":1"),
+                "Debe cerrar una sesión");
+
+        // La sesión del usuario queda inválida en su siguiente petición.
+        mockMvc.perform(get("/api/auth/sesion")
+                        .session(empresaSesion.httpSession()))
+                .andExpect(status().isUnauthorized());
+
+        // Y puede volver a iniciar sesión.
+        MvcResult deNuevo = login(correoDe(empresa), CLAVE, "Empresa", obtenerCsrf());
+        assertEquals(200, deNuevo.getResponse().getStatus(),
+                "Tras el cierre forzado debe poder entrar de nuevo");
     }
 
     // ------------------------------------------------------------------

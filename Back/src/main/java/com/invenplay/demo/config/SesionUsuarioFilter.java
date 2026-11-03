@@ -11,21 +11,28 @@ import java.util.Optional;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.session.SessionInformation;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Refresca en cada petición los datos de la cuenta autenticada.
+ * Refresca en cada petición los datos de la cuenta autenticada y aplica el
+ * cierre de sesión forzado desde el panel de administración.
  *
  * <p>Así un cambio de rol, de empresa, de estado o una baja hecha desde el
  * panel de administración surte efecto sin esperar a que caduque la sesión.
- * Si la cuenta ya no es válida, la sesión se invalida.</p>
+ * Si la cuenta ya no es válida o el administrador cerró su sesión, la sesión
+ * se invalida.</p>
  */
 public class SesionUsuarioFilter extends OncePerRequestFilter {
 
     private final SesionServicio sesionServicio;
+    private final SessionRegistry registroSesiones;
 
-    public SesionUsuarioFilter(SesionServicio sesionServicio) {
+    public SesionUsuarioFilter(SesionServicio sesionServicio,
+                               SessionRegistry registroSesiones) {
         this.sesionServicio = sesionServicio;
+        this.registroSesiones = registroSesiones;
     }
 
     @Override
@@ -39,6 +46,29 @@ public class SesionUsuarioFilter extends OncePerRequestFilter {
         if (!request.getRequestURI().startsWith("/api/")) {
             filterChain.doFilter(request, response);
             return;
+        }
+
+        // Cierre de sesión forzado: el administrador marcó la sesión como
+        // expirada. Se invalida en la siguiente petición del usuario.
+        HttpSession sesionActual = request.getSession(false);
+
+        if (sesionActual != null) {
+            SessionInformation informacion =
+                    registroSesiones.getSessionInformation(sesionActual.getId());
+
+            if (informacion != null && informacion.isExpired()) {
+                registroSesiones.removeSessionInformation(sesionActual.getId());
+                SecurityContextHolder.clearContext();
+
+                try {
+                    sesionActual.invalidate();
+                } catch (IllegalStateException ignored) {
+                    // La sesión ya estaba invalidada.
+                }
+
+                filterChain.doFilter(request, response);
+                return;
+            }
         }
 
         Authentication autenticacion =

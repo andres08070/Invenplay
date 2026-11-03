@@ -362,6 +362,12 @@ body {
     color: var(--color-text-light);
 }
 
+.user-info .company {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--color-red);
+}
+
 /* Welcome card */
 .welcome-card {
     background: var(--gradient-hero);

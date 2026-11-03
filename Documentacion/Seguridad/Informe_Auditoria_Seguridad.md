@@ -159,6 +159,15 @@ multiempresa, CSRF/CORS, soporte de empleados y adaptación del frontend.
   IP y navegador) en `aceptaciones_legales`; deja la sesión iniciada.
 - **Límite de intentos**: 5 fallos de login por IP+correo en 10 minutos;
   al superarlos responde 429. Se limpia al iniciar sesión correctamente.
+- **Sesión única por cuenta**: mientras una cuenta tiene una sesión activa,
+  un segundo inicio de sesión responde `409` con `codigo: SESION_ACTIVA`.
+  El registro (`SessionRegistry`) se libera al cerrar sesión o al caducar.
+- **Cierre de sesión forzado**: el administrador puede marcar como expirada
+  la sesión de un usuario (`POST /api/admin/usuarios/{id}/cerrar-sesion`);
+  el filtro la invalida en la siguiente petición del usuario.
+- **Cuenta de administrador protegida**: no se puede editar, cambiar de
+  rol/estado, ajustar suscripción ni eliminar desde el panel, y no se pueden
+  crear nuevos administradores desde ahí.
 - **Respuestas**: 401 `NO_AUTENTICADO`, 403 `ACCESO_DENEGADO`,
   403 `CSRF_INVALIDO`, 403 `SUSCRIPCION_VENCIDA`, todas en JSON.
 
@@ -180,7 +189,10 @@ multiempresa, CSRF/CORS, soporte de empleados y adaptación del frontend.
   todo. Se corrigió el listener de rol (`actualizarCamposRol`).
 - `restablecer.js` usa `Api` y CSRF.
 - `empresa.js` (panel de empresa) consume la sesión y las APIs reales:
-  resumen, empleados, inventario, ventas, reportes y configuración.
+  resumen, empleados, inventario, ventas, reportes y configuración. La
+  cabecera muestra el tiempo restante de la suscripción.
+- El panel operativo muestra en la cabecera la empresa del empleado
+  (`Empresa: …`), no solo en los ajustes.
 - Los scripts se cargan en orden `config.js` → `api.js` → página y con
   versiones para evitar caché vieja.
 - `localStorage` solo conserva datos no sensibles: aceptación legal
@@ -230,11 +242,11 @@ cd Back
 .\mvnw.cmd test
 ```
 
-**Resultado: 18 pruebas, 0 fallos, 0 errores.**
+**Resultado: 21 pruebas, 0 fallos, 0 errores.**
 
 | Clase | Pruebas | Resultado |
 |---|---|---|
-| `SeguridadSesionTest` (nueva) | 15 | ✅ |
+| `SeguridadSesionTest` (nueva) | 18 | ✅ |
 | `ContrasenaServicioTest` | 2 | ✅ |
 | `DemoApplicationTests` | 1 | ✅ |
 
@@ -260,6 +272,12 @@ cd Back
     aceptación legal.
 14. El registro sin aceptar los términos → 400.
 15. El registro con un correo ya usado → 400.
+16. Un segundo inicio de sesión de la misma cuenta → 409 `SESION_ACTIVA`;
+    tras cerrar la primera sesión, el login vuelve a funcionar.
+17. La cuenta de administrador no se puede editar (ni la propia ni la de
+    otro administrador) y no se pueden crear administradores desde el panel.
+18. El administrador cierra la sesión de un usuario: su siguiente petición
+    responde 401 y después puede volver a iniciar sesión.
 
 Los usuarios de prueba se crean dentro de la transacción de cada test y se
 revierten, por lo que la base local queda intacta (verificado: siguen las 3
@@ -409,8 +427,9 @@ es `HttpOnly` y `Secure`, navegar el dashboard, cerrar sesión y comprobar que
 6. **Granularidad por empleado.** Hoy todo empleado puede operar inventario y
    ventas de su empresa; no hay permisos finos por módulo. Si se necesitan,
    hay que añadir un modelo de permisos.
-7. **Límite de intentos en memoria.** Funciona en una sola instancia; con
-   varias habría que moverlo a un almacén compartido (Redis o la base).
+7. **Límite de intentos y sesión única en memoria.** Ambos funcionan en una
+   sola instancia; con varias habría que moverlos a un almacén compartido
+   (Redis o la base de datos).
 8. **Credenciales de desarrollo en `application.properties`** y en el
    historial del repositorio: rotarlas antes de producción.
 9. **`spring.jpa.open-in-view`** sigue activado (aviso de rendimiento, no de

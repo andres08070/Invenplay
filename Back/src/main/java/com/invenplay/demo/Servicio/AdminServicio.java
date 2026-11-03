@@ -9,6 +9,7 @@ import com.invenplay.demo.BD.UsuarioAdminRequest;
 import com.invenplay.demo.Repositorio.RepositorioEstado;
 import com.invenplay.demo.Repositorio.RepositorioRol;
 import com.invenplay.demo.Repositorio.RepositorioUsuario;
+import com.invenplay.demo.config.SesionUnicaServicio;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,11 +44,19 @@ public class AdminServicio {
     @Autowired
     private ContrasenaServicio contrasenaServicio;
 
+    @Autowired
+    private SesionUnicaServicio sesionUnica;
+
     @Transactional(readOnly = true)
     public List<UsuarioAdminDto> listarUsuarios() {
         return repositorioUsuario.findAll().stream()
                 .sorted(Comparator.comparing(Usuario::getIdUsuario))
-                .map(UsuarioAdminDto::new)
+                .map(usuario -> {
+                    UsuarioAdminDto dto = new UsuarioAdminDto(usuario);
+                    dto.setSesionActiva(
+                            sesionUnica.tieneSesionActiva(usuario.getIdUsuario()));
+                    return dto;
+                })
                 .toList();
     }
 
@@ -125,6 +134,11 @@ public class AdminServicio {
 
         Rol rol = obtenerRol(nombreRol);
 
+        if (esRolAdministrador(rol)) {
+            throw new IllegalArgumentException(
+                    "No se pueden crear cuentas de administrador desde el panel");
+        }
+
         Usuario usuario = new Usuario();
         usuario.setNombreEmpresa(nombre);
         usuario.setCorreo(correo);
@@ -173,6 +187,8 @@ public class AdminServicio {
         }
 
         Usuario usuario = obtenerUsuario(idUsuario);
+
+        exigirCuentaModificable(usuario);
 
         Rol rolAnterior = usuario.getRol();
         String estadoAnterior = usuario.getEstado() != null
@@ -261,6 +277,7 @@ public class AdminServicio {
     public UsuarioAdminDto cambiarRol(Integer idUsuario, String rol,
                                       Integer idAdminActual) {
         Usuario usuario = obtenerUsuario(idUsuario);
+        exigirCuentaModificable(usuario);
         Rol rolAnterior = usuario.getRol();
         String estadoAnterior = usuario.getEstado() != null
                 ? usuario.getEstado().getNombre()
@@ -293,6 +310,7 @@ public class AdminServicio {
     public UsuarioAdminDto cambiarEstado(Integer idUsuario, String estado,
                                          Integer idAdminActual) {
         Usuario usuario = obtenerUsuario(idUsuario);
+        exigirCuentaModificable(usuario);
         Rol rolActual = usuario.getRol();
         String estadoAnterior = usuario.getEstado() != null
                 ? usuario.getEstado().getNombre()
@@ -325,6 +343,8 @@ public class AdminServicio {
 
         Usuario usuario = obtenerUsuario(idUsuario);
 
+        exigirCuentaModificable(usuario);
+
         if (usuario.getEmpresa() != null) {
             throw new IllegalArgumentException(
                     "La suscripción del empleado se gestiona desde su empresa");
@@ -349,6 +369,11 @@ public class AdminServicio {
     public void eliminarUsuario(Integer idUsuario, Integer idAdminActual) {
         Usuario usuario = obtenerUsuario(idUsuario);
 
+        if (esRolAdministrador(usuario.getRol())) {
+            throw new IllegalArgumentException(
+                    "La cuenta de administrador está protegida y no se puede eliminar");
+        }
+
         if (usuario.getIdUsuario().equals(idAdminActual)) {
             throw new IllegalArgumentException("No puedes eliminar tu propia cuenta");
         }
@@ -365,6 +390,22 @@ public class AdminServicio {
         }
 
         repositorioUsuario.delete(usuario);
+    }
+
+    /**
+     * Cierra la sesión activa de una cuenta (la marca expirada y el filtro
+     * la invalida en la siguiente petición del usuario).
+     */
+    @Transactional(readOnly = true)
+    public int cerrarSesion(Integer idUsuario, Integer idAdminActual) {
+        Usuario usuario = obtenerUsuario(idUsuario);
+
+        if (usuario.getIdUsuario().equals(idAdminActual)) {
+            throw new IllegalArgumentException(
+                    "No puedes cerrar tu propia sesión desde el panel");
+        }
+
+        return sesionUnica.cerrarSesionesDe(idUsuario);
     }
 
     private Usuario obtenerUsuario(Integer idUsuario) {
@@ -387,6 +428,17 @@ public class AdminServicio {
 
     private boolean esRolAdministrador(Rol rol) {
         return rol != null && "Administrador".equalsIgnoreCase(rol.getNombre());
+    }
+
+    /**
+     * La cuenta de administrador está protegida: no se edita desde el panel
+     * para que nadie pueda cambiar sus datos por error.
+     */
+    private void exigirCuentaModificable(Usuario usuario) {
+        if (esRolAdministrador(usuario.getRol())) {
+            throw new IllegalArgumentException(
+                    "La cuenta de administrador está protegida y no se puede modificar desde el panel");
+        }
     }
 
     private boolean esRolEmpresa(Rol rol) {

@@ -15,6 +15,7 @@ import com.invenplay.demo.Servicio.RegistroServicio;
 import com.invenplay.demo.Servicio.ContrasenaServicio;
 import com.invenplay.demo.config.SesionActual;
 import com.invenplay.demo.config.SesionServicio;
+import com.invenplay.demo.config.SesionUnicaServicio;
 import com.invenplay.demo.config.UsuarioSesion;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -66,6 +67,9 @@ public class Controlador_Principal {
 
     @Autowired
     private SesionServicio sesionServicio;
+
+    @Autowired
+    private SesionUnicaServicio sesionUnica;
 
     @Autowired
     private SesionActual sesionActual;
@@ -157,7 +161,22 @@ public class Controlador_Principal {
         }
 
         UsuarioSesion usuario = identidad.get();
-        sesionServicio.iniciar(request, response, usuario);
+
+        // Una sola sesión activa por cuenta: si ya hay una abierta en otro
+        // dispositivo, no se permite un segundo inicio de sesión.
+        synchronized (sesionUnica) {
+            if (sesionUnica.tieneSesionActiva(cuenta.getIdUsuario())) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                        "success", false,
+                        "codigo", "SESION_ACTIVA",
+                        "message", "Esta cuenta ya tiene una sesión activa en otro "
+                                + "dispositivo. Cierra sesión allí o espera a que caduque."
+                ));
+            }
+
+            sesionServicio.iniciar(request, response, usuario);
+            sesionUnica.registrar(cuenta.getIdUsuario(), request.getSession(false));
+        }
 
         Map<String, Object> respuesta = respuestaSesion(usuario);
         respuesta.put("success", true);
@@ -196,6 +215,7 @@ public class Controlador_Principal {
 
             UsuarioSesion usuario = identidad.get();
             sesionServicio.iniciar(request, response, usuario);
+            sesionUnica.registrar(cuenta.getIdUsuario(), request.getSession(false));
 
             Map<String, Object> respuesta = respuestaSesion(usuario);
             respuesta.put("success", true);
@@ -271,6 +291,8 @@ public class Controlador_Principal {
     public ResponseEntity<?> logout(HttpServletRequest request,
                                     HttpServletResponse response) {
 
+        // Libera la sesión única antes de invalidarla en el servidor.
+        sesionUnica.liberar(request.getSession(false));
         sesionServicio.cerrar(request);
 
         response.addHeader(HttpHeaders.SET_COOKIE, cookieVacia(

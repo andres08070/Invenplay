@@ -20,6 +20,7 @@ public class UsuarioAdminDto {
     private final String fechaFinSuscripcion;
     private final Integer idEmpresa;
     private final String empresaNombre;
+    private boolean sesionActiva;
 
     public UsuarioAdminDto(Usuario usuario) {
         Usuario empresa = usuario.getEmpresa();
@@ -101,5 +102,14 @@ public class UsuarioAdminDto {
     /** Un empleado hereda la suscripción de su empresa. */
     public boolean isSuscripcionHeredada() {
         return idEmpresa != null;
+    }
+
+    /** Indica si la cuenta tiene una sesión abierta ahora mismo. */
+    public boolean isSesionActiva() {
+        return sesionActiva;
+    }
+
+    public void setSesionActiva(boolean sesionActiva) {
+        this.sesionActiva = sesionActiva;
     }
 }

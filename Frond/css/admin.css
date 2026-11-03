@@ -375,6 +375,20 @@
     color: var(--color-muted);
 }
 
+/* Cerrar sesión activa */
+.action-btn.sesion:hover {
+    border-color: var(--color-success);
+    background: var(--color-success);
+    color: white;
+}
+
+.usession {
+    margin-top: 3px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--color-success);
+}
+
 /* Pie de la tabla */
 .table-footer {
     display: flex;

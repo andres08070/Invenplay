@@ -11,6 +11,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
@@ -66,6 +67,7 @@ public class SecurityConfig {
             HttpSecurity http,
             HttpSessionSecurityContextRepository repositorioContexto,
             SesionServicio sesionServicio,
+            SessionRegistry registroSesiones,
             MensajeErroresApi errores) throws Exception {
 
         CookieCsrfTokenRepository repositorioCsrf =
@@ -132,7 +134,7 @@ public class SecurityConfig {
                 .requestMatchers("/error").permitAll()
                 .anyRequest().denyAll())
 
-            .addFilterAfter(new SesionUsuarioFilter(sesionServicio),
+            .addFilterAfter(new SesionUsuarioFilter(sesionServicio, registroSesiones),
                     SecurityContextHolderFilter.class)
             .addFilterAfter(new CsrfCookieFilter(repositorioCsrf),
                     CsrfFilter.class);

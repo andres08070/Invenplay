@@ -387,6 +387,17 @@ function aplicarSesion(usuario) {
             ? `${usuario.nombreEmpresa || 'Sin empresa'} · NIT ${usuario.nit || '—'}`
             : '';
     }
+
+    // También en la cabecera, para que el empleado vea su empresa sin entrar
+    // a los ajustes.
+    const userCompany = document.getElementById('userCompany');
+    if (userCompany) {
+        const esEmpleado = Boolean(usuario.suscripcionHeredada);
+        userCompany.hidden = !esEmpleado;
+        userCompany.textContent = esEmpleado
+            ? 'Empresa: ' + (usuario.nombreEmpresa || 'Sin empresa')
+            : '';
+    }
 }
 
 async function cargarSesion() {

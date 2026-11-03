@@ -116,6 +116,50 @@
         return Number.isNaN(d.getTime()) ? null : d;
     }
 
+    /** Texto del tiempo que le queda a la suscripción. */
+    function formatearRestante(fechaFin) {
+        if (!fechaFin) return 'Suscripción: sin fecha';
+
+        const fin = new Date(fechaFin).getTime();
+        if (Number.isNaN(fin)) return 'Suscripción: sin fecha';
+
+        const diff = fin - Date.now();
+        if (diff <= 0) return 'Suscripción vencida';
+
+        const minutosTotales = Math.floor(diff / 60000);
+        const dias = Math.floor(minutosTotales / (60 * 24));
+        const horas = Math.floor((minutosTotales % (60 * 24)) / 60);
+        const minutos = minutosTotales % 60;
+
+        return 'Suscripción: ' + dias + 'd ' + horas + 'h ' + minutos + 'm';
+    }
+
+    function actualizarSuscripcion() {
+        const chip = $('suscripcionChip');
+        const texto = $('suscripcionRestante');
+
+        if (!chip || !texto || !usuario) return;
+
+        const fin = usuario.fechaExpiracion
+            ? new Date(usuario.fechaExpiracion).getTime()
+            : NaN;
+        const sinFecha = Number.isNaN(fin);
+        const vencida = !sinFecha && fin <= Date.now();
+
+        texto.textContent = sinFecha
+            ? 'Suscripción: sin fecha'
+            : formatearRestante(usuario.fechaExpiracion);
+
+        chip.classList.toggle('expired', vencida);
+        chip.classList.toggle('warn',
+            !sinFecha && !vencida && fin - Date.now() < 7 * 86400000);
+
+        if (vencida) {
+            const aviso = $('suscripcionAviso');
+            if (aviso) aviso.hidden = false;
+        }
+    }
+
     function mostrarToast(mensaje, tipo = 'success') {
         const toast = $('toast');
         $('toastMessage').textContent = mensaje;
@@ -282,6 +326,8 @@
         $('suscripcionFecha').textContent = usuario.fechaExpiracion
             ? fecha(usuario.fechaExpiracion)
             : 'Sin fecha de vencimiento';
+
+        actualizarSuscripcion();
     }
 
     async function iniciar() {
@@ -318,6 +364,9 @@
         pintarVentas();
         pintarEmpleados();
         pintarGraficos();
+
+        // Mantiene el contador de la suscripción al día.
+        setInterval(actualizarSuscripcion, 30000);
     }
 
     /* ---------------------------------------------------------
