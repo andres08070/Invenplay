@@ -21,9 +21,6 @@ Antes de publicar o vender la aplicación:
    - `Frond/Terminos.html`
    - `Frond/Privacidad.html`
    - `Frond/Cookies.html`
-3. Registra la aceptación legal en el backend cuando se cree el usuario.
-4. Consulta la guía completa en `Documentacion/Legal/Guia_Legal_InvenPlay.md`.
-5. Usa la plantilla de venta/licencia en `Documentacion/Legal/Contrato_Licencia_Uso_InvenPlay.md`.
 
 ## Desarrollo local
 
@@ -94,14 +91,9 @@ Endpoints nuevos, siempre acotados a la empresa de la sesión:
 
 Ejecuta el script una sola vez sobre una base sin esas ventas. Con estos locales el panel de empresa muestra la gráfica, el resumen por local, la ganancia neta y la pestaña de Ventas con datos.
 
-## Registro de empresas
+## Registro de cuentas
 
-`Frond/Registro.html` crea la cuenta de la empresa en el backend (`POST /api/auth/registro`):
-
-- pide nombre de la empresa, NIT, correo, contraseña (mínimo 8 caracteres) y teléfono opcional;
-- exige aceptar los Términos y la Política de Tratamiento de Datos; la aceptación se guarda en `aceptaciones_legales` con fecha, versiones, IP y navegador;
-- crea la cuenta con rol `Empresa` y **15 días de prueba** (`app.registro.dias-prueba`), que el administrador puede ajustar;
-- al terminar deja la sesión iniciada y abre el panel de empresa.
+El registro público está **deshabilitado**: las cuentas de empresa y empleado se crean únicamente desde `Dashboard-admin.html` con la cuenta de administrador. No hay página de “Crear cuenta” ni endpoint público de registro.
 
 ## Contacto por WhatsApp
 
@@ -129,25 +121,10 @@ Importante:
 - Antes de vender o entregar el software, genera un respaldo limpio sin datos personales o anonimiza la información.
 - Los scripts incrementales de `Back/sql/` siguen siendo útiles para actualizar una base existente.
 - Si la base es anterior a la sesión con empleados, aplica una vez `deploy/migracion-sesion-empleados.sql`. Sin la columna `usuarios.id_empresa` el inicio de sesión responde error 500, porque la entidad `Usuario` y la consulta de acceso ya la usan.
-- Si la base es anterior al registro público, aplica `deploy/migracion-aceptaciones-legales.sql` para crear `aceptaciones_legales`.
 - Si la base es anterior al inventario por local, aplica `deploy/migracion-inventario-locales.sql`: agrega `inventario.id_empleado`, cambia las restricciones de unicidad a `(empresa, local, código)` y asigna los productos existentes al primer empleado de cada empresa.
 - Si la base es anterior a los ajustes de inventario, aplica `deploy/migracion-inventario-movimientos.sql` para crear `movimientos_inventario` (motivo, tipo, cantidad y fecha de cada resta o eliminación).
 
-## Documentación DNDA
-
-El manual técnico actualizado, con la sección legal y de protección de datos, está en:
-
-`Documentacion/Manual Técnico y Guía de Registro DNDA - Invenplay.pdf`
-
-Incluye al autor y titular **Andrés Iván González Guerrero, C.C. 1077294332**. Para regenerarlo:
-
-```bash
-python DNDA/build/generar_manual_dnda.py
-```
-
 ## Antes de publicar en producción
-
-La guía completa está en `Documentacion/Despliegue/Guia_Despliegue_Produccion.md` y el resumen de comandos en `Documentacion/Despliegue/Comandos_Rapidos_Despliegue.md`.
 
 Cambios ya implementados:
 
@@ -164,4 +141,4 @@ Antes de abrir al público:
 - Crear un usuario de PostgreSQL distinto de `postgres`.
 - Publicar solo el contenido de `Frond/` en `/var/www`; nunca `Invenplay.sql`.
 - Configurar HTTPS, firewall y respaldos automáticos.
-- Restringir los endpoints de la API; hoy `SecurityConfig` los deja públicos.
+- Revisar los endpoints públicos: solo el login y el CSRF deben ser accesibles sin sesión.

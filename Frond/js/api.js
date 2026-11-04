@@ -29,7 +29,7 @@
 
     function enPaginaDeLogin() {
         const archivo = (window.location.pathname.split('/').pop() || '').toLowerCase();
-        return archivo === '' || archivo === 'index.html' || archivo === 'registro.html';
+        return archivo === '' || archivo === 'index.html';
     }
 
     function redirigirAlLogin() {

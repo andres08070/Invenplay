@@ -107,11 +107,10 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
-                // Rutas públicas mínimas para iniciar sesión y registrarse.
+                // Rutas públicas mínimas para iniciar sesión.
                 .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                 .requestMatchers(HttpMethod.POST,
-                        "/api/auth/login",
-                        "/api/auth/registro").permitAll()
+                        "/api/auth/login").permitAll()
 
                 // Solo el administrador puede gestionar usuarios.
                 .requestMatchers("/api/admin/**").hasRole("Administrador")

@@ -3,14 +3,12 @@ package com.invenplay.demo.Controlador_principal;
 
 import com.invenplay.demo.BD.CambioContrasenaRequest;
 import com.invenplay.demo.BD.PerfilRequest;
-import com.invenplay.demo.BD.RegistroRequest;
 import com.invenplay.demo.BD.ResumenInventarioDto;
 import com.invenplay.demo.BD.Usuario;
 import com.invenplay.demo.Repositorio.RepositorioUsuario;
 import com.invenplay.demo.Servicio.InventarioServicio;
 import com.invenplay.demo.Servicio.IntentosLoginServicio;
 import com.invenplay.demo.Servicio.PerfilServicio;
-import com.invenplay.demo.Servicio.RegistroServicio;
 import com.invenplay.demo.Servicio.ContrasenaServicio;
 import com.invenplay.demo.config.SesionActual;
 import com.invenplay.demo.config.SesionActividadServicio;
@@ -72,9 +70,6 @@ public class Controlador_Principal {
 
     @Autowired
     private SesionActual sesionActual;
-
-    @Autowired
-    private RegistroServicio registroServicio;
 
     @Autowired
     private IntentosLoginServicio intentosLogin;
@@ -176,52 +171,6 @@ public class Controlador_Principal {
         respuesta.put("resumen", resumen);
 
         return ResponseEntity.ok(respuesta);
-    }
-
-    /**
-     * Registro público de una empresa. Crea la cuenta con rol Empresa, deja
-     * la evidencia legal y la deja con la sesión iniciada.
-     */
-    @PostMapping("/registro")
-    public ResponseEntity<?> registro(@RequestBody RegistroRequest solicitud,
-                                      HttpServletRequest request,
-                                      HttpServletResponse response) {
-        try {
-            Usuario cuenta = registroServicio.registrar(
-                    solicitud,
-                    request.getRemoteAddr(),
-                    request.getHeader("User-Agent"));
-
-            Optional<UsuarioSesion> identidad = sesionServicio.construir(cuenta);
-
-            if (identidad.isEmpty()) {
-                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
-                        "success", false,
-                        "message", "La cuenta se creó pero no pudo iniciar sesión. "
-                                + "Contacta al administrador"
-                ));
-            }
-
-            UsuarioSesion usuario = identidad.get();
-            sesionServicio.iniciar(request, response, usuario);
-            sesionUnica.registrar(cuenta.getIdUsuario(), request.getSession(false));
-
-            Map<String, Object> respuesta = respuestaSesion(usuario);
-            respuesta.put("success", true);
-            respuesta.put("message", "¡Cuenta creada! Ya puedes usar InvenPlay");
-            respuesta.put("resumen",
-                    inventarioServicio.obtenerResumen(usuario.idEmpresa()));
-
-            return ResponseEntity.status(HttpStatus.CREATED).body(respuesta);
-
-        } catch (IllegalArgumentException error) {
-            return ResponseEntity.badRequest().body(Map.of(
-                    "success", false,
-                    "message", error.getMessage() == null
-                            ? "No se pudo crear la cuenta"
-                            : error.getMessage()
-            ));
-        }
     }
 
     /**

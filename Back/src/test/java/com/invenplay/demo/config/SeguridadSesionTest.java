@@ -24,12 +24,12 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Pruebas de la seguridad basada en sesión: CSRF, 401/403, inicio y cierre
- * de sesión, herencia de la empresa en empleados y aislamiento entre
+ * Pruebas de la seguridad basada en sesiÃ³n: CSRF, 401/403, inicio y cierre
+ * de sesiÃ³n, herencia de la empresa en empleados y aislamiento entre
  * empresas.
  *
- * <p>Los usuarios de prueba se crean dentro de la transacción de cada test
- * y se revierten al terminar, así que no dejan datos en la base.</p>
+ * <p>Los usuarios de prueba se crean dentro de la transacciÃ³n de cada test
+ * y se revierten al terminar, asÃ­ que no dejan datos en la base.</p>
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -149,11 +149,11 @@ class SeguridadSesionTest {
 
         MvcResult resultado = login(correoDe(idUsuario), CLAVE, rol, csrf);
         assertEquals(200, resultado.getResponse().getStatus(),
-                "El inicio de sesión debe responder 200");
+                "El inicio de sesiÃ³n debe responder 200");
 
         MockHttpSession sesion =
                 (MockHttpSession) resultado.getRequest().getSession(false);
-        assertNotNull(sesion, "El inicio de sesión debe crear una sesión HTTP");
+        assertNotNull(sesion, "El inicio de sesiÃ³n debe crear una sesiÃ³n HTTP");
 
         return new Sesion(sesion, csrf);
     }
@@ -166,7 +166,7 @@ class SeguridadSesionTest {
     void entregaTokenCsrfYSuCookie() throws Exception {
         Csrf csrf = obtenerCsrf();
 
-        assertTrue(!csrf.token().isBlank(), "El token CSRF no puede estar vacío");
+        assertTrue(!csrf.token().isBlank(), "El token CSRF no puede estar vacÃ­o");
         assertEquals("XSRF-TOKEN", csrf.cookie().getName());
     }
 
@@ -185,7 +185,7 @@ class SeguridadSesionTest {
     }
 
     // ------------------------------------------------------------------
-    // Acceso sin sesión
+    // Acceso sin sesiÃ³n
     // ------------------------------------------------------------------
 
     @Test
@@ -203,7 +203,7 @@ class SeguridadSesionTest {
                     .andReturn();
 
             assertEquals(401, resultado.getResponse().getStatus(),
-                    "Sin sesión, " + ruta + " debe responder 401");
+                    "Sin sesiÃ³n, " + ruta + " debe responder 401");
         }
     }
 
@@ -229,7 +229,7 @@ class SeguridadSesionTest {
         Integer empresa = crearEmpresa("ROL");
         Csrf csrf = obtenerCsrf();
 
-        // Aunque el formulario envíe otro rol, la cuenta entra con el rol
+        // Aunque el formulario envÃ­e otro rol, la cuenta entra con el rol
         // que tiene guardado en la base de datos.
         MvcResult resultado = login(correoDe(empresa), CLAVE, "Empleado", csrf);
 
@@ -273,7 +273,7 @@ class SeguridadSesionTest {
 
         assertEquals(200, salida.getResponse().getStatus());
 
-        // La sesión ya no es válida para el servidor.
+        // La sesiÃ³n ya no es vÃ¡lida para el servidor.
         mockMvc.perform(get("/api/auth/sesion")
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isUnauthorized());
@@ -367,7 +367,7 @@ class SeguridadSesionTest {
         assertEquals(empresa.intValue(), usuario.get("idEmpresa").asInt(),
                 "El empleado hereda el id de su empresa");
         assertTrue(usuario.get("suscripcionHeredada").asBoolean(),
-                "El empleado hereda la suscripción de la empresa");
+                "El empleado hereda la suscripciÃ³n de la empresa");
 
         // Puede operar sobre el inventario de su empresa, no sobre otra.
         mockMvc.perform(get("/api/inventario/" + empresa)
@@ -491,7 +491,7 @@ class SeguridadSesionTest {
         assertEquals(0, new java.math.BigDecimal("200")
                 .compareTo(ventas.get("ganancia").decimalValue()));
 
-        // La pestaña de Ventas ve todas las ventas de los locales.
+        // La pestaÃ±a de Ventas ve todas las ventas de los locales.
         MvcResult ventasEmpresa = mockMvc.perform(
                         get("/api/empresa/ventas?dias=30")
                                 .session(sesionEmpresa.httpSession()))
@@ -558,7 +558,7 @@ class SeguridadSesionTest {
                         .content(jsonMapper.writeValueAsString(java.util.Map.of(
                                 "tipo", "RESTAR",
                                 "cantidad", 3,
-                                "motivo", "Producto dañado"))))
+                                "motivo", "Producto daÃ±ado"))))
                 .andExpect(status().isOk());
 
         java.math.BigDecimal stock = jdbcTemplate.queryForObject(
@@ -572,7 +572,7 @@ class SeguridadSesionTest {
                         + "WHERE id_producto = ? AND tipo = 'RESTAR'",
                 String.class, producto);
 
-        assertEquals("Producto dañado", motivo);
+        assertEquals("Producto daÃ±ado", motivo);
 
         // Sin motivo no se permite.
         mockMvc.perform(post("/api/inventario/" + producto + "/ajuste")
@@ -640,16 +640,16 @@ class SeguridadSesionTest {
         Integer empresa = crearEmpresa("UNICA");
         Sesion primera = iniciarSesion(empresa, "Empresa");
 
-        // Mientras la primera sesión sigue viva, el segundo login se rechaza.
+        // Mientras la primera sesiÃ³n sigue viva, el segundo login se rechaza.
         MvcResult segunda = login(correoDe(empresa), CLAVE, "Empresa", obtenerCsrf());
 
         assertEquals(409, segunda.getResponse().getStatus(),
-                "Un segundo inicio de sesión debe rechazarse");
+                "Un segundo inicio de sesiÃ³n debe rechazarse");
         assertTrue(segunda.getResponse().getContentAsString()
                         .contains("SESION_ACTIVA"),
                 "La respuesta debe indicar SESION_ACTIVA");
 
-        // Al cerrar sesión en el primer dispositivo, se permite de nuevo.
+        // Al cerrar sesiÃ³n en el primer dispositivo, se permite de nuevo.
         mockMvc.perform(post("/api/auth/logout")
                         .session(primera.httpSession())
                         .cookie(primera.csrf().cookie())
@@ -658,11 +658,11 @@ class SeguridadSesionTest {
 
         MvcResult tercera = login(correoDe(empresa), CLAVE, "Empresa", obtenerCsrf());
         assertEquals(200, tercera.getResponse().getStatus(),
-                "Tras cerrar la sesión se debe poder entrar de nuevo");
+                "Tras cerrar la sesiÃ³n se debe poder entrar de nuevo");
     }
 
     // ------------------------------------------------------------------
-    // Panel de administración
+    // Panel de administraciÃ³n
     // ------------------------------------------------------------------
 
     @Test
@@ -681,7 +681,7 @@ class SeguridadSesionTest {
                                 "nombreEmpresa", "Cambiado"))))
                 .andExpect(status().isBadRequest());
 
-        // Editarse a sí mismo desde el panel.
+        // Editarse a sÃ­ mismo desde el panel.
         mockMvc.perform(put("/api/admin/usuarios/" + adminA)
                         .session(sesionA.httpSession())
                         .cookie(sesionA.csrf().cookie())
@@ -726,14 +726,14 @@ class SeguridadSesionTest {
 
         assertTrue(cierre.getResponse().getContentAsString()
                         .contains("\"sesionesCerradas\":1"),
-                "Debe cerrar una sesión");
+                "Debe cerrar una sesiÃ³n");
 
-        // La sesión del usuario queda inválida en su siguiente petición.
+        // La sesiÃ³n del usuario queda invÃ¡lida en su siguiente peticiÃ³n.
         mockMvc.perform(get("/api/auth/sesion")
                         .session(empresaSesion.httpSession()))
                 .andExpect(status().isUnauthorized());
 
-        // Y puede volver a iniciar sesión.
+        // Y puede volver a iniciar sesiÃ³n.
         MvcResult deNuevo = login(correoDe(empresa), CLAVE, "Empresa", obtenerCsrf());
         assertEquals(200, deNuevo.getResponse().getStatus(),
                 "Tras el cierre forzado debe poder entrar de nuevo");
@@ -744,7 +744,7 @@ class SeguridadSesionTest {
         Integer empresa = crearEmpresa("LATIDO");
         Sesion sesion = iniciarSesion(empresa, "Empresa");
 
-        // El dashboard envía latidos mientras está visible.
+        // El dashboard envÃ­a latidos mientras estÃ¡ visible.
         mockMvc.perform(post("/api/auth/latido")
                         .session(sesion.httpSession())
                         .cookie(sesion.csrf().cookie())
@@ -756,95 +756,4 @@ class SeguridadSesionTest {
                 .andExpect(status().isOk());
     }
 
-    // ------------------------------------------------------------------
-    // Registro público de empresas
-    // ------------------------------------------------------------------
-
-    @Test
-    void registraUnaEmpresaYDejaLaSesionIniciada() throws Exception {
-        Csrf csrf = obtenerCsrf();
-        String correo = correo("nueva");
-
-        MvcResult resultado = mockMvc.perform(post("/api/auth/registro")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .cookie(csrf.cookie())
-                        .header("X-XSRF-TOKEN", csrf.token())
-                        .content(jsonMapper.writeValueAsString(java.util.Map.of(
-                                "nombreEmpresa", "Empresa nueva",
-                                "nit", "REG-" + System.nanoTime(),
-                                "correo", correo,
-                                "contrasena", CLAVE,
-                                "aceptaTerminos", true,
-                                "aceptaPrivacidad", true))))
-                .andReturn();
-
-        assertEquals(201, resultado.getResponse().getStatus(),
-                "El registro debe crear la cuenta");
-
-        MockHttpSession sesion =
-                (MockHttpSession) resultado.getRequest().getSession(false);
-        assertNotNull(sesion, "El registro debe dejar la sesión iniciada");
-
-        MvcResult identidad = mockMvc.perform(get("/api/auth/sesion")
-                        .session(sesion)
-                        .accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andReturn();
-
-        JsonNode usuario = jsonMapper.readTree(
-                identidad.getResponse().getContentAsString()).get("usuario");
-
-        assertEquals("Empresa", usuario.get("rol").asText());
-        assertEquals(correo, usuario.get("email").asText());
-
-        Integer aceptaciones = jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM aceptaciones_legales WHERE id_usuario = ?",
-                Integer.class, usuario.get("idUsuario").asInt());
-
-        assertEquals(1, aceptaciones,
-                "Debe quedar registrada la aceptación legal");
-    }
-
-    @Test
-    void rechazaRegistroSinAceptarLosTerminos() throws Exception {
-        Csrf csrf = obtenerCsrf();
-
-        MvcResult resultado = mockMvc.perform(post("/api/auth/registro")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .cookie(csrf.cookie())
-                        .header("X-XSRF-TOKEN", csrf.token())
-                        .content(jsonMapper.writeValueAsString(java.util.Map.of(
-                                "nombreEmpresa", "Empresa sin terminos",
-                                "nit", "SIN-" + System.nanoTime(),
-                                "correo", correo("sinterminos"),
-                                "contrasena", CLAVE,
-                                "aceptaTerminos", false,
-                                "aceptaPrivacidad", true))))
-                .andReturn();
-
-        assertEquals(400, resultado.getResponse().getStatus(),
-                "Sin aceptar los términos el registro debe fallar");
-    }
-
-    @Test
-    void rechazaRegistroConCorreoDuplicado() throws Exception {
-        Integer empresa = crearEmpresa("DUP");
-        Csrf csrf = obtenerCsrf();
-
-        MvcResult resultado = mockMvc.perform(post("/api/auth/registro")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .cookie(csrf.cookie())
-                        .header("X-XSRF-TOKEN", csrf.token())
-                        .content(jsonMapper.writeValueAsString(java.util.Map.of(
-                                "nombreEmpresa", "Empresa duplicada",
-                                "nit", "DUP-" + System.nanoTime(),
-                                "correo", correoDe(empresa),
-                                "contrasena", CLAVE,
-                                "aceptaTerminos", true,
-                                "aceptaPrivacidad", true))))
-                .andReturn();
-
-        assertEquals(400, resultado.getResponse().getStatus(),
-                "Un correo ya registrado no debe permitir otra cuenta");
-    }
 }
