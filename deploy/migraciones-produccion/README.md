@@ -48,6 +48,9 @@ psql -U invenplay -d invenplay -f 03-inventario-local-asignar-un-local.sql
 psql -U invenplay -d invenplay -f 04-movimientos-inventario.sql
 
 psql -U invenplay -d invenplay -f 05-verificacion.sql
+
+# Opcional, al final: deja el esquema igual al de desarrollo.
+psql -U invenplay -d invenplay -f 06-alinear-esquema-local.sql
 ```
 
 ## Qué hace cada archivo
@@ -61,6 +64,7 @@ psql -U invenplay -d invenplay -f 05-verificacion.sql
 | `03b-...asignar-todos.sql` | Opcional. Asigna también los de empresas con varios locales al local más antiguo. Guarda respaldo. |
 | `04-movimientos-inventario.sql` | Crea/ completa `movimientos_inventario` (motivo de restar/eliminar). |
 | `05-verificacion.sql` | Solo lectura. Lista OK/FALTA y el inventario visible/invisible por empresa. |
+| `06-alinear-esquema-local.sql` | Deja el esquema igual al de desarrollo: crea `movimientos_inventario` y `aceptaciones_legales`, cambia las FK a `ON DELETE CASCADE`, unifica la unicidad del inventario y **elimina `ventas.id_empleado`** (columna que el código no usa; el local de la venta es `ventas.id_usuario`). No borra registros. |
 | `99-revertir-asignacion.sql` | Deshace la asignación de 03/03b usando la tabla de respaldo. |
 
 ## Detalles importantes
