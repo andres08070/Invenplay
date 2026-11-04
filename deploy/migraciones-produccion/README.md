@@ -1,0 +1,88 @@
+# Migraciones de producción - InvenPlay (inventario por local)
+
+Estos scripts alinean la base de datos de producción con el código actual, en el
+que **cada producto del inventario pertenece a un local** (una cuenta con rol
+`Empleado`) de una empresa.
+
+No borran tablas, no borran columnas y no borran registros. Todos son
+idempotentes: se pueden volver a ejecutar sin efecto.
+
+## Modelo real (no hay tabla de locales)
+
+| Concepto | Dónde vive |
+|---|---|
+| Empresa | fila de `usuarios` con rol `Empresa` |
+| Local | fila de `usuarios` con rol `Empleado` y `id_empresa` apuntando a la empresa |
+| Producto | fila de `inventario` con `id_usuario` = empresa y `id_empleado` = local |
+| Venta | fila de `ventas` con `id_usuario` = local que vendió |
+
+- Un empleado **es** un local: no existe una tabla `locales` separada.
+- `inventario.id_empleado` puede ser `NULL`. Ese es el estado de los productos
+  creados antes del cambio; el código actual **no los muestra en ningún panel**
+  hasta que se les asigne un local.
+- `ventas.id_usuario` ahora es el local que vendió, no la empresa. Las ventas
+  viejas registradas a nombre de la cuenta de empresa ya no aparecen en el panel
+  de empresa; siguen en la base.
+
+## Orden de ejecución
+
+Respaldo obligatorio antes de empezar:
+
+```bash
+pg_dump -Fc invenplay > invenplay-antes-locales.dump
+```
+
+```bash
+psql -U invenplay -d invenplay -f 00-diagnostico.sql
+
+psql -U invenplay -d invenplay -f 01-usuarios-empresa.sql
+#   -> si quedan locales sin empresa, asociarlos desde el panel de administración
+
+psql -U invenplay -d invenplay -f 02-inventario-local-estructura.sql
+
+psql -U invenplay -d invenplay -f 03-inventario-local-asignar-un-local.sql
+#   -> revisar el informe final: empresas con varios locales o sin locales
+#   -> si se acepta la regla "todo al local más antiguo":
+# psql -U invenplay -d invenplay -f 03b-inventario-local-asignar-todos.sql
+
+psql -U invenplay -d invenplay -f 04-movimientos-inventario.sql
+
+psql -U invenplay -d invenplay -f 05-verificacion.sql
+```
+
+## Qué hace cada archivo
+
+| Archivo | Cambios en la base |
+|---|---|
+| `00-diagnostico.sql` | Solo lectura. Informa qué falta y cuántos productos quedarían invisibles. |
+| `01-usuarios-empresa.sql` | `usuarios.id_empresa`, NIT opcional, FK, CHECK de no ser su propia empresa, índice. |
+| `02-inventario-local-estructura.sql` | `inventario.id_empleado`, retiro de la unicidad por empresa (por columnas, no por nombre), unicidad nueva por local, FK e índice. |
+| `03-...asignar-un-local.sql` | Asigna los productos sin local solo cuando la empresa tiene un único local. Guarda respaldo. |
+| `03b-...asignar-todos.sql` | Opcional. Asigna también los de empresas con varios locales al local más antiguo. Guarda respaldo. |
+| `04-movimientos-inventario.sql` | Crea/ completa `movimientos_inventario` (motivo de restar/eliminar). |
+| `05-verificacion.sql` | Solo lectura. Lista OK/FALTA y el inventario visible/invisible por empresa. |
+| `99-revertir-asignacion.sql` | Deshace la asignación de 03/03b usando la tabla de respaldo. |
+
+## Detalles importantes
+
+- **La unicidad antigua se busca por columnas, no por nombre.** En producción la
+  restricción puede llamarse `uq_codigo_empresa`, `inventario_id_usuario_codigo_key`
+  o como la haya creado la herramienta con la que se armó la base. El script 02
+  detecta cualquier índice único sobre `(id_usuario, codigo)` o
+  `(id_usuario, codigo_barras)` y lo retira. Si no se retira, no se pueden tener
+  dos locales con el mismo código de producto.
+- **`uq_codigo_local` no protege las filas con `id_empleado` NULL.** En PostgreSQL
+  dos NULL no chocan entre sí. Mientras existan productos sin local, esa unicidad
+  no aplica para ellos; se vuelve efectiva cuando se asignan.
+- **Borrar un local no borra sus productos**, pero los deja sin local
+  (`ON DELETE SET NULL`) y por lo tanto invisibles. Antes de eliminar un local hay
+  que mover o eliminar su inventario.
+- **Borrar un local sí borra sus ventas** (`ventas.id_usuario` tiene
+  `ON DELETE CASCADE`). Es el comportamiento que ya existía con usuarios, pero
+  ahora las ventas cuelgan del local.
+- La tabla `inventario_asignacion_respaldo` es auxiliar, no la usa la aplicación.
+  Se puede eliminar cuando la asignación esté validada:
+  `DROP TABLE public.inventario_asignacion_respaldo;`
+- El script viejo `deploy/migracion-inventario-locales.sql` queda reemplazado por
+  `02` + `03`: aquel borraba restricciones por nombre y no contempla nombres
+  alternativos.
