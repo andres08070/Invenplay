@@ -48,7 +48,7 @@ El login solo pide **correo y contraseña**. El rol y el panel de destino se tom
 
 Cada cuenta admite **una sola sesión activa**. Si se intenta iniciar sesión desde otro dispositivo mientras la sesión sigue viva, la API responde `409` con `codigo: "SESION_ACTIVA"` y el mensaje “Esta cuenta ya tiene una sesión activa en otro dispositivo”. Hay que cerrar sesión en el primer dispositivo.
 
-**Cierre por inactividad del dashboard:** mientras una página privada está visible envía un latido cada 10 segundos (`POST /api/auth/latido`). Si el dashboard deja de estar activo (pestaña cerrada, en segundo plano o fuera de la aplicación) durante **30 segundos**, la sesión se cierra y hay que volver a entrar. Mientras el dashboard está abierto y visible, la sesión no caduca por tiempo (30 días en el servidor).
+**Cierre por inactividad del dashboard:** mientras una página privada está visible envía un latido cada 10 segundos (`POST /api/auth/latido`). Si el dashboard deja de estar activo (pestaña cerrada, en segundo plano o fuera de la aplicación) durante **30 segundos**, la sesión se cierra y hay que volver a entrar. Mientras el dashboard está abierto y visible, el latido mantiene la sesión viva; el servidor tiene **5 minutos** de respaldo.
 
 El registro se apoya en el `SessionRegistry` de Spring Security y se limpia al cerrar sesión o al caducar.
 
