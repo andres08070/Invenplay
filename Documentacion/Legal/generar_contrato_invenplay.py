@@ -203,7 +203,7 @@ mixto([("EL CLIENTE: ", True),
         "____________________, quien para los efectos de este Contrato se "
         "denominará ", False),
        ("EL CLIENTE", True),
-       (".", False)], after=10)
+       (".", False)], align=WD_ALIGN_PARAGRAPH.LEFT, after=10)
 
 par("Las partes, mayores de edad y con capacidad legal, acuerdan celebrar el "
     "presente Contrato de prestación de servicios de software (en adelante, el "
@@ -264,12 +264,12 @@ precio.alignment = WD_TABLE_ALIGNMENT.CENTER
 precio.autofit = False
 
 filas_precio = [
-    ("Valor de la suscripción", "$ ____________________________________________"),
-    ("Valor en letras", "________________________________________________ pesos"),
+    ("Valor de la suscripción", "$ ______________________________________"),
+    ("Valor en letras", "________________________ pesos"),
     ("Periodicidad", "[   ] Mensual      [   ] Trimestral      [   ] Anual"),
     ("Impuestos", "[   ] Incluidos      [   ] No incluidos (IVA ______ %)"),
-    ("Primer pago", "$ ____________________  con vencimiento ____ / ____ / ________"),
-    ("Medio de pago", "______________________________________________________"),
+    ("Primer pago", "$ __________________  vence ____ / ____ / ______"),
+    ("Medio de pago", "____________________________________"),
     ("Día de pago", "____ de cada mes o periodo"),
     ("Usuarios incluidos", "________"),
     ("Vigencia inicial", "________ meses, desde ____ / ____ / ________"),
@@ -513,7 +513,6 @@ clausula("VIGÉSIMA PRIMERA. DISPOSICIONES GENERALES.", [
 ])
 
 # ---------------------------------------------------------------- anexo A
-doc.add_page_break()
 doc.add_heading("ANEXO A. DESCRIPCIÓN DEL SERVICIO", level=1)
 par("El servicio contratado incluye los siguientes módulos y componentes:")
 
@@ -597,7 +596,7 @@ for celda, titulo, nombre, documento in (
     p.paragraph_format.space_after = Pt(34)
 
     p = celda.add_paragraph()
-    p.add_run("_" * 42)
+    p.add_run("_" * 34)
     p.paragraph_format.space_after = Pt(4)
 
     p = celda.add_paragraph()

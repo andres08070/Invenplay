@@ -5,8 +5,7 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 
 @Entity
-@Table(name = "inventario",
-        uniqueConstraints = @UniqueConstraint(name = "uq_codigo_empresa", columnNames = {"id_usuario", "codigo"}))
+@Table(name = "inventario")
 public class Inventario {
 
     @Id
@@ -17,6 +16,14 @@ public class Inventario {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "id_usuario", nullable = false)
     private Usuario usuario;
+
+    /**
+     * Local (empleado) dueño del producto. Null en productos antiguos que
+     * pertenecían a toda la empresa.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_empleado")
+    private Usuario empleado;
 
     @Column(name = "codigo", nullable = false, length = 60)
     private String codigo;
@@ -71,6 +78,14 @@ public class Inventario {
 
     public void setUsuario(Usuario usuario) {
         this.usuario = usuario;
+    }
+
+    public Usuario getEmpleado() {
+        return empleado;
+    }
+
+    public void setEmpleado(Usuario empleado) {
+        this.empleado = empleado;
     }
 
     public String getCodigo() {

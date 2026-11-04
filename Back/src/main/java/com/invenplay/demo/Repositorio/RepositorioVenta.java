@@ -56,4 +56,22 @@ public interface RepositorioVenta extends JpaRepository<Venta, Integer> {
     List<VentaDetalle> buscarDetallesEntre(@Param("idUsuario") Integer idUsuario,
                                            @Param("inicio") OffsetDateTime inicio,
                                            @Param("fin") OffsetDateTime fin);
+
+    // Ventas de varios locales (empleados) de una empresa en un periodo.
+    @EntityGraph(attributePaths = {"detalles", "usuario"})
+    @Query("SELECT v FROM Venta v WHERE v.usuario.idUsuario IN :ids "
+           + "AND v.fecha >= :inicio AND v.fecha < :fin "
+           + "ORDER BY v.fecha DESC")
+    List<Venta> buscarPorUsuariosEntre(@Param("ids") List<Integer> ids,
+                                       @Param("inicio") OffsetDateTime inicio,
+                                       @Param("fin") OffsetDateTime fin);
+
+    // Ganancia neta de un local en un periodo: (precio - costo) x cantidad.
+    @Query("SELECT COALESCE(SUM((d.precioUnitario - d.costoUnitario) * d.cantidad), 0) "
+           + "FROM VentaDetalle d "
+           + "WHERE d.venta.usuario.idUsuario = :idUsuario "
+           + "AND d.venta.fecha >= :inicio AND d.venta.fecha < :fin")
+    BigDecimal sumarGananciaEntre(@Param("idUsuario") Integer idUsuario,
+                                  @Param("inicio") OffsetDateTime inicio,
+                                  @Param("fin") OffsetDateTime fin);
 }

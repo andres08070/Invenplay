@@ -39,6 +39,38 @@ public class InventarioServicio {
                 .toList();
     }
 
+    /** Productos que pertenecen a un local (empleado) de la empresa. */
+    public List<ProductoInventarioDto> listarPorLocal(Integer idEmpresa, Integer idEmpleado) {
+        return repositorioInventario
+                .findByUsuario_IdUsuarioAndEmpleado_IdUsuarioOrderByNombreAsc(
+                        idEmpresa, idEmpleado)
+                .stream()
+                .map(ProductoInventarioDto::new)
+                .toList();
+    }
+
+    /** Resumen del inventario de un local. */
+    public ResumenInventarioDto obtenerResumenLocal(Integer idEmpresa,
+                                                    Integer idEmpleado) {
+
+        long totalProductos = repositorioInventario
+                .countByUsuario_IdUsuarioAndEmpleado_IdUsuario(idEmpresa, idEmpleado);
+
+        long stockBajo = repositorioInventario
+                .countByUsuario_IdUsuarioAndEmpleado_IdUsuarioAndCantidadLessThanEqual(
+                        idEmpresa, idEmpleado, stockBajoMinimo);
+
+        ZoneId zona = ZoneId.systemDefault();
+        LocalDate hoy = LocalDate.now(zona);
+        OffsetDateTime inicioDia = hoy.atStartOfDay(zona).toOffsetDateTime();
+        OffsetDateTime finDia = hoy.plusDays(1).atStartOfDay(zona).toOffsetDateTime();
+
+        long movimientosHoy = repositorioAuditoria
+                .contarMovimientosEntre(idEmpleado, inicioDia, finDia);
+
+        return new ResumenInventarioDto(totalProductos, stockBajo, movimientosHoy);
+    }
+
     /**
      * Cuenta los productos totales, los de stock bajo y los movimientos
      * de inventario registrados hoy por el usuario.

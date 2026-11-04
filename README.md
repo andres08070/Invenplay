@@ -34,17 +34,24 @@ Antes de publicar o vender la aplicación:
 
 ## Empleados
 
-Un empleado es una cuenta con rol `Empleado` asociada a **una sola** empresa (columna `usuarios.id_empresa`). No tiene NIT ni suscripción propios: ambos se heredan de la empresa, igual que el inventario, las ventas y los reportes. Por eso, al iniciar sesión ve el mismo dashboard que la cuenta de empresa, pero con los datos de su empresa.
+Un empleado es una cuenta con rol `Empleado` asociada a **una sola** empresa (columna `usuarios.id_empleado`). Es el **local** de la empresa: cada local tiene su **propio inventario** (`inventario.id_empleado`) y registra sus **propias ventas**, y la empresa los consulta por separado desde su panel.
 
 - Se crean y editan desde `Dashboard-admin.html` con rol `Empleado`: el formulario muestra el campo **Empresa** (obligatorio) y oculta el NIT.
 - Un empleado no puede quedar sin empresa, ni asociarse a una cuenta que no sea de rol `Empresa`, ni a su propia cuenta. La relación es una sola columna, así que no puede pertenecer a dos empresas.
 - Solo el administrador gestiona usuarios: `/api/admin/**` responde 403 a empresa y empleado.
 - `GET /api/admin/empresas` lista las empresas con cuántos empleados tiene cada una (es lo que llena el desplegable del formulario).
 - En el panel operativo, el empleado ve en la cabecera el nombre de la empresa a la que pertenece (además de los ajustes).
+- El inventario del panel operativo es el de **su local**: puede buscarlo por nombre, código o categoría, ordenarlo por mayor o menor stock y filtrar stock bajo, agotados o disponibles.
+- Cada producto tiene botones **Restar** y **Eliminar**. Antes de ejecutar el cambio se pide el **motivo** (mínimo 5 caracteres) y queda registrado en `movimientos_inventario` con fecha, local, producto, tipo y cantidad.
+- La cuenta de empresa ya **no vende ni guarda productos**: solo consulta el panel de locales.
 
 ## Inicio de sesión único
 
-Cada cuenta admite **una sola sesión activa**. Si se intenta iniciar sesión desde otro dispositivo mientras la sesión sigue viva, la API responde `409` con `codigo: "SESION_ACTIVA"` y el mensaje “Esta cuenta ya tiene una sesión activa en otro dispositivo”. Hay que cerrar sesión en el primer dispositivo o esperar a que caduque (30 minutos).
+El login solo pide **correo y contraseña**. El rol y el panel de destino se toman de la base de datos; ya no hay que elegir el rol en el formulario.
+
+Cada cuenta admite **una sola sesión activa**. Si se intenta iniciar sesión desde otro dispositivo mientras la sesión sigue viva, la API responde `409` con `codigo: "SESION_ACTIVA"` y el mensaje “Esta cuenta ya tiene una sesión activa en otro dispositivo”. Hay que cerrar sesión en el primer dispositivo.
+
+**Cierre por inactividad del dashboard:** mientras una página privada está visible envía un latido cada 10 segundos (`POST /api/auth/latido`). Si el dashboard deja de estar activo (pestaña cerrada, en segundo plano o fuera de la aplicación) durante **30 segundos**, la sesión se cierra y hay que volver a entrar. Mientras el dashboard está abierto y visible, la sesión no caduca por tiempo (30 días en el servidor).
 
 El registro se apoya en el `SessionRegistry` de Spring Security y se limpia al cerrar sesión o al caducar.
 
@@ -56,19 +63,36 @@ El registro se apoya en el `SessionRegistry` de Spring Security y se limpia al c
 
 ## Panel Empresa
 
-`Frond/Dashboar-empresa.html` es el panel de gestión de la cuenta con rol `Empresa`. Estilos en `Frond/css/empresa.css` y lógica en `Frond/js/empresa.js`.
+`Frond/Dashboar-empresa.html` es el panel de consulta de la cuenta con rol `Empresa`. Estilos en `Frond/css/empresa.css` y lógica en `Frond/js/empresa.js`.
 
-Al iniciar sesión, la cuenta de empresa entra aquí; el empleado y el administrador siguen entrando al panel operativo (`Dashboar-inicio.html`). Desde el sidebar se puede abrir ese panel operativo, que es donde se registran productos y ventas y se descargan los reportes.
+Es un panel **solo de consulta**: la empresa no vende, no registra productos y no ve un inventario mezclado. Trabaja por **locales** (sus empleados):
 
-Todo el panel usa datos reales de la API y de la sesión:
-
-- **Dashboard**: productos, stock bajo, ventas e ingresos del día, ingresos de los últimos 7 días y últimas ventas. La cabecera muestra el **tiempo restante de la suscripción**.
-- **Empleados**: los empleados de la empresa (`GET /api/empresa/empleados`), con estado y fecha de alta. Se crean y asignan desde el panel del administrador.
-- **Inventario**: productos reales con búsqueda y filtro por stock. El alta de productos se hace en el panel operativo.
-- **Ventas**: ingresos totales, ticket promedio, ingresos por categoría e historial. La venta se registra en el panel operativo.
+- **Dashboard**: número de locales, productos y stock bajo en total, ventas de los últimos 30 días, **ganancia neta** y una **gráfica de ventas por local** para ver cuál vendió más. La cabecera muestra el **tiempo restante de la suscripción**.
+- **Resumen por local**: una fila por local con productos, stock, stock bajo, ventas de 30 días y **ganancia de 30 días**; el botón **Ver inventario** abre el inventario de ese local.
+- **Locales**: tarjetas por empleado con su inventario y sus ventas; el inventario de cada local se consulta en un modal con búsqueda.
+- **Ventas**: todas las ventas de los locales (o de uno concreto), con filtros de 7/30/90 días y por local, total vendido, **ganancia neta**, cantidad de ventas, ticket promedio y la ganancia de cada venta. Endpoint `GET /api/empresa/ventas`.
 - **Configuración**: nombre y correo (se guardan en `/api/auth/perfil`), cambio de contraseña, estado de la suscripción y **temas de color** (clásico, océano, bosque, atardecer y lavanda).
 
-`/api/empresa/**` responde solo al rol `Empresa`; un empleado o un administrador reciben 403. Si la suscripción venció, el panel muestra el aviso y la API bloquea inventario y ventas.
+Endpoints nuevos, siempre acotados a la empresa de la sesión:
+
+- `GET /api/empresa/locales`
+- `GET /api/empresa/locales/{idEmpleado}/inventario`
+- `GET /api/empresa/ventas-por-local?dias=30`
+- `GET /api/empresa/ventas?dias=30&idEmpleado=`
+
+`/api/empresa/**` responde solo al rol `Empresa`; un empleado o un administrador reciben 403. El inventario directo (`/api/inventario/**`) es solo para el rol `Empleado` (su local); la cuenta de empresa recibe 403 y para eso usa los endpoints de locales.
+
+## Datos de prueba
+
+`deploy/datos-prueba-locales.sql` crea **3 locales** de la empresa de ejemplo (`empresa@gmail.com`) con 6 productos cada uno y ventas de los últimos días:
+
+| Local | Correo | Contraseña |
+|---|---|---|
+| Local Uno | `local1@invenplay.test` | `PruebaLogin2026` |
+| Local Dos | `local2@invenplay.test` | `PruebaLogin2026` |
+| Local Tres | `local3@invenplay.test` | `PruebaLogin2026` |
+
+Ejecuta el script una sola vez sobre una base sin esas ventas. Con estos locales el panel de empresa muestra la gráfica, el resumen por local, la ganancia neta y la pestaña de Ventas con datos.
 
 ## Registro de empresas
 
@@ -78,6 +102,14 @@ Todo el panel usa datos reales de la API y de la sesión:
 - exige aceptar los Términos y la Política de Tratamiento de Datos; la aceptación se guarda en `aceptaciones_legales` con fecha, versiones, IP y navegador;
 - crea la cuenta con rol `Empresa` y **15 días de prueba** (`app.registro.dias-prueba`), que el administrador puede ajustar;
 - al terminar deja la sesión iniciada y abre el panel de empresa.
+
+## Contacto por WhatsApp
+
+La atención es por **WhatsApp: +57 324 310 0882**.
+
+- `Contacto.html` es la página de contacto con el botón directo a `wa.me/573243100882` y un mensaje inicial.
+- El enlace está en el inicio de sesión (“¿Olvidaste tu contraseña o necesitas ayuda?”) y en el menú lateral de los paneles (“Soporte”).
+- La aplicación **no envía correos**: no hay SMTP, ni recuperación por correo, ni formulario de contacto por correo. Si un usuario olvida su contraseña, escribe por WhatsApp y el administrador la restablece desde el panel de usuarios.
 
 ## Base de datos
 
@@ -98,6 +130,8 @@ Importante:
 - Los scripts incrementales de `Back/sql/` siguen siendo útiles para actualizar una base existente.
 - Si la base es anterior a la sesión con empleados, aplica una vez `deploy/migracion-sesion-empleados.sql`. Sin la columna `usuarios.id_empresa` el inicio de sesión responde error 500, porque la entidad `Usuario` y la consulta de acceso ya la usan.
 - Si la base es anterior al registro público, aplica `deploy/migracion-aceptaciones-legales.sql` para crear `aceptaciones_legales`.
+- Si la base es anterior al inventario por local, aplica `deploy/migracion-inventario-locales.sql`: agrega `inventario.id_empleado`, cambia las restricciones de unicidad a `(empresa, local, código)` y asigna los productos existentes al primer empleado de cada empresa.
+- Si la base es anterior a los ajustes de inventario, aplica `deploy/migracion-inventario-movimientos.sql` para crear `movimientos_inventario` (motivo, tipo, cantidad y fecha de cada resta o eliminación).
 
 ## Documentación DNDA
 
@@ -118,15 +152,15 @@ La guía completa está en `Documentacion/Despliegue/Guia_Despliegue_Produccion.
 Cambios ya implementados:
 
 - CORS configurable con `CORS_ALLOWED_ORIGINS`.
-- Credenciales de base de datos y correo por variables de entorno (`DB_*`, `MAIL_*`).
-- `FRONTEND_URL` para el enlace de recuperación de contraseña.
+- Credenciales de base de datos por variables de entorno (`DB_*`).
+- **Sin configuración de correo/SMTP**: la atención es por WhatsApp y no se envían correos desde la aplicación.
 - Frontend preparado para el mismo dominio (`PROD_URL: ''` en `Frond/js/config.js`).
 - Contraseñas con BCrypt y migración automática de las antiguas.
 - Archivos listos en `deploy/`: systemd, Nginx, variables de entorno y respaldos.
 
 Antes de abrir al público:
 
-- Rotar la contraseña de aplicación de Gmail y la de la base de datos; las actuales están en el historial del repositorio.
+- Rotar la contraseña de la base de datos; las actuales están en el historial del repositorio.
 - Crear un usuario de PostgreSQL distinto de `postgres`.
 - Publicar solo el contenido de `Frond/` en `/var/www`; nunca `Invenplay.sql`.
 - Configurar HTTPS, firewall y respaldos automáticos.

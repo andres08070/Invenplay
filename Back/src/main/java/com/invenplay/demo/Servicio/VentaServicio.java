@@ -107,6 +107,17 @@ public class VentaServicio {
         Usuario usuario = repositorioUsuario.findByIdUsuario(request.getIdUsuario())
                 .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado"));
 
+        String rol = usuario.getRol() != null ? usuario.getRol().getNombre() : "";
+
+        // Cada venta la registra un local (empleado). La cuenta de empresa
+        // solo consulta el panel, no vende.
+        if (!"Empleado".equalsIgnoreCase(rol) || usuario.getEmpresa() == null) {
+            throw new IllegalArgumentException(
+                    "Solo los locales registran ventas; el panel de empresa no vende");
+        }
+
+        Integer idEmpresa = usuario.getEmpresa().getIdUsuario();
+
         // Los productos se cargan dentro de la misma transacción para que dos
         // líneas del mismo producto compartan el stock ya descontado.
         Integer idUsuario = usuario.getIdUsuario();
@@ -125,9 +136,11 @@ public class VentaServicio {
                     .orElseThrow(() -> new IllegalArgumentException(
                             "Uno de los productos ya no existe en el inventario"));
 
-            if (!producto.getUsuario().getIdUsuario().equals(idUsuario)) {
-                throw new IllegalArgumentException(
-                        "El producto \"" + producto.getNombre() + "\" no pertenece a tu empresa");
+            if (!producto.getUsuario().getIdUsuario().equals(idEmpresa)
+                    || producto.getEmpleado() == null
+                    || !producto.getEmpleado().getIdUsuario().equals(idUsuario)) {
+                throw new IllegalArgumentException("El producto \""
+                        + producto.getNombre() + "\" no pertenece a tu local");
             }
 
             String estado = producto.getEstado() != null

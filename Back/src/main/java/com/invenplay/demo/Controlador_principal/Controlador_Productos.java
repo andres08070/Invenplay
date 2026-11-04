@@ -8,6 +8,7 @@ import com.invenplay.demo.Repositorio.RepositorioInventario;
 import com.invenplay.demo.Repositorio.RepositorioUsuario;
 import com.invenplay.demo.Servicio.BarcodeServicio;
 import com.invenplay.demo.config.SesionActual;
+import com.invenplay.demo.config.UsuarioSesion;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -59,13 +60,27 @@ public class Controlador_Productos {
         Usuario empresa = empresaEfectiva(idUsuario);
         Integer idEmpresa = empresa.getIdUsuario();
 
+        UsuarioSesion sesion = sesionActual.usuario();
+
+        if (sesion == null || !"Empleado".equalsIgnoreCase(sesion.rol())) {
+            return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)
+                    .body(Map.of(
+                            "success", false,
+                            "codigo", "INVENTARIO_POR_LOCAL",
+                            "message", "El inventario se consulta por local desde el panel de empresa"
+                    ));
+        }
+
+        Integer idLocal = sesion.idUsuario();
+
         Map<String, Object> respuesta = new LinkedHashMap<>();
         respuesta.put("success", true);
         respuesta.put("codigoBarras", codigoBarras);
 
-        // 1. Si el producto ya está en el inventario de la empresa, se repone.
+        // 1. Si el producto ya está en el inventario del local, se repone.
         Optional<Inventario> local = repositorioInventario
-                .findByUsuario_IdUsuarioAndCodigoBarrasIgnoreCase(idEmpresa, codigoBarras);
+                .findByUsuario_IdUsuarioAndEmpleado_IdUsuarioAndCodigoBarrasIgnoreCase(
+                        idEmpresa, idLocal, codigoBarras);
 
         if (local.isPresent()) {
             respuesta.put("existe", true);

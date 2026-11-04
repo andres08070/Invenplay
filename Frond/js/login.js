@@ -2,7 +2,6 @@ const togglePassword = document.getElementById('togglePassword');
 const passwordInput = document.getElementById('password');
 const eyeIcon = document.getElementById('eyeIcon');
 const loginForm = document.getElementById('loginForm');
-const forgotLink = document.getElementById('forgotLink');
 const toast = document.getElementById('toast');
 const toastMessage = document.getElementById('toastMessage');
 
@@ -30,13 +29,6 @@ function showToast(message, type = 'success') {
 
 }
 
-// Aviso al volver desde Restablecer.html después de cambiar la contraseña
-const paramsLogin = new URLSearchParams(window.location.search);
-if (paramsLogin.get('reset') === '1') {
-    showToast('Contraseña restablecida. Inicia sesión con tu nueva contraseña.', 'success');
-    window.history.replaceState({}, document.title, window.location.pathname);
-}
-
 // Prepara el token CSRF antes de que el usuario envíe el formulario.
 Api.obtenerTokenCsrf().catch(error => {
     console.error('No se pudo preparar el formulario de acceso:', error);
@@ -49,7 +41,6 @@ loginForm.addEventListener('submit', async function (e) {
 
     const email = document.getElementById('email').value.trim();
     const password = document.getElementById('password').value.trim();
-    const role = document.querySelector('input[name="role"]:checked').value;
 
     if (!email || !password) {
 
@@ -72,8 +63,7 @@ loginForm.addEventListener('submit', async function (e) {
             redirigir401: false,
             body: {
                 email: email,
-                password: password,
-                rol: role
+                password: password
             }
         });
 
@@ -108,39 +98,6 @@ loginForm.addEventListener('submit', async function (e) {
         btn.textContent = 'Iniciar Sesión';
         btn.disabled = false;
 
-    }
-
-});
-
-// Recuperar contraseña
-forgotLink.addEventListener('click', async function (e) {
-
-    e.preventDefault();
-
-    const email = document.getElementById('email').value.trim();
-
-    if (!email) {
-        showToast('Ingresa tu correo primero', 'error');
-        return;
-    }
-
-    forgotLink.style.pointerEvents = 'none';
-    forgotLink.textContent = 'Enviando...';
-
-    try {
-        const datos = await Api.json('/api/auth/recuperar', {
-            method: 'POST',
-            redirigir401: false,
-            body: { correo: email }
-        });
-
-        showToast(datos.message || 'Si el correo está registrado, recibirás un enlace de recuperación', 'success');
-    } catch (error) {
-        console.error('Error al recuperar contraseña:', error);
-        showToast(error.message || 'No se pudo enviar el correo', 'error');
-    } finally {
-        forgotLink.style.pointerEvents = 'auto';
-        forgotLink.textContent = '¿Olvidaste tu contraseña?';
     }
 
 });

@@ -1,9 +1,11 @@
 package com.invenplay.demo.Controlador_principal;
 
 
+import com.invenplay.demo.BD.AjusteInventarioRequest;
 import com.invenplay.demo.BD.Categoria;
 import com.invenplay.demo.BD.Estado;
 import com.invenplay.demo.BD.Inventario;
+import com.invenplay.demo.BD.MovimientoInventario;
 import com.invenplay.demo.BD.ProductoInventarioDto;
 import com.invenplay.demo.BD.ProductoInventarioRequest;
 import com.invenplay.demo.BD.ResumenInventarioDto;
@@ -12,11 +14,13 @@ import com.invenplay.demo.BD.Usuario;
 import com.invenplay.demo.Repositorio.RepositorioCategoria;
 import com.invenplay.demo.Repositorio.RepositorioEstado;
 import com.invenplay.demo.Repositorio.RepositorioInventario;
+import com.invenplay.demo.Repositorio.RepositorioMovimientoInventario;
 import com.invenplay.demo.Repositorio.RepositorioUnidadMedida;
 import com.invenplay.demo.Repositorio.RepositorioUsuario;
 import com.invenplay.demo.Servicio.EmpresaUtil;
 import com.invenplay.demo.Servicio.InventarioServicio;
 import com.invenplay.demo.config.SesionActual;
+import com.invenplay.demo.config.UsuarioSesion;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,6 +59,9 @@ public class Controlador_Inventario {
     private RepositorioUnidadMedida repositorioUnidadMedida;
 
     @Autowired
+    private RepositorioMovimientoInventario repositorioMovimiento;
+
+    @Autowired
     private InventarioServicio inventarioServicio;
 
     @Autowired
@@ -69,11 +76,17 @@ public class Controlador_Inventario {
     @GetMapping("/{idUsuario}")
     public ResponseEntity<?> listar(@PathVariable Integer idUsuario) {
 
+        Integer idLocal = idLocalActual();
+
+        if (idLocal == null) {
+            return inventarioSoloPorLocal();
+        }
+
         Usuario empresa = empresaEfectiva(idUsuario);
         Integer idEmpresa = empresa.getIdUsuario();
 
         List<ProductoInventarioDto> productos =
-                inventarioServicio.listarPorUsuario(idEmpresa);
+                inventarioServicio.listarPorLocal(idEmpresa, idLocal);
 
         Map<String, Object> datosEmpresa = new LinkedHashMap<>();
         datosEmpresa.put("nombre", empresa.getNombreEmpresa());
@@ -85,7 +98,8 @@ public class Controlador_Inventario {
         respuesta.put("success", true);
         respuesta.put("empresa", datosEmpresa);
         respuesta.put("umbralStockBajo", inventarioServicio.getStockBajoMinimo());
-        respuesta.put("resumen", inventarioServicio.obtenerResumen(idEmpresa));
+        respuesta.put("resumen",
+                inventarioServicio.obtenerResumenLocal(idEmpresa, idLocal));
         respuesta.put("productos", productos);
 
         return ResponseEntity.ok(respuesta);
@@ -99,11 +113,21 @@ public class Controlador_Inventario {
     @Transactional
     public ResponseEntity<?> guardar(@RequestBody ProductoInventarioRequest request) {
 
+        Integer idLocal = idLocalActual();
+
+        if (idLocal == null) {
+            return inventarioSoloPorLocal();
+        }
+
         // La empresa y el usuario de auditoría se derivan de la sesión; los
         // ids que lleguen en el cuerpo no se usan para decidir el alcance.
         Usuario empresa = empresaEfectiva(request.getIdUsuario());
         Integer idEmpresa = empresa.getIdUsuario();
         Integer idUsuarioActual = sesionActual.idUsuario();
+
+        Usuario local = repositorioUsuario.findConRelaciones(idLocal)
+                .orElseThrow(() -> new java.util.NoSuchElementException(
+                        "Local no encontrado"));
 
         request.setIdUsuario(idEmpresa);
         request.setIdUsuarioActual(idUsuarioActual);
@@ -140,14 +164,14 @@ public class Controlador_Inventario {
 
         if (!esVacio(codigoBarras)) {
             existente = repositorioInventario
-                    .findByUsuario_IdUsuarioAndCodigoBarrasIgnoreCase(
-                            idEmpresa, codigoBarras);
+                    .findByUsuario_IdUsuarioAndEmpleado_IdUsuarioAndCodigoBarrasIgnoreCase(
+                            idEmpresa, idLocal, codigoBarras);
         }
 
         if (existente.isEmpty() && !esVacio(codigo)) {
             existente = repositorioInventario
-                    .findByUsuario_IdUsuarioAndCodigoIgnoreCase(
-                            idEmpresa, codigo);
+                    .findByUsuario_IdUsuarioAndEmpleado_IdUsuarioAndCodigoIgnoreCase(
+                            idEmpresa, idLocal, codigo);
         }
 
         boolean esNuevo = existente.isEmpty();
@@ -159,7 +183,7 @@ public class Controlador_Inventario {
         // El SKU es automático. Si hay código de barras se usa NIT-código;
         // si no, se usa un consecutivo por empresa: NIT-000001.
         if (esNuevo && esVacio(codigo)) {
-            codigo = generarSku(empresa, codigoBarras);
+            codigo = generarSku(empresa, idLocal, codigoBarras);
         }
 
         // La categoría debe pertenecer al catálogo de la lista desplegable.
@@ -207,6 +231,7 @@ public class Controlador_Inventario {
         if (esNuevo) {
             producto = new Inventario();
             producto.setUsuario(empresa);
+            producto.setEmpleado(local);
             producto.setCodigo(codigo);
             producto.setCodigoBarras(esVacio(codigoBarras) ? null : codigoBarras);
             producto.setCantidad(BigDecimal.ZERO);
@@ -279,14 +304,135 @@ public class Controlador_Inventario {
         respuesta.put("message", mensaje);
         respuesta.put("producto", new ProductoInventarioDto(producto));
         respuesta.put("umbralStockBajo", inventarioServicio.getStockBajoMinimo());
-        respuesta.put("resumen", inventarioServicio.obtenerResumen(idEmpresa));
-        respuesta.put("productos", inventarioServicio.listarPorUsuario(idEmpresa));
+        respuesta.put("resumen",
+                inventarioServicio.obtenerResumenLocal(idEmpresa, idLocal));
+        respuesta.put("productos",
+                inventarioServicio.listarPorLocal(idEmpresa, idLocal));
 
         return ResponseEntity.ok(respuesta);
     }
 
-    private Estado obtenerEstado(String nombre) {
-        return repositorioEstado.findByNombreIgnoreCase(nombre)
+    /**
+     * Resta unidades o elimina un producto del local. Exige un motivo y lo
+     * deja registrado en movimientos_inventario.
+     */
+    @PostMapping("/{idProducto}/ajuste")
+    @Transactional
+    public ResponseEntity<?> ajustar(@PathVariable Integer idProducto,
+                                     @RequestBody AjusteInventarioRequest request) {
+
+        Integer idLocal = idLocalActual();
+
+        if (idLocal == null) {
+            return inventarioSoloPorLocal();
+        }
+
+        Integer idEmpresa = sesionActual.idEmpresa();
+
+        Inventario producto = repositorioInventario.findById(idProducto)
+                .orElseThrow(() -> new java.util.NoSuchElementException(
+                        "Producto no encontrado"));
+
+        if (producto.getEmpleado() == null
+                || !producto.getEmpleado().getIdUsuario().equals(idLocal)
+                || !producto.getUsuario().getIdUsuario().equals(idEmpresa)) {
+            return error("El producto no pertenece a tu local");
+        }
+
+        String motivo = limpiar(request.getMotivo());
+
+        if (motivo == null || motivo.length() < 5) {
+            return error("Escribe el motivo del ajuste (mínimo 5 caracteres)");
+        }
+        if (motivo.length() > 300) {
+            motivo = motivo.substring(0, 300);
+        }
+
+        String tipo = request.getTipo() == null
+                ? ""
+                : request.getTipo().trim().toUpperCase();
+
+        BigDecimal stock = producto.getCantidad() != null
+                ? producto.getCantidad()
+                : BigDecimal.ZERO;
+
+        entityManager.createNativeQuery(
+                        "SELECT set_config('app.id_usuario_actual', :id, true)")
+                .setParameter("id", String.valueOf(idLocal))
+                .getSingleResult();
+
+        String mensaje;
+
+        if ("RESTAR".equals(tipo)) {
+            BigDecimal cantidad = request.getCantidad();
+
+            if (cantidad == null || cantidad.compareTo(BigDecimal.ZERO) <= 0) {
+                return error("Indica cuántas unidades restar");
+            }
+            if (cantidad.stripTrailingZeros().scale() > 2) {
+                return error("La cantidad admite máximo 2 decimales");
+            }
+            if (cantidad.compareTo(stock) > 0) {
+                return error("No puedes restar más de lo disponible ("
+                        + formatearCantidad(stock) + ")");
+            }
+
+            producto.setCantidad(stock.subtract(cantidad));
+
+            if (producto.getCantidad().compareTo(BigDecimal.ZERO) == 0) {
+                producto.setEstado(obtenerEstado("Agotado"));
+            }
+
+            repositorioInventario.saveAndFlush(producto);
+            registrarMovimiento(producto, idEmpresa, idLocal,
+                    "RESTAR", cantidad, motivo);
+
+            mensaje = "Se restaron " + formatearCantidad(cantidad)
+                    + " de " + producto.getNombre();
+
+        } else if ("ELIMINAR".equals(tipo)) {
+            registrarMovimiento(producto, idEmpresa, idLocal,
+                    "ELIMINAR", stock, motivo);
+
+            repositorioInventario.delete(producto);
+            repositorioInventario.flush();
+
+            mensaje = "Producto eliminado. El motivo quedó registrado.";
+        } else {
+            return error("Tipo de ajuste no válido");
+        }
+
+        Map<String, Object> respuesta = new LinkedHashMap<>();
+        respuesta.put("success", true);
+        respuesta.put("message", mensaje);
+        respuesta.put("umbralStockBajo", inventarioServicio.getStockBajoMinimo());
+        respuesta.put("resumen",
+                inventarioServicio.obtenerResumenLocal(idEmpresa, idLocal));
+        respuesta.put("productos",
+                inventarioServicio.listarPorLocal(idEmpresa, idLocal));
+
+        return ResponseEntity.ok(respuesta);
+    }
+
+    private void registrarMovimiento(Inventario producto, Integer idEmpresa,
+                                     Integer idLocal, String tipo,
+                                     BigDecimal cantidad, String motivo) {
+
+        MovimientoInventario movimiento = new MovimientoInventario();
+        movimiento.setIdProducto(producto.getIdProducto());
+        movimiento.setProductoCodigo(producto.getCodigo());
+        movimiento.setProductoNombre(producto.getNombre());
+        movimiento.setIdUsuario(idEmpresa);
+        movimiento.setIdEmpleado(idLocal);
+        movimiento.setTipo(tipo);
+        movimiento.setCantidad(cantidad != null ? cantidad : BigDecimal.ZERO);
+        movimiento.setMotivo(motivo);
+        movimiento.setFecha(java.time.OffsetDateTime.now());
+
+        repositorioMovimiento.save(movimiento);
+    }
+
+    private Estado obtenerEstado(String nombre) {        return repositorioEstado.findByNombreIgnoreCase(nombre)
                 .orElseThrow(() -> new IllegalStateException(
                         "No existe el estado '" + nombre + "' en la base de datos"));
     }
@@ -318,7 +464,7 @@ public class Controlador_Inventario {
      * - Con código de barras: NIT-7701234567890
      * - Sin código de barras: NIT-000001 (consecutivo de la secuencia)
      */
-    private String generarSku(Usuario usuario, String codigoBarras) {
+    private String generarSku(Usuario usuario, Integer idLocal, String codigoBarras) {
 
         String prefijo = EmpresaUtil.prefijo(usuario.getNit(), usuario.getIdUsuario());
 
@@ -335,14 +481,34 @@ public class Controlador_Inventario {
             String candidato = prefijo + "-" + String.format("%06d", secuencia);
 
             if (repositorioInventario
-                    .findByUsuario_IdUsuarioAndCodigoIgnoreCase(
-                            usuario.getIdUsuario(), candidato)
+                    .findByUsuario_IdUsuarioAndEmpleado_IdUsuarioAndCodigoIgnoreCase(
+                            usuario.getIdUsuario(), idLocal, candidato)
                     .isEmpty()) {
                 return candidato;
             }
         }
 
         throw new IllegalStateException("No se pudo generar un SKU único");
+    }
+
+    /** Local (empleado) de la sesión; null si la cuenta no es de empleado. */
+    private Integer idLocalActual() {
+        UsuarioSesion sesion = sesionActual.usuario();
+
+        if (sesion == null || !"Empleado".equalsIgnoreCase(sesion.rol())) {
+            return null;
+        }
+
+        return sesion.idUsuario();
+    }
+
+    private ResponseEntity<?> inventarioSoloPorLocal() {
+        return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)
+                .body(Map.of(
+                        "success", false,
+                        "codigo", "INVENTARIO_POR_LOCAL",
+                        "message", "El inventario se consulta por local desde el panel de empresa"
+                ));
     }
 
     // Una cantidad tiene decimales si al quitar los ceros finales conserva escala

@@ -234,6 +234,75 @@
         ].forEach(clave => localStorage.removeItem(clave));
     }
 
+    /**
+     * Latido del dashboard: mientras la página privada está visible se envía
+     * un latido cada 10 segundos. Si el dashboard deja de estar activo 30
+     * segundos, el servidor cierra la sesión.
+     */
+    function esPaginaPrivada() {
+        const ruta = (window.location.pathname || '').toLowerCase();
+
+        return ruta.endsWith('dashboar-inicio.html')
+            || ruta.endsWith('dashboar-empresa.html')
+            || ruta.endsWith('dashboard-admin.html')
+            || ruta.endsWith('dashboar-inicio')
+            || ruta.endsWith('dashboar-empresa')
+            || ruta.endsWith('dashboard-admin');
+    }
+
+    let latidoTimer = null;
+
+    function enviarLatido() {
+        if (!esPaginaPrivada() || document.visibilityState === 'hidden') {
+            return;
+        }
+
+        const token = leerCookie('XSRF-TOKEN');
+
+        try {
+            fetch(construirUrl('/api/auth/latido'), {
+                method: 'POST',
+                credentials: 'include',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-XSRF-TOKEN': token || ''
+                }
+            }).then(respuesta => {
+                if (respuesta.status === 401) {
+                    window.location.replace('Index.html');
+                }
+            }).catch(() => {
+                // Se reintenta en el siguiente latido.
+            });
+        } catch (error) {
+            // Sin conexión: se reintenta en el siguiente latido.
+        }
+    }
+
+    function iniciarLatido() {
+        if (!esPaginaPrivada()) {
+            return;
+        }
+
+        enviarLatido();
+        latidoTimer = setInterval(enviarLatido, 10000);
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                enviarLatido();
+
+                if (!latidoTimer) {
+                    latidoTimer = setInterval(enviarLatido, 10000);
+                }
+            } else {
+                clearInterval(latidoTimer);
+                latidoTimer = null;
+            }
+        });
+    }
+
+    iniciarLatido();
+
     global.Api = {
         peticion,
         json,

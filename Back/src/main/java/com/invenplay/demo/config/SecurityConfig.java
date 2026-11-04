@@ -68,6 +68,7 @@ public class SecurityConfig {
             HttpSessionSecurityContextRepository repositorioContexto,
             SesionServicio sesionServicio,
             SessionRegistry registroSesiones,
+            SesionActividadServicio actividad,
             MensajeErroresApi errores) throws Exception {
 
         CookieCsrfTokenRepository repositorioCsrf =
@@ -106,14 +107,11 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
-                // Rutas públicas mínimas para iniciar sesión y recuperar la
-                // contraseña.
+                // Rutas públicas mínimas para iniciar sesión y registrarse.
                 .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                 .requestMatchers(HttpMethod.POST,
                         "/api/auth/login",
-                        "/api/auth/registro",
-                        "/api/auth/recuperar",
-                        "/api/auth/restablecer").permitAll()
+                        "/api/auth/registro").permitAll()
 
                 // Solo el administrador puede gestionar usuarios.
                 .requestMatchers("/api/admin/**").hasRole("Administrador")
@@ -134,7 +132,8 @@ public class SecurityConfig {
                 .requestMatchers("/error").permitAll()
                 .anyRequest().denyAll())
 
-            .addFilterAfter(new SesionUsuarioFilter(sesionServicio, registroSesiones),
+            .addFilterAfter(new SesionUsuarioFilter(
+                            sesionServicio, registroSesiones, actividad),
                     SecurityContextHolderFilter.class)
             .addFilterAfter(new CsrfCookieFilter(repositorioCsrf),
                     CsrfFilter.class);

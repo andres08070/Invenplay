@@ -55,8 +55,8 @@ multiempresa, CSRF/CORS, soporte de empleados y adaptación del frontend.
 | `config/SesionActual.java` | Identidad de la sesión y `empresaPermitida(...)`. |
 | `config/SuscripcionInterceptor.java` | 403 `SUSCRIPCION_VENCIDA` para no administradores. |
 | `config/WebConfig.java` | Registra el interceptor en inventario/ventas/reportes/productos. |
-| `Controlador_principal/Controlador_Empresa.java` | `GET /api/empresa/empleados` (solo rol Empresa). |
-| `Servicio/EmpresaServicio.java` | Empleados de la empresa de la sesión. |
+| `Controlador_principal/Controlador_Empresa.java` | `GET /api/empresa/empleados`, `/locales`, `/locales/{id}/inventario`, `/ventas-por-local` y `/ventas` (solo rol Empresa). |
+| `Servicio/EmpresaServicio.java` | Locales de la empresa, inventario de cada local y ventas por local. |
 | `BD/EmpleadoDto.java`, `BD/EmpresaAdminDto.java` | DTOs de empleado y de empresa con conteo. |
 | `Servicio/RegistroServicio.java` | Registro público de empresas con 15 días de prueba y evidencia legal. |
 | `BD/AceptacionLegal.java`, `BD/RegistroRequest.java` | Entidad y DTO del registro. |
@@ -102,8 +102,14 @@ multiempresa, CSRF/CORS, soporte de empleados y adaptación del frontend.
   obligatoria y conteo de empleados, corrección del listener de rol.
 - `Frond/js/restablecer.js`: `Api` + CSRF.
 - **Nuevos** `Frond/js/empresa.js`, `Frond/css/empresa.css`,
-  `Frond/Dashboar-empresa.html`: panel de la cuenta de empresa con datos
-  reales (resumen, empleados, inventario, ventas, configuración).
+  `Frond/Dashboar-empresa.html`: panel de consulta por locales (resumen con
+  ganancia neta, gráfica de ventas por local, tarjetas de locales, inventario
+  de cada local en un modal, pestaña de ventas generales con filtros y
+  configuración). La empresa no vende ni registra productos.
+- `Frond/js/dashboard.js` y `Frond/Dashboar-inicio.html`: botones **Restar** y
+  **Eliminar** en el inventario del local, con modal de motivo y registro.
+- `Frond/Contacto.html`: página de contacto con botón directo a WhatsApp
+  (`wa.me/573243100882`), enlazada desde el login y los paneles.
 - HTML (`Index`, `Dashboar-inicio`, `Dashboard-admin`, `Restablecer`,
   `Dashboar-empresa`): orden `config.js` → `api.js` → script de página y
   versiones para caché.
@@ -134,7 +140,7 @@ multiempresa, CSRF/CORS, soporte de empleados y adaptación del frontend.
   hay comodines.
 - **Autorización**:
   - públicos: `GET /api/auth/csrf`, `POST /api/auth/login`,
-    `/api/auth/recuperar`, `/api/auth/restablecer`, `OPTIONS /**`, `/error`;
+    `POST /api/auth/registro`, `OPTIONS /**`, `/error`;
   - `Administrador`: `/api/admin/**`;
   - `Empresa`: `/api/empresa/**`;
   - autenticados: `/api/auth/**`, `/api/inventario/**`, `/api/ventas/**`,
@@ -144,10 +150,15 @@ multiempresa, CSRF/CORS, soporte de empleados y adaptación del frontend.
 - **Aislamiento**: la empresa sale siempre de la sesión. Un id distinto
   provoca 403 (`empresaPermitida`). El administrador puede consultar
   cualquier empresa.
+- **Inventario por local**: `inventario.id_empleado` identifica al local dueño
+  de cada producto. El inventario directo (`/api/inventario/**`) es solo para
+  empleados; la empresa consulta `/api/empresa/locales/{id}/inventario`.
 - **Empleados**: conservan su `idUsuario` y heredan de la empresa `idEmpresa`,
-  NIT, prefijo de SKU, inventario, ventas, reportes y suscripción. Sin empresa
-  válida no pueden iniciar sesión (403). Un empleado solo pertenece a una
-  empresa (columna única `id_empresa`).
+  NIT, prefijo de SKU, suscripción y reportes. Cada empleado es un **local**
+  con su propio inventario (`inventario.id_empleado`) y sus propias ventas;
+  la empresa los consulta por separado desde su panel. Sin empresa válida no
+  pueden iniciar sesión (403). Un empleado solo pertenece a una empresa
+  (columna única `id_empleado`).
 - **Suscripción**: el interceptor bloquea inventario/ventas/reportes/productos
   cuando la suscripción efectiva venció (excepto administrador).
 - **Perfil y contraseña**: se actualizan sobre el id de la sesión; los ids del
@@ -162,12 +173,22 @@ multiempresa, CSRF/CORS, soporte de empleados y adaptación del frontend.
 - **Sesión única por cuenta**: mientras una cuenta tiene una sesión activa,
   un segundo inicio de sesión responde `409` con `codigo: SESION_ACTIVA`.
   El registro (`SessionRegistry`) se libera al cerrar sesión o al caducar.
+- **Latido del dashboard**: las páginas privadas envían
+  `POST /api/auth/latido` cada 10 segundos mientras están visibles. Si no
+  hay latido durante 30 segundos, la sesión se considera abandonada y se
+  invalida en la siguiente petición (o al volver a entrar).
 - **Cierre de sesión forzado**: el administrador puede marcar como expirada
   la sesión de un usuario (`POST /api/admin/usuarios/{id}/cerrar-sesion`);
   el filtro la invalida en la siguiente petición del usuario.
 - **Cuenta de administrador protegida**: no se puede editar, cambiar de
   rol/estado, ajustar suscripción ni eliminar desde el panel, y no se pueden
   crear nuevos administradores desde ahí.
+- **Ganancia neta**: se calcula por venta como
+  `(precio_unitario - costo_unitario) * cantidad`; el panel de empresa la
+  muestra por local y en la pestaña de ventas.
+- **Ajustes de inventario**: el local puede restar unidades o eliminar un
+  producto. Exige un motivo (mínimo 5 caracteres) y lo registra en
+  `movimientos_inventario` (tipo, cantidad, producto, local y fecha).
 - **Respuestas**: 401 `NO_AUTENTICADO`, 403 `ACCESO_DENEGADO`,
   403 `CSRF_INVALIDO`, 403 `SUSCRIPCION_VENCIDA`, todas en JSON.
 
@@ -242,11 +263,11 @@ cd Back
 .\mvnw.cmd test
 ```
 
-**Resultado: 21 pruebas, 0 fallos, 0 errores.**
+**Resultado: 24 pruebas, 0 fallos, 0 errores.**
 
 | Clase | Pruebas | Resultado |
 |---|---|---|
-| `SeguridadSesionTest` (nueva) | 18 | ✅ |
+| `SeguridadSesionTest` (nueva) | 21 | ✅ |
 | `ContrasenaServicioTest` | 2 | ✅ |
 | `DemoApplicationTests` | 1 | ✅ |
 
@@ -257,7 +278,8 @@ cd Back
 3. Sin sesión → 401 en `/api/auth/sesion`, `/api/inventario`, `/api/ventas`,
    `/api/reportes`, `/api/empresa/empleados` y `/api/admin/usuarios`.
 4. Credenciales incorrectas → 401.
-5. Rol que no coincide con la cuenta → 401.
+5. El rol del formulario se ignora: manda el rol guardado en la base de
+   datos (el login solo usa correo y contraseña).
 6. Login correcto → 200, sesión creada y `/api/auth/sesion` devuelve la
    identidad.
 7. Logout → 200 y la sesión deja de ser válida (401).
@@ -278,10 +300,17 @@ cd Back
     otro administrador) y no se pueden crear administradores desde el panel.
 18. El administrador cierra la sesión de un usuario: su siguiente petición
     responde 401 y después puede volver a iniciar sesión.
+19. El latido del dashboard mantiene la sesión activa mientras la página
+    está visible.
+20. Inventario y ventas separados por local: el local A no ve el producto del
+    local B, la venta descuenta el stock del local y la empresa ve el resumen
+    y las ventas por local; un local de otra empresa responde 404.
+21. El ajuste de inventario exige motivo, resta stock o elimina el producto y
+    deja el registro correspondiente en `movimientos_inventario`.
 
 Los usuarios de prueba se crean dentro de la transacción de cada test y se
-revierten, por lo que la base local queda intacta (verificado: siguen las 3
-cuentas reales).
+revierten; además quedan los 3 locales de prueba (`local1`, `local2`,
+`local3`) y las 3 cuentas reales.
 
 ### Manuales (HTTP contra el backend real, en esta sesión)
 
@@ -302,10 +331,10 @@ cuentas reales).
   que la interfaz se validó con pruebas de DOM simuladas y HTTP, no con un
   navegador. Se recomienda una prueba manual final en Chrome/Firefox.
 - **Producción (Contabo)**: no se probó contra el servidor ni la base real.
-- **Envío de correo** (recuperación de contraseña): depende de SMTP; no se
-  envió ningún correo real.
-- **Caducidad de sesión a los 30 minutos**: configurada, no se esperó el
-  tiempo en una prueba.
+- **Envío de correo**: eliminado. No hay SMTP ni recuperación por correo; el
+  contacto es por WhatsApp.
+- **Caducidad de sesión por inactividad**: 30 segundos sin latido del
+  dashboard; no se esperó el tiempo en una prueba.
 
 ---
 
@@ -319,14 +348,9 @@ DB_URL=jdbc:postgresql://localhost:5432/invenplay
 DB_USERNAME=invenplay
 DB_PASSWORD=...            # rotar, no reutilizar la de desarrollo
 CORS_ALLOWED_ORIGINS=https://invenplay.com,https://www.invenplay.com
-FRONTEND_URL=https://invenplay.com
-SESSION_TIMEOUT=30m
+SESSION_TIMEOUT=30d
 SESSION_COOKIE_SECURE=true
 SESSION_COOKIE_SAME_SITE=Lax
-MAIL_HOST=smtp.gmail.com
-MAIL_PORT=587
-MAIL_USERNAME=...
-MAIL_PASSWORD=...          # contraseña de aplicación nueva
 ```
 
 Permisos: `root:invenplay`, `chmod 640`.
@@ -343,7 +367,7 @@ Permisos: `root:invenplay`, `chmod 640`.
   `deploy/backup-invenplay.sh`.
 - **Firewall**: solo 22, 80 y 443.
 - **Rotar secretos** que aparecen en el repositorio/historial (contraseña de
-  la base y contraseña de aplicación de Gmail).
+  la base de datos).
 
 ---
 
@@ -420,9 +444,10 @@ es `HttpOnly` y `Secure`, navegar el dashboard, cerrar sesión y comprobar que
    el navegador no envía la cookie de sesión.
 3. **Registro sin verificación de correo.** Cualquiera puede crear una cuenta
    de prueba con un correo inventado. Para producción conviene añadir
-   verificación por correo (reutilizando el SMTP de recuperación) o aprobación
-   del administrador.
-4. **Correo de recuperación sin probar.** Requiere SMTP válido.
+   aprobación del administrador o verificación externa.
+4. **Contacto por WhatsApp.** La atención depende de WhatsApp; no hay correo
+   de soporte ni recuperación automática de contraseña. El administrador
+   restablece la contraseña desde el panel.
 5. **Prueba en navegador real pendiente** (no automatizable en este entorno).
 6. **Granularidad por empleado.** Hoy todo empleado puede operar inventario y
    ventas de su empresa; no hay permisos finos por módulo. Si se necesitan,

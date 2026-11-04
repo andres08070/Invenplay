@@ -1,4 +1,4 @@
-﻿* {
+* {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
@@ -478,4 +478,49 @@
 
 .legal-footer-links span {
     opacity: 0.55;
+}
+
+/* Contacto por WhatsApp */
+.whatsapp-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    margin-top: 8px;
+    padding: 15px 18px;
+    border-radius: 12px;
+    background: #25d366;
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background 0.25s ease, transform 0.25s ease;
+}
+
+.whatsapp-btn:hover {
+    background: #1ebe5b;
+    transform: translateY(-1px);
+}
+
+.whatsapp-btn svg {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+}
+
+.whatsapp-numero {
+    margin-top: 12px;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 600;
+    color: #4a1942;
+}
+
+.whatsapp-nota {
+    margin-top: 6px;
+    text-align: center;
+    font-size: 12px;
+    color: #888;
+    line-height: 1.5;
 }

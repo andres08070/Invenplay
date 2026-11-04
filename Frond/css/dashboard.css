@@ -958,6 +958,60 @@ body {
     border-radius: 20px;
 }
 
+/* Filtros de la tabla de inventario */
+.inventory-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.inventory-search {
+    position: relative;
+    flex: 1 1 220px;
+    min-width: 170px;
+}
+
+.inventory-search svg {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    width: 16px;
+    height: 16px;
+    transform: translateY(-50%);
+    color: var(--color-text-light);
+    pointer-events: none;
+}
+
+.inventory-search input {
+    width: 100%;
+    padding: 9px 12px 9px 35px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-family: inherit;
+    font-size: 12.5px;
+}
+
+.inventory-filters select {
+    padding: 9px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-family: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+}
+
+.inventory-search input:focus,
+.inventory-filters select:focus {
+    outline: none;
+    border-color: var(--color-purple);
+    box-shadow: 0 0 0 3px rgba(var(--rgb-purple), 0.12);
+}
+
 .table-wrap {
     overflow-x: auto;
 }
@@ -2310,4 +2364,27 @@ html[data-theme="lavanda"] {
 
 .legal-links a:hover {
     text-decoration: underline;
+}
+
+/* Ajuste de inventario */
+.btn-peligro {
+    background: var(--color-red);
+    border-color: var(--color-red);
+    color: #fff;
+}
+
+.btn-peligro:hover {
+    opacity: 0.9;
+    color: #fff;
+}
+
+.ajuste-producto {
+    margin-bottom: 12px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-purple);
+}
+
+.form-field[hidden] {
+    display: none;
 }

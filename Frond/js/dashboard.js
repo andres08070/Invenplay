@@ -693,6 +693,9 @@ const barcodeInput = document.getElementById('prodCodigoBarras');
 const barcodeBtn = document.getElementById('buscarBarcodeBtn');
 const codigoInput = document.getElementById('prodCodigo');
 const skuAyuda = document.getElementById('skuAyuda');
+const inventarioBusquedaInput = document.getElementById('inventarioBusqueda');
+const inventarioOrdenSelect = document.getElementById('inventarioOrden');
+const inventarioStockSelect = document.getElementById('inventarioStock');
 
 // Catálogo de categorías válidas (lo entrega el backend)
 let categoriasDisponibles = [];
@@ -700,6 +703,15 @@ let categoriasDisponibles = [];
 // Catálogo de unidades de medida válidas (lo entrega el backend)
 let unidadesDisponibles = [];
 let productosActuales = [];
+
+// Filtros de la tabla de inventario
+let inventarioBusqueda = '';
+let inventarioOrden = 'reciente';
+let inventarioStockFiltro = 'todos';
+
+// Ajuste de inventario (restar / eliminar con motivo)
+let ajusteProducto = null;
+let ajusteTipo = 'RESTAR';
 
 // Prefijo de la empresa (NIT) para mostrar el SKU antes de guardar
 let empresaPrefijo = '';
@@ -1082,6 +1094,12 @@ async function cargarInventario() {
         pintarResumen(datos.resumen);
     } catch (error) {
         console.error('Error al cargar el inventario:', error);
+
+        if (error && error.codigo === 'INVENTARIO_POR_LOCAL') {
+            mostrarMensaje('El inventario se gestiona por local. Entra con una cuenta de empleado para registrar productos.', 'error');
+            return;
+        }
+
         mostrarMensaje('No se pudo conectar con el servidor para cargar el inventario.', 'error');
     }
 }
@@ -1089,15 +1107,69 @@ async function cargarInventario() {
 function pintarProductos(productos) {
     productosActuales = productos;
     pintarProductosVenta();
+    renderizarTablaProductos();
+}
+
+/** Aplica búsqueda, filtro de stock y orden a la lista actual. */
+function productosInventarioFiltrados() {
+    const busqueda = inventarioBusqueda.trim().toLowerCase();
+
+    const lista = productosActuales.filter(producto => {
+        if (busqueda) {
+            const texto = [
+                producto.nombre,
+                producto.codigo,
+                producto.codigoBarras,
+                producto.categoria
+            ].filter(Boolean).join(' ').toLowerCase();
+
+            if (!texto.includes(busqueda)) {
+                return false;
+            }
+        }
+
+        const cantidad = Number(producto.cantidad) || 0;
+
+        if (inventarioStockFiltro === 'bajo') {
+            return cantidad > 0 && cantidad <= umbralStockBajo;
+        }
+        if (inventarioStockFiltro === 'agotado') {
+            return cantidad === 0;
+        }
+        if (inventarioStockFiltro === 'disponible') {
+            return cantidad > 0;
+        }
+
+        return true;
+    });
+
+    if (inventarioOrden === 'stock-desc') {
+        lista.sort((a, b) => (Number(b.cantidad) || 0) - (Number(a.cantidad) || 0));
+    } else if (inventarioOrden === 'stock-asc') {
+        lista.sort((a, b) => (Number(a.cantidad) || 0) - (Number(b.cantidad) || 0));
+    } else if (inventarioOrden === 'nombre') {
+        lista.sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '', 'es'));
+    }
+
+    return lista;
+}
+
+function renderizarTablaProductos() {
+    const productos = productosInventarioFiltrados();
+
     productosBody.innerHTML = '';
     productCount.textContent = formatearNumero(productos.length);
+    productCount.title =
+        `Mostrando ${productos.length} de ${productosActuales.length}`;
 
     if (productos.length === 0) {
         const fila = document.createElement('tr');
         const celda = document.createElement('td');
         celda.colSpan = 7;
         celda.className = 'empty-row';
-        celda.textContent = 'Aún no hay productos registrados.';
+        celda.textContent = productosActuales.length === 0
+            ? 'Aún no hay productos registrados.'
+            : 'No hay productos que coincidan con la búsqueda o el filtro.';
         fila.appendChild(celda);
         productosBody.appendChild(fila);
         return;
@@ -1160,6 +1232,20 @@ function pintarProductos(productos) {
         boton.addEventListener('click', () => prepararReposicion(producto));
 
         acciones.append(botonVender, boton);
+
+        const botonRestar = document.createElement('button');
+        botonRestar.type = 'button';
+        botonRestar.className = 'btn btn-secondary btn-small';
+        botonRestar.textContent = 'Restar';
+        botonRestar.addEventListener('click', () => abrirAjuste(producto, 'RESTAR'));
+
+        const botonEliminar = document.createElement('button');
+        botonEliminar.type = 'button';
+        botonEliminar.className = 'btn btn-peligro btn-small';
+        botonEliminar.textContent = 'Eliminar';
+        botonEliminar.addEventListener('click', () => abrirAjuste(producto, 'ELIMINAR'));
+
+        acciones.append(botonRestar, botonEliminar);
         celdaAccion.appendChild(acciones);
         fila.appendChild(celdaAccion);
 
@@ -1177,6 +1263,98 @@ function crearCelda(texto, etiqueta) {
     }
 
     return celda;
+}
+
+/** Abre el modal para restar unidades o eliminar un producto. */
+function abrirAjuste(producto, tipo) {
+    ajusteProducto = producto;
+    ajusteTipo = tipo;
+
+    const esEliminar = tipo === 'ELIMINAR';
+
+    document.getElementById('ajusteTitulo').textContent =
+        esEliminar ? 'Eliminar producto' : 'Restar stock';
+    document.getElementById('ajusteProducto').textContent =
+        producto.nombre + ' · ' + producto.codigo + ' · Stock: '
+        + formatearCantidad(producto.cantidad) + ' '
+        + abreviaturaUnidad(producto.unidadMedida);
+    document.getElementById('ajusteCantidadCampo').hidden = esEliminar;
+    document.getElementById('ajusteCantidad').value = 1;
+    document.getElementById('ajusteCantidad').max = producto.cantidad;
+    document.getElementById('ajusteMotivo').value = '';
+    document.getElementById('ajusteGuardar').textContent =
+        esEliminar ? 'Eliminar producto' : 'Restar stock';
+    document.getElementById('ajusteGuardar').disabled = false;
+
+    const mensaje = document.getElementById('ajusteMensaje');
+    mensaje.textContent = '';
+    mensaje.className = 'form-message';
+
+    document.getElementById('ajusteModal').classList.add('show');
+    document.getElementById('ajusteModal').setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+}
+
+function cerrarAjuste() {
+    document.getElementById('ajusteModal').classList.remove('show');
+    document.getElementById('ajusteModal').setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+    ajusteProducto = null;
+}
+
+async function guardarAjuste() {
+    if (!ajusteProducto) return;
+
+    const motivo = document.getElementById('ajusteMotivo').value.trim();
+    const mensaje = document.getElementById('ajusteMensaje');
+    const boton = document.getElementById('ajusteGuardar');
+
+    const ponerError = texto => {
+        mensaje.textContent = texto;
+        mensaje.className = 'form-message error';
+    };
+
+    if (motivo.length < 5) {
+        ponerError('Escribe el motivo del ajuste (mínimo 5 caracteres).');
+        return;
+    }
+
+    const cuerpo = { tipo: ajusteTipo, motivo: motivo };
+
+    if (ajusteTipo === 'RESTAR') {
+        const cantidad = Number(document.getElementById('ajusteCantidad').value);
+
+        if (!Number.isFinite(cantidad) || cantidad <= 0) {
+            ponerError('Indica una cantidad mayor a cero.');
+            return;
+        }
+        if (cantidad > Number(ajusteProducto.cantidad)) {
+            ponerError('No puedes restar más de lo disponible.');
+            return;
+        }
+
+        cuerpo.cantidad = cantidad;
+    }
+
+    boton.disabled = true;
+    mensaje.textContent = 'Registrando...';
+    mensaje.className = 'form-message';
+
+    try {
+        const datos = await Api.json(
+            '/api/inventario/' + ajusteProducto.idProducto + '/ajuste',
+            { method: 'POST', body: cuerpo }
+        );
+
+        pintarProductos(datos.productos || []);
+        if (datos.resumen) pintarResumen(datos.resumen);
+
+        cerrarAjuste();
+        mostrarMensaje(datos.message || 'Ajuste registrado.', 'success');
+    } catch (error) {
+        ponerError(error.message || 'No se pudo registrar el ajuste.');
+        boton.disabled = false;
+    }
 }
 
 // Carga un producto existente en el formulario para sumarle unidades
@@ -1232,6 +1410,39 @@ function limpiarFormulario() {
 }
 
 document.getElementById('limpiarProductoBtn').addEventListener('click', limpiarFormulario);
+
+// Filtros de la tabla de inventario: búsqueda, stock y orden.
+if (inventarioBusquedaInput) {
+    inventarioBusquedaInput.addEventListener('input', () => {
+        inventarioBusqueda = inventarioBusquedaInput.value;
+        renderizarTablaProductos();
+    });
+}
+
+if (inventarioOrdenSelect) {
+    inventarioOrdenSelect.addEventListener('change', () => {
+        inventarioOrden = inventarioOrdenSelect.value;
+        renderizarTablaProductos();
+    });
+}
+
+if (inventarioStockSelect) {
+    inventarioStockSelect.addEventListener('change', () => {
+        inventarioStockFiltro = inventarioStockSelect.value;
+        renderizarTablaProductos();
+    });
+}
+
+// Modal de ajuste de inventario.
+document.getElementById('ajusteCerrar').addEventListener('click', cerrarAjuste);
+document.getElementById('ajusteCancelar').addEventListener('click', cerrarAjuste);
+document.getElementById('ajusteGuardar').addEventListener('click', guardarAjuste);
+document.getElementById('ajusteModal').addEventListener('click', evento => {
+    if (evento.target.id === 'ajusteModal') cerrarAjuste();
+});
+document.addEventListener('keydown', evento => {
+    if (evento.key === 'Escape') cerrarAjuste();
+});
 
 productoForm.addEventListener('submit', async (e) => {
     e.preventDefault();

@@ -1,19 +1,15 @@
 /* =============================================================
    InvenPlay - Panel Empresa
-   Lógica de Dashboar-empresa.html para la cuenta con rol Empresa.
-
-   Toda la información sale de la API y de la sesión del servidor:
-   /api/auth/sesion, /api/inventario, /api/ventas,
-   /api/reportes/ventas y /api/empresa/empleados.
+   La empresa solo consulta: locales (empleados), el inventario de
+   cada local y las ventas por local. No vende ni guarda productos.
    ============================================================= */
 (function () {
     'use strict';
 
     const TITULOS = {
         dashboard: 'Dashboard',
-        employees: 'Empleados',
-        inventory: 'Inventario',
-        sales: 'Ventas',
+        locales: 'Locales',
+        ventas: 'Ventas',
         config: 'Configuración'
     };
 
@@ -33,6 +29,9 @@
         maximumFractionDigits: 0
     });
     const NUMERO = new Intl.NumberFormat('es-CO');
+    const CANTIDAD = new Intl.NumberFormat('es-CO', {
+        maximumFractionDigits: 2
+    });
     const FECHA = new Intl.DateTimeFormat('es-CO', {
         day: '2-digit',
         month: 'short',
@@ -44,17 +43,18 @@
         hour: '2-digit',
         minute: '2-digit'
     });
-    const DIA_CORTO = new Intl.DateTimeFormat('es-CO', { weekday: 'short' });
 
     let usuario = null;
-    let empresaId = null;
-    let umbralStockBajo = 5;
-    let inventario = [];
-    let ventas = [];
-    let resumenVentas = null;
-    let reporte = null;
-    let empleados = [];
-    let errorEmpleados = false;
+    let locales = [];
+    let ventasPorLocal = null;
+    let ventasEmpresa = null;
+    let ventasDias = 30;
+    let ventasLocal = '';
+    let localActual = null;
+    let inventarioLocal = [];
+    let umbralLocal = 5;
+    let busquedaLocal = '';
+    let busquedaInventario = '';
 
     const $ = id => document.getElementById(id);
 
@@ -98,6 +98,10 @@
         return '$' + Math.round(n);
     }
 
+    function cantidad(valor) {
+        return CANTIDAD.format(numero(valor));
+    }
+
     function fecha(valor) {
         if (!valor) return '—';
         const d = new Date(valor);
@@ -108,12 +112,6 @@
         if (!valor) return '—';
         const d = new Date(valor);
         return Number.isNaN(d.getTime()) ? '—' : FECHA_HORA.format(d);
-    }
-
-    function fechaLocal(valor) {
-        if (!valor) return null;
-        const d = new Date(String(valor) + 'T00:00:00');
-        return Number.isNaN(d.getTime()) ? null : d;
     }
 
     /** Texto del tiempo que le queda a la suscripción. */
@@ -178,18 +176,21 @@
     }
 
     /* ---------------------------------------------------------
-       1.1 Temas de color
+       2. Temas
        --------------------------------------------------------- */
     function leerCookie(nombre) {
         const coincidencia = document.cookie.match(
             new RegExp('(?:^|;\\s*)' + nombre + '=([^;]+)')
         );
-        return coincidencia ? decodeURIComponent(coincidencia[1]) : '';
+        return coincidencia ? decodeURIComponent(coincidencia[1]) : null;
     }
 
     function guardarCookie(nombre, valor, dias) {
+        const fechaFin = new Date();
+        fechaFin.setTime(fechaFin.getTime() + dias * 86400000);
         document.cookie = nombre + '=' + encodeURIComponent(valor)
-            + '; Max-Age=' + (dias * 86400) + '; Path=/; SameSite=Lax';
+            + '; expires=' + fechaFin.toUTCString()
+            + '; path=/; SameSite=Lax';
     }
 
     function temaGuardado() {
@@ -198,33 +199,31 @@
     }
 
     function marcarTemaActivo(tema) {
-        const grid = $('themeGrid');
-        if (!grid) return;
-
-        grid.querySelectorAll('.theme-card').forEach(tarjeta => {
-            const activa = tarjeta.dataset.theme === tema;
-            tarjeta.classList.toggle('active', activa);
-            tarjeta.setAttribute('aria-pressed', activa ? 'true' : 'false');
+        document.querySelectorAll('.theme-card').forEach(tarjeta => {
+            const activo = tarjeta.dataset.theme === tema;
+            tarjeta.classList.toggle('active', activo);
+            tarjeta.setAttribute('aria-pressed', String(activo));
         });
     }
 
     function aplicarTema(tema, persistir = true) {
-        const elegido = TEMAS_DISPONIBLES.includes(tema) ? tema : 'clasico';
+        if (!TEMAS_DISPONIBLES.includes(tema)) tema = 'clasico';
 
-        document.documentElement.setAttribute('data-theme', elegido);
-        if (persistir) guardarCookie(TEMA_COOKIE, elegido, 365);
+        document.documentElement.setAttribute('data-theme', tema);
+        marcarTemaActivo(tema);
 
-        marcarTemaActivo(elegido);
-
-        const estado = $('temaEstado');
-        if (estado && persistir) {
-            estado.textContent = 'Tema ' + NOMBRES_TEMAS[elegido] + ' aplicado.';
-            estado.className = 'config-message success';
+        if (persistir) {
+            guardarCookie(TEMA_COOKIE, tema, 365);
+            const estado = $('temaEstado');
+            if (estado) {
+                estado.textContent = 'Tema aplicado: ' + NOMBRES_TEMAS[tema];
+                estado.className = 'config-message success';
+            }
         }
     }
 
     /* ---------------------------------------------------------
-       2. Navegación
+       3. Navegación
        --------------------------------------------------------- */
     function actualizarFecha() {
         const ahora = new Date();
@@ -251,6 +250,10 @@
 
         $('pageTitle').textContent = TITULOS[nombre] || 'Dashboard';
         $('sidebar').classList.remove('open');
+
+        if (nombre === 'ventas' && !ventasEmpresa) {
+            cargarVentasEmpresa().then(pintarVentas);
+        }
     }
 
     function enlazarEventos() {
@@ -270,13 +273,40 @@
         });
         $('cerrarSesionBtn').addEventListener('click', () => Api.cerrarSesion());
 
-        $('empSearch').addEventListener('input', pintarEmpleados);
-        $('empFilter').addEventListener('change', pintarEmpleados);
-        $('invSearch').addEventListener('input', pintarInventario);
-        $('stockFilter').addEventListener('change', pintarInventario);
+        $('verLocalesBtn').addEventListener('click', evento => {
+            evento.preventDefault();
+            mostrarSeccion('locales');
+        });
+
+        $('localSearch').addEventListener('input', evento => {
+            busquedaLocal = evento.target.value;
+            pintarCardsLocales();
+        });
+
+        $('ventasDias').addEventListener('change', evento => {
+            ventasDias = Number(evento.target.value) || 30;
+            cargarVentasEmpresa().then(pintarVentas);
+        });
+
+        $('ventasLocal').addEventListener('change', evento => {
+            ventasLocal = evento.target.value;
+            cargarVentasEmpresa().then(pintarVentas);
+        });
 
         $('empresaForm').addEventListener('submit', guardarEmpresa);
         $('contrasenaForm').addEventListener('submit', cambiarContrasena);
+
+        $('localModalClose').addEventListener('click', cerrarLocal);
+        $('localModal').addEventListener('click', evento => {
+            if (evento.target === $('localModal')) cerrarLocal();
+        });
+        $('localInvSearch').addEventListener('input', evento => {
+            busquedaInventario = evento.target.value;
+            pintarInventarioLocal();
+        });
+        document.addEventListener('keydown', evento => {
+            if (evento.key === 'Escape') cerrarLocal();
+        });
 
         const themeGrid = $('themeGrid');
         if (themeGrid) {
@@ -289,7 +319,7 @@
     }
 
     /* ---------------------------------------------------------
-       3. Sesión
+       4. Sesión
        --------------------------------------------------------- */
     function redirigirPorRol(rol) {
         const destino = rol === 'Administrador'
@@ -310,7 +340,7 @@
         $('welcomeTitle').textContent = '¡Bienvenido, ' + nombre + '!';
         $('welcomeSubtitle').textContent = usuario.nit
             ? 'NIT ' + usuario.nit
-            : 'Resumen de tu empresa';
+            : 'Resumen de tus locales';
 
         $('empresaNombre').value = usuario.nombreEmpresa || nombre;
         $('empresaCorreo').value = usuario.email || '';
@@ -330,370 +360,459 @@
         actualizarSuscripcion();
     }
 
-    async function iniciar() {
-        aplicarTema(temaGuardado(), false);
-        actualizarFecha();
-        enlazarEventos();
-
-        let datos;
-        try {
-            datos = await Api.sesion();
-        } catch (error) {
-            console.error('No se pudo cargar la sesión:', error);
-            return;
-        }
-
-        usuario = datos.usuario || {};
-
-        if (usuario.rol !== 'Empresa') {
-            redirigirPorRol(usuario.rol);
-            return;
-        }
-
-        empresaId = numero(usuario.idEmpresa) || numero(usuario.idUsuario) || null;
-        aplicarSesion();
-
-        await Promise.allSettled([
-            cargarInventario(),
-            cargarVentas(),
-            cargarReporte(),
-            cargarEmpleados()
-        ]);
-
-        pintarInventario();
-        pintarVentas();
-        pintarEmpleados();
-        pintarGraficos();
-
-        // Mantiene el contador de la suscripción al día.
-        setInterval(actualizarSuscripcion, 30000);
-    }
-
     /* ---------------------------------------------------------
-       4. Datos
+       5. Datos
        --------------------------------------------------------- */
-    function manejarError(error, contexto) {
-        console.error('Error al cargar ' + contexto + ':', error);
-
-        if (error && error.codigo === 'SUSCRIPCION_VENCIDA') {
-            $('suscripcionAviso').hidden = false;
-            return;
-        }
-
-        const detalle = error && error.datos && error.datos.message;
-        mostrarToast(detalle || 'No se pudo cargar ' + contexto, 'error');
-    }
-
-    async function cargarInventario() {
-        if (!empresaId) return;
-
+    async function cargarLocales() {
         try {
-            const datos = await Api.json('/api/inventario/' + empresaId);
-
-            inventario = datos.productos || [];
-            umbralStockBajo = numero(datos.umbralStockBajo) || 5;
-
-            const resumen = datos.resumen || {};
-            const categorias = new Set(
-                inventario.map(p => p.categoria).filter(Boolean)
-            );
-
-            $('statProductos').textContent = NUMERO.format(numero(resumen.totalProductos));
-            $('statStockBajo').textContent = NUMERO.format(numero(resumen.stockBajo));
-            $('statInvProductos').textContent = NUMERO.format(numero(resumen.totalProductos));
-            $('statInvStockBajo').textContent = NUMERO.format(numero(resumen.stockBajo));
-            $('statInvCategorias').textContent = NUMERO.format(categorias.size);
-            $('welcomeProductos').textContent = NUMERO.format(numero(resumen.totalProductos));
+            const datos = await Api.json('/api/empresa/locales');
+            locales = datos.locales || [];
         } catch (error) {
-            manejarError(error, 'el inventario');
+            console.error('Error al cargar los locales:', error);
+            locales = [];
+            mostrarToast('No se pudieron cargar los locales.', 'error');
         }
     }
 
     async function cargarVentas() {
-        if (!empresaId) return;
-
         try {
-            const datos = await Api.json('/api/ventas/' + empresaId);
-
-            ventas = datos.ventas || [];
-            resumenVentas = datos.resumen || {};
-
-            const ingresosTotales = numero(resumenVentas.ingresosTotales);
-            const ticket = ventas.length ? ingresosTotales / ventas.length : 0;
-
-            $('statVentasHoy').textContent = NUMERO.format(numero(resumenVentas.ventasHoy));
-            $('statIngresosHoy').textContent = dinero(resumenVentas.ingresosHoy);
-            $('welcomeVentasHoy').textContent = NUMERO.format(numero(resumenVentas.ventasHoy));
-            $('statIngresosTotales').textContent = dinero(ingresosTotales);
-            $('statVentasCantidad').textContent = NUMERO.format(ventas.length);
-            $('statTicketPromedio').textContent = dinero(ticket);
+            ventasPorLocal = await Api.json('/api/empresa/ventas-por-local?dias=30');
         } catch (error) {
-            manejarError(error, 'las ventas');
+            console.error('Error al cargar las ventas por local:', error);
+            ventasPorLocal = { total: 0, locales: [] };
         }
     }
 
-    async function cargarReporte() {
-        if (!empresaId) return;
-
+    async function cargarVentasEmpresa() {
         try {
-            const datos = await Api.json(
-                '/api/reportes/ventas/' + empresaId + '?dias=30'
+            const consulta = '?dias=' + ventasDias
+                + (ventasLocal
+                    ? '&idEmpleado=' + encodeURIComponent(ventasLocal)
+                    : '');
+
+            ventasEmpresa = await Api.json('/api/empresa/ventas' + consulta);
+        } catch (error) {
+            console.error('Error al cargar las ventas:', error);
+            ventasEmpresa = {
+                total: 0,
+                cantidad: 0,
+                ticketPromedio: 0,
+                ventas: []
+            };
+        }
+    }
+
+    /* ---------------------------------------------------------
+       6. Dashboard
+       --------------------------------------------------------- */
+    function pintarResumen() {
+        const totalProductos = locales.reduce(
+            (suma, local) => suma + numero(local.productos), 0);
+        const stockBajo = locales.reduce(
+            (suma, local) => suma + numero(local.stockBajo), 0);
+        const ventas30 = numero(ventasPorLocal && ventasPorLocal.total);
+        const ganancia30 = numero(ventasPorLocal && ventasPorLocal.ganancia);
+
+        $('statLocales').textContent = NUMERO.format(locales.length);
+        $('statProductos').textContent = NUMERO.format(totalProductos);
+        $('statVentas30').textContent = dineroCorto(ventas30);
+        $('statGanancia').textContent = dineroCorto(ganancia30);
+        $('statStockBajo').textContent = NUMERO.format(stockBajo);
+
+        $('welcomeLocales').textContent = NUMERO.format(locales.length);
+        $('welcomeProductos').textContent = NUMERO.format(totalProductos);
+        $('welcomeVentas').textContent = dineroCorto(ventas30);
+    }
+
+    function pintarTablaLocales() {
+        const cuerpo = $('localesTableBody');
+        cuerpo.innerHTML = '';
+
+        if (!locales.length) {
+            const fila = document.createElement('tr');
+            const celda = document.createElement('td');
+            celda.colSpan = 7;
+            celda.className = 'empty-row';
+            celda.textContent = 'Aún no hay locales. El administrador debe crear empleados y asignarlos a tu empresa.';
+            fila.appendChild(celda);
+            cuerpo.appendChild(fila);
+            return;
+        }
+
+        locales.forEach(local => {
+            const fila = document.createElement('tr');
+
+            const celdaLocal = document.createElement('td');
+            const nombre = document.createElement('strong');
+            nombre.textContent = local.nombre;
+            const correo = document.createElement('div');
+            correo.className = 'code-cell';
+            correo.textContent = local.correo || '';
+            celdaLocal.append(nombre, correo);
+            fila.appendChild(celdaLocal);
+
+            fila.appendChild(celdaTexto(NUMERO.format(numero(local.productos))));
+            fila.appendChild(celdaTexto(cantidad(local.stock)));
+
+            const celdaBajo = document.createElement('td');
+            const badge = document.createElement('span');
+            const bajo = numero(local.stockBajo);
+            badge.className = 'status-badge ' + (bajo > 0 ? 'inactive' : 'active');
+            badge.textContent = NUMERO.format(bajo);
+            celdaBajo.appendChild(badge);
+            fila.appendChild(celdaBajo);
+
+            fila.appendChild(celdaTexto(dinero(local.ventasPeriodo)));
+            fila.appendChild(celdaTexto(dinero(local.gananciaPeriodo)));
+
+            const celdaAccion = document.createElement('td');
+            const boton = document.createElement('button');
+            boton.type = 'button';
+            boton.className = 'btn btn-secondary btn-sm';
+            boton.textContent = 'Ver inventario';
+            boton.addEventListener('click', () => abrirLocal(local));
+            celdaAccion.appendChild(boton);
+            fila.appendChild(celdaAccion);
+
+            cuerpo.appendChild(fila);
+        });
+    }
+
+    function celdaTexto(texto) {
+        const celda = document.createElement('td');
+        celda.textContent = texto;
+        return celda;
+    }
+
+    function pintarGrafico() {
+        const contenedor = $('localesChart');
+        contenedor.innerHTML = '';
+
+        const datos = (ventasPorLocal && ventasPorLocal.locales) || [];
+
+        if (!datos.length) {
+            const vacio = document.createElement('p');
+            vacio.className = 'empty-state';
+            vacio.innerHTML = '<strong>Sin locales todavía</strong>'
+                + 'Crea empleados desde el panel del administrador para ver sus ventas.';
+            contenedor.appendChild(vacio);
+            return;
+        }
+
+        const maximo = Math.max(...datos.map(local => numero(local.total)), 1);
+        const total = datos.reduce((suma, local) => suma + numero(local.total), 0);
+
+        datos.forEach(local => {
+            const fila = document.createElement('div');
+            fila.className = 'bar-row';
+
+            const nombre = document.createElement('span');
+            nombre.className = 'bar-name';
+            nombre.textContent = local.nombre;
+            nombre.title = local.nombre;
+
+            const pista = document.createElement('div');
+            pista.className = 'bar-track';
+            const barra = document.createElement('div');
+            barra.className = 'bar-fill';
+            barra.style.width = (numero(local.total) > 0
+                ? Math.max(2, (numero(local.total) / maximo) * 100)
+                : 0) + '%';
+            pista.appendChild(barra);
+
+            const valor = document.createElement('span');
+            valor.className = 'bar-value';
+            valor.textContent = dinero(local.total);
+
+            fila.append(nombre, pista, valor);
+            contenedor.appendChild(fila);
+        });
+
+        if (total === 0) {
+            const nota = document.createElement('p');
+            nota.className = 'bar-note';
+            nota.textContent = 'Sin ventas registradas en los últimos 30 días.';
+            contenedor.appendChild(nota);
+        }
+    }
+
+    /* ---------------------------------------------------------
+       7. Locales (tarjetas)
+       --------------------------------------------------------- */
+    function pintarCardsLocales() {
+        const grid = $('localesGrid');
+        grid.innerHTML = '';
+
+        const busqueda = busquedaLocal.trim().toLowerCase();
+        const filtrados = locales.filter(local => {
+            if (!busqueda) return true;
+            return String(local.nombre || '').toLowerCase().includes(busqueda)
+                || String(local.correo || '').toLowerCase().includes(busqueda);
+        });
+
+        if (!filtrados.length) {
+            const vacio = document.createElement('p');
+            vacio.className = 'empty-state';
+            vacio.textContent = locales.length
+                ? 'No hay locales que coincidan con la búsqueda.'
+                : 'Aún no hay locales asignados a tu empresa.';
+            grid.appendChild(vacio);
+            return;
+        }
+
+        filtrados.forEach(local => {
+            const tarjeta = document.createElement('div');
+            tarjeta.className = 'local-card';
+
+            const cabecera = document.createElement('div');
+            cabecera.className = 'local-card-head';
+
+            const avatar = document.createElement('div');
+            avatar.className = 'local-avatar';
+            avatar.textContent = iniciales(local.nombre, local.correo);
+
+            const datos = document.createElement('div');
+            datos.className = 'local-card-title';
+            const nombre = document.createElement('strong');
+            nombre.textContent = local.nombre;
+            const correo = document.createElement('span');
+            correo.textContent = local.correo || '';
+            datos.append(nombre, correo);
+
+            const estado = document.createElement('span');
+            estado.className = 'status-badge '
+                + (local.estado === 'Activo' ? 'active' : 'inactive');
+            estado.textContent = local.estado || 'Sin estado';
+
+            cabecera.append(avatar, datos, estado);
+
+            const stats = document.createElement('div');
+            stats.className = 'local-stats';
+            stats.append(
+                statLocal(numero(local.productos), 'Productos'),
+                statLocal(cantidad(local.stock), 'Stock'),
+                statLocal(dineroCorto(local.ventasPeriodo), 'Ventas 30d')
             );
-            reporte = datos.reporte || null;
-        } catch (error) {
-            manejarError(error, 'el reporte');
-        }
+
+            const boton = document.createElement('button');
+            boton.type = 'button';
+            boton.className = 'btn btn-primary btn-sm local-btn';
+            boton.textContent = 'Ver inventario';
+            boton.addEventListener('click', () => abrirLocal(local));
+
+            tarjeta.append(cabecera, stats, boton);
+            grid.appendChild(tarjeta);
+        });
     }
 
-    async function cargarEmpleados() {
-        errorEmpleados = false;
-
-        try {
-            const datos = await Api.json('/api/empresa/empleados');
-            empleados = datos.empleados || [];
-
-            const activos = empleados.filter(e => e.estado === 'Activo').length;
-            $('welcomeEmpleados').textContent = NUMERO.format(activos);
-        } catch (error) {
-            errorEmpleados = true;
-            manejarError(error, 'los empleados');
-        }
+    function statLocal(valor, etiqueta) {
+        const bloque = document.createElement('div');
+        const val = document.createElement('span');
+        val.className = 'val';
+        val.textContent = valor;
+        const lbl = document.createElement('span');
+        lbl.className = 'lbl';
+        lbl.textContent = etiqueta;
+        bloque.append(val, lbl);
+        return bloque;
     }
 
     /* ---------------------------------------------------------
-       5. Empleados
+       7b. Ventas generales
        --------------------------------------------------------- */
-    function pintarEmpleados() {
-        const contenedor = $('employeesGrid');
-        if (!contenedor) return;
+    function pintarOpcionesVentasLocal() {
+        const select = $('ventasLocal');
+        if (!select) return;
 
-        if (errorEmpleados) {
-            contenedor.innerHTML = `<div class="empty-state">
-                <strong>No se pudo cargar la lista</strong>
-                Revisa la conexión con el servidor e inténtalo de nuevo.
-            </div>`;
-            return;
-        }
+        const actual = select.value;
+        select.innerHTML = '';
 
-        const busqueda = ($('empSearch').value || '').trim().toLowerCase();
-        const estado = $('empFilter').value;
+        const opcionTodos = document.createElement('option');
+        opcionTodos.value = '';
+        opcionTodos.textContent = 'Todos los locales';
+        select.appendChild(opcionTodos);
 
-        const filtrados = empleados.filter(empleado => {
-            const coincideEstado = estado === 'all' || empleado.estado === estado;
-            const coincideTexto = !busqueda
-                || String(empleado.nombre || '').toLowerCase().includes(busqueda)
-                || String(empleado.correo || '').toLowerCase().includes(busqueda);
-
-            return coincideEstado && coincideTexto;
+        locales.forEach(local => {
+            const opcion = document.createElement('option');
+            opcion.value = String(local.idEmpleado);
+            opcion.textContent = local.nombre;
+            select.appendChild(opcion);
         });
 
-        if (filtrados.length === 0) {
-            contenedor.innerHTML = empleados.length === 0
-                ? `<div class="empty-state">
-                       <strong>Sin empleados todavía</strong>
-                       El administrador puede crear empleados y asignarlos a tu empresa.
-                   </div>`
-                : `<div class="empty-state">
-                       <strong>Sin resultados</strong>
-                       Cambia la búsqueda o el filtro para ver otros empleados.
-                   </div>`;
-            return;
-        }
-
-        contenedor.innerHTML = filtrados.map(empleado => {
-            const activo = empleado.estado === 'Activo';
-
-            return `<div class="employee-card">
-                <div class="employee-header">
-                    <div class="employee-avatar">${iniciales(empleado.nombre, empleado.correo)}</div>
-                    <div class="employee-info">
-                        <div class="ename">${escapar(empleado.nombre)}</div>
-                        <div class="elocal">${escapar(empleado.correo)}</div>
-                    </div>
-                </div>
-                <div class="employee-stats">
-                    <div class="emp-stat">
-                        <div class="val">${fecha(empleado.fechaRegistro)}</div>
-                        <div class="lbl">Alta</div>
-                    </div>
-                    <div class="emp-stat">
-                        <div class="val">${escapar(empleado.rol || 'Empleado')}</div>
-                        <div class="lbl">Rol</div>
-                    </div>
-                </div>
-                <span class="status-badge ${activo ? 'active' : 'inactive'}">
-                    <span class="status-dot"></span>
-                    ${escapar(empleado.estado || 'Sin estado')}
-                </span>
-            </div>`;
-        }).join('');
-    }
-
-    /* ---------------------------------------------------------
-       6. Inventario
-       --------------------------------------------------------- */
-    function claseStock(producto) {
-        const cantidad = numero(producto.cantidad);
-
-        if (cantidad <= 0) return 'low';
-        if (cantidad <= umbralStockBajo) return 'low';
-        if (cantidad <= umbralStockBajo * 2) return 'medium';
-        return 'high';
-    }
-
-    function pintarInventario() {
-        const cuerpo = $('inventoryBody');
-        if (!cuerpo) return;
-
-        const busqueda = ($('invSearch').value || '').trim().toLowerCase();
-        const filtro = $('stockFilter').value;
-
-        const filtrados = inventario.filter(producto => {
-            const cantidad = numero(producto.cantidad);
-            const coincideTexto = !busqueda
-                || String(producto.nombre || '').toLowerCase().includes(busqueda)
-                || String(producto.codigo || '').toLowerCase().includes(busqueda)
-                || String(producto.categoria || '').toLowerCase().includes(busqueda);
-
-            let coincideStock = true;
-            if (filtro === 'low') coincideStock = cantidad > 0 && cantidad <= umbralStockBajo;
-            if (filtro === 'out') coincideStock = cantidad <= 0;
-            if (filtro === 'ok') coincideStock = cantidad > umbralStockBajo;
-
-            return coincideTexto && coincideStock;
-        });
-
-        if (filtrados.length === 0) {
-            cuerpo.innerHTML = `<tr class="empty-row"><td colspan="6">
-                <div class="empty-state">
-                    <strong>${inventario.length === 0 ? 'Sin productos' : 'Sin resultados'}</strong>
-                    ${inventario.length === 0
-                        ? 'Registra el primer producto desde el panel operativo.'
-                        : 'Cambia la búsqueda o el filtro.'}
-                </div>
-            </td></tr>`;
-            return;
-        }
-
-        cuerpo.innerHTML = filtrados.map(producto => `<tr>
-            <td class="code-cell">${escapar(producto.codigo)}</td>
-            <td><strong>${escapar(producto.nombre)}</strong></td>
-            <td>${escapar(producto.categoria || '—')}</td>
-            <td>${NUMERO.format(numero(producto.cantidad))} ${escapar(producto.unidadMedida || '')}</td>
-            <td>${dinero(producto.precioVenta)}</td>
-            <td>
-                <span class="stock-badge ${claseStock(producto)}">
-                    <span class="stock-dot"></span>
-                    ${escapar(producto.estado || 'Sin estado')}
-                </span>
-            </td>
-        </tr>`).join('');
-    }
-
-    /* ---------------------------------------------------------
-       7. Ventas
-       --------------------------------------------------------- */
-    function pintarVenta(venta) {
-        const detalles = venta.detalles || [];
-        const unidades = detalles.reduce((suma, d) => suma + numero(d.cantidad), 0);
-        const productos = detalles.length;
-        const texto = `${productos} ${productos === 1 ? 'producto' : 'productos'}`
-            + ` · ${NUMERO.format(unidades)} ${unidades === 1 ? 'unidad' : 'unidades'}`;
-
-        return `<li class="sale-item">
-            <div class="sale-icon success">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
-                </svg>
-            </div>
-            <div class="sale-content">
-                <div class="stitle">Venta #${escapar(venta.idVenta)}</div>
-                <div class="sdesc">${texto} · ${fechaHora(venta.fecha)}</div>
-            </div>
-            <div class="sale-amount positive">${dinero(venta.total)}</div>
-        </li>`;
+        select.value = locales.some(
+            local => String(local.idEmpleado) === actual) ? actual : '';
+        ventasLocal = select.value;
     }
 
     function pintarVentas() {
-        const recientes = $('salesList');
-        const historial = $('salesHistory');
+        const datos = ventasEmpresa || {};
 
-        const vacio = `<li><div class="empty-state">
-            <strong>Sin ventas registradas</strong>
-            Cuando registres una venta aparecerá aquí.
-        </div></li>`;
+        $('ventasTotal').textContent = dinero(datos.total);
+        $('ventasGanancia').textContent = dinero(datos.ganancia);
+        $('ventasCantidad').textContent = NUMERO.format(numero(datos.cantidad));
+        $('ventasTicket').textContent = dinero(datos.ticketPromedio);
+        $('ventasCount').textContent = NUMERO.format(numero(datos.cantidad));
 
-        const ordenadas = ventas.slice().sort(
-            (a, b) => new Date(b.fecha) - new Date(a.fecha)
-        );
+        const cuerpo = $('ventasBody');
+        cuerpo.innerHTML = '';
 
-        if (recientes) {
-            recientes.innerHTML = ordenadas.length
-                ? ordenadas.slice(0, 5).map(pintarVenta).join('')
-                : vacio;
-        }
+        const ventas = datos.ventas || [];
 
-        if (historial) {
-            historial.innerHTML = ordenadas.length
-                ? ordenadas.slice(0, 20).map(pintarVenta).join('')
-                : vacio;
-        }
-    }
-
-    /* ---------------------------------------------------------
-       8. Gráficos
-       --------------------------------------------------------- */
-    function barras(datos, etiqueta, valor, contenedor) {
-        if (!contenedor) return;
-
-        if (!datos.length) {
-            contenedor.innerHTML = `<div class="empty-state">
-                <strong>Sin datos</strong>
-                Todavía no hay ventas en este periodo.
-            </div>`;
+        if (!ventas.length) {
+            const fila = document.createElement('tr');
+            const celda = document.createElement('td');
+            celda.colSpan = 5;
+            celda.className = 'empty-row';
+            celda.textContent = 'No hay ventas en este periodo.';
+            fila.appendChild(celda);
+            cuerpo.appendChild(fila);
             return;
         }
 
-        const maximo = Math.max(...datos.map(d => numero(valor(d))), 1);
+        ventas.forEach(venta => {
+            const fila = document.createElement('tr');
+            fila.appendChild(celdaTexto(fechaHora(venta.fecha)));
+            fila.appendChild(celdaTexto(venta.local || '—'));
 
-        contenedor.innerHTML = datos.map(d => {
-            const alto = Math.max(4, (numero(valor(d)) / maximo) * 100);
-            return `<div class="chart-bar-wrapper">
-                <div class="chart-bar" style="height: ${alto}%">
-                    <span class="bar-value">${dineroCorto(valor(d))}</span>
-                </div>
-                <div class="chart-label">${escapar(etiqueta(d))}</div>
-            </div>`;
-        }).join('');
+            const celdaProductos = document.createElement('td');
+            celdaProductos.className = 'venta-detalle';
+            celdaProductos.textContent = (venta.detalles || [])
+                .map(item => cantidad(item.cantidad) + ' × ' + item.nombre)
+                .join(', ') || '—';
+            fila.appendChild(celdaProductos);
+
+            fila.appendChild(celdaTexto(dinero(venta.total)));
+            fila.appendChild(celdaTexto(dinero(venta.ganancia)));
+            cuerpo.appendChild(fila);
+        });
     }
 
-    function pintarGraficos() {
-        const serie = (reporte && reporte.serieDiaria) || [];
-        const categorias = ((reporte && reporte.categorias) || [])
-            .slice()
-            .sort((a, b) => numero(b.ingresos) - numero(a.ingresos))
-            .slice(0, 8);
+    /* ---------------------------------------------------------
+       8. Inventario del local (modal)
+       --------------------------------------------------------- */
+    async function abrirLocal(local) {
+        localActual = local;
+        inventarioLocal = [];
+        busquedaInventario = '';
+        umbralLocal = 5;
 
-        const ultimos = serie.slice(-7);
+        $('localModalTitle').textContent = local.nombre;
+        $('localModalSubtitle').textContent =
+            (local.correo || '') + ' · ' + (local.estado || 'Sin estado');
+        $('localModalStats').innerHTML = '';
+        $('localInvSearch').value = '';
+        $('localInvBody').innerHTML =
+            '<tr><td colspan="6" class="empty-row">Cargando inventario...</td></tr>';
 
-        barras(
-            ultimos,
-            d => {
-                const fechaDia = fechaLocal(d.fecha);
-                return fechaDia
-                    ? DIA_CORTO.format(fechaDia).replace('.', '')
-                    : '';
-            },
-            d => d.ingresos,
-            $('salesChart')
-        );
+        $('localModal').classList.add('show');
+        $('localModal').setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
 
-        barras(
-            categorias,
-            d => d.categoria || 'Sin categoría',
-            d => d.ingresos,
-            $('salesByCategoryChart')
-        );
+        try {
+            const datos = await Api.json(
+                '/api/empresa/locales/' + local.idEmpleado + '/inventario');
+
+            localActual = datos.local || local;
+            inventarioLocal = datos.productos || [];
+            umbralLocal = numero(datos.umbralStockBajo) || 5;
+
+            pintarStatsModal(localActual);
+            pintarInventarioLocal();
+        } catch (error) {
+            console.error('Error al cargar el inventario del local:', error);
+            $('localInvBody').innerHTML =
+                '<tr><td colspan="6" class="empty-row">No se pudo cargar el inventario.</td></tr>';
+        }
+    }
+
+    function cerrarLocal() {
+        $('localModal').classList.remove('show');
+        $('localModal').setAttribute('aria-hidden', 'true');
+        document.body.style.overflow = '';
+    }
+
+    function pintarStatsModal(local) {
+        $('localModalStats').innerHTML =
+            '<div class="local-modal-stat"><strong>' + NUMERO.format(numero(local.productos))
+            + '</strong><span>Productos</span></div>'
+            + '<div class="local-modal-stat"><strong>' + cantidad(local.stock)
+            + '</strong><span>Stock total</span></div>'
+            + '<div class="local-modal-stat"><strong>' + NUMERO.format(numero(local.stockBajo))
+            + '</strong><span>Stock bajo</span></div>'
+            + '<div class="local-modal-stat"><strong>' + dinero(local.ventasPeriodo)
+            + '</strong><span>Ventas 30 días</span></div>';
+    }
+
+    function pintarInventarioLocal() {
+        const cuerpo = $('localInvBody');
+        cuerpo.innerHTML = '';
+
+        const busqueda = busquedaInventario.trim().toLowerCase();
+        const productos = inventarioLocal.filter(producto => {
+            if (!busqueda) return true;
+            const texto = [
+                producto.nombre,
+                producto.codigo,
+                producto.codigoBarras,
+                producto.categoria
+            ].filter(Boolean).join(' ').toLowerCase();
+            return texto.includes(busqueda);
+        });
+
+        if (!productos.length) {
+            const fila = document.createElement('tr');
+            const celda = document.createElement('td');
+            celda.colSpan = 6;
+            celda.className = 'empty-row';
+            celda.textContent = inventarioLocal.length
+                ? 'No hay productos que coincidan con la búsqueda.'
+                : 'Este local todavía no tiene productos registrados.';
+            fila.appendChild(celda);
+            cuerpo.appendChild(fila);
+            return;
+        }
+
+        productos.forEach(producto => {
+            const fila = document.createElement('tr');
+
+            const celdaCodigo = document.createElement('td');
+            const codigo = document.createElement('span');
+            codigo.className = 'code-cell';
+            codigo.textContent = producto.codigo;
+            celdaCodigo.appendChild(codigo);
+
+            if (producto.codigoBarras) {
+                const barras = document.createElement('div');
+                barras.className = 'code-cell';
+                barras.textContent = producto.codigoBarras;
+                celdaCodigo.appendChild(barras);
+            }
+
+            fila.appendChild(celdaCodigo);
+            fila.appendChild(celdaTexto(producto.nombre));
+            fila.appendChild(celdaTexto(producto.categoria || '—'));
+
+            const celdaStock = document.createElement('td');
+            celdaStock.textContent = cantidad(producto.cantidad)
+                + (producto.unidadMedida ? ' ' + producto.unidadMedida : '');
+            if (numero(producto.cantidad) <= umbralLocal) {
+                celdaStock.classList.add('low-stock');
+                celdaStock.title = 'Stock bajo (mínimo ' + umbralLocal + ')';
+            }
+            fila.appendChild(celdaStock);
+
+            fila.appendChild(celdaTexto(dinero(producto.precioVenta)));
+
+            const celdaEstado = document.createElement('td');
+            const badge = document.createElement('span');
+            badge.className = 'status-badge '
+                + (producto.estado === 'Activo' ? 'active' : 'inactive');
+            badge.textContent = producto.estado || 'Sin estado';
+            celdaEstado.appendChild(badge);
+            fila.appendChild(celdaEstado);
+
+            cuerpo.appendChild(fila);
+        });
     }
 
     /* ---------------------------------------------------------
@@ -790,5 +909,42 @@
     /* ---------------------------------------------------------
        10. Arranque
        --------------------------------------------------------- */
+    async function iniciar() {
+        aplicarTema(temaGuardado(), false);
+        actualizarFecha();
+        enlazarEventos();
+
+        let datos;
+        try {
+            datos = await Api.sesion();
+        } catch (error) {
+            console.error('No se pudo cargar la sesión:', error);
+            return;
+        }
+
+        usuario = datos.usuario || {};
+
+        if (usuario.rol !== 'Empresa') {
+            redirigirPorRol(usuario.rol);
+            return;
+        }
+
+        aplicarSesion();
+
+        await Promise.allSettled([cargarLocales(), cargarVentas()]);
+
+        pintarOpcionesVentasLocal();
+        await cargarVentasEmpresa();
+
+        pintarResumen();
+        pintarTablaLocales();
+        pintarCardsLocales();
+        pintarGrafico();
+        pintarVentas();
+
+        // Mantiene el contador de la suscripción al día.
+        setInterval(actualizarSuscripcion, 30000);
+    }
+
     document.addEventListener('DOMContentLoaded', iniciar);
 })();

@@ -3,6 +3,8 @@ package com.invenplay.demo.Repositorio;
 
 import com.invenplay.demo.BD.Inventario;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
@@ -26,4 +28,27 @@ public interface RepositorioInventario extends JpaRepository<Inventario, Integer
 
     // Producto por código de barras dentro de la empresa
     Optional<Inventario> findByUsuario_IdUsuarioAndCodigoBarrasIgnoreCase(Integer idUsuario, String codigoBarras);
+
+    // ------------------------- Inventario por local -------------------------
+
+    List<Inventario> findByUsuario_IdUsuarioAndEmpleado_IdUsuarioOrderByNombreAsc(
+            Integer idUsuario, Integer idEmpleado);
+
+    long countByUsuario_IdUsuarioAndEmpleado_IdUsuario(
+            Integer idUsuario, Integer idEmpleado);
+
+    long countByUsuario_IdUsuarioAndEmpleado_IdUsuarioAndCantidadLessThanEqual(
+            Integer idUsuario, Integer idEmpleado, BigDecimal cantidad);
+
+    Optional<Inventario> findByUsuario_IdUsuarioAndEmpleado_IdUsuarioAndCodigoIgnoreCase(
+            Integer idUsuario, Integer idEmpleado, String codigo);
+
+    Optional<Inventario> findByUsuario_IdUsuarioAndEmpleado_IdUsuarioAndCodigoBarrasIgnoreCase(
+            Integer idUsuario, Integer idEmpleado, String codigoBarras);
+
+    @Query("SELECT COALESCE(SUM(i.cantidad), 0) FROM Inventario i "
+            + "WHERE i.usuario.idUsuario = :idUsuario "
+            + "AND i.empleado.idUsuario = :idEmpleado")
+    BigDecimal sumarCantidadLocal(@Param("idUsuario") Integer idUsuario,
+                                  @Param("idEmpleado") Integer idEmpleado);
 }

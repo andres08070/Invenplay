@@ -28,11 +28,14 @@ public class SesionUsuarioFilter extends OncePerRequestFilter {
 
     private final SesionServicio sesionServicio;
     private final SessionRegistry registroSesiones;
+    private final SesionActividadServicio actividad;
 
     public SesionUsuarioFilter(SesionServicio sesionServicio,
-                               SessionRegistry registroSesiones) {
+                               SessionRegistry registroSesiones,
+                               SesionActividadServicio actividad) {
         this.sesionServicio = sesionServicio;
         this.registroSesiones = registroSesiones;
+        this.actividad = actividad;
     }
 
     @Override
@@ -48,26 +51,37 @@ public class SesionUsuarioFilter extends OncePerRequestFilter {
             return;
         }
 
-        // Cierre de sesión forzado: el administrador marcó la sesión como
-        // expirada. Se invalida en la siguiente petición del usuario.
+        // Cierre de sesión forzado o por falta de latido del dashboard: se
+        // invalida en la siguiente petición del usuario.
         HttpSession sesionActual = request.getSession(false);
 
         if (sesionActual != null) {
+            String idSesion = sesionActual.getId();
             SessionInformation informacion =
-                    registroSesiones.getSessionInformation(sesionActual.getId());
+                    registroSesiones.getSessionInformation(idSesion);
 
-            if (informacion != null && informacion.isExpired()) {
-                registroSesiones.removeSessionInformation(sesionActual.getId());
-                SecurityContextHolder.clearContext();
+            if (informacion != null) {
+                boolean cerrada = informacion.isExpired()
+                        || actividad.vencida(idSesion);
 
-                try {
-                    sesionActual.invalidate();
-                } catch (IllegalStateException ignored) {
-                    // La sesión ya estaba invalidada.
+                if (cerrada) {
+                    informacion.expireNow();
+                    registroSesiones.removeSessionInformation(idSesion);
+                    actividad.olvidar(idSesion);
+                    SecurityContextHolder.clearContext();
+
+                    try {
+                        sesionActual.invalidate();
+                    } catch (IllegalStateException ignored) {
+                        // La sesión ya estaba invalidada.
+                    }
+
+                    filterChain.doFilter(request, response);
+                    return;
                 }
 
-                filterChain.doFilter(request, response);
-                return;
+                // Hay actividad: se refresca el latido.
+                actividad.latir(idSesion);
             }
         }
 

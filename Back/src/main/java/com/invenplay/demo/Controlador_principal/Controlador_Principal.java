@@ -10,10 +10,10 @@ import com.invenplay.demo.Repositorio.RepositorioUsuario;
 import com.invenplay.demo.Servicio.InventarioServicio;
 import com.invenplay.demo.Servicio.IntentosLoginServicio;
 import com.invenplay.demo.Servicio.PerfilServicio;
-import com.invenplay.demo.Servicio.RecuperacionServicio;
 import com.invenplay.demo.Servicio.RegistroServicio;
 import com.invenplay.demo.Servicio.ContrasenaServicio;
 import com.invenplay.demo.config.SesionActual;
+import com.invenplay.demo.config.SesionActividadServicio;
 import com.invenplay.demo.config.SesionServicio;
 import com.invenplay.demo.config.SesionUnicaServicio;
 import com.invenplay.demo.config.UsuarioSesion;
@@ -32,7 +32,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
-import org.springframework.mail.MailException;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.DeferredCsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -60,9 +59,6 @@ public class Controlador_Principal {
     private PerfilServicio perfilServicio;
 
     @Autowired
-    private RecuperacionServicio recuperacionServicio;
-
-    @Autowired
     private ContrasenaServicio contrasenaServicio;
 
     @Autowired
@@ -70,6 +66,9 @@ public class Controlador_Principal {
 
     @Autowired
     private SesionUnicaServicio sesionUnica;
+
+    @Autowired
+    private SesionActividadServicio sesionActividad;
 
     @Autowired
     private SesionActual sesionActual;
@@ -101,7 +100,6 @@ public class Controlador_Principal {
 
         String email = credentials.get("email");
         String password = credentials.get("password");
-        String rol = credentials.get("rol");
 
         if (email == null || email.isBlank() || password == null || password.isBlank()) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
@@ -132,16 +130,6 @@ public class Controlador_Principal {
 
         Usuario cuenta = cuentaOpt.get();
 
-        // El rol que envía el formulario es solo una preferencia de la
-        // interfaz: la autorización real sale de la base de datos.
-        String rolReal = cuenta.getRol() != null ? cuenta.getRol().getNombre() : null;
-        if (rol != null && !rol.isBlank()
-                && (rolReal == null || !rol.equalsIgnoreCase(rolReal))) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
-                Map.of("success", false, "message", "Rol no correspondiente")
-            );
-        }
-
         intentosLogin.limpiar(claveIntentos);
 
         // Migración transparente: si la cuenta aún tiene la contraseña en
@@ -170,7 +158,8 @@ public class Controlador_Principal {
                         "success", false,
                         "codigo", "SESION_ACTIVA",
                         "message", "Esta cuenta ya tiene una sesión activa en otro "
-                                + "dispositivo. Cierra sesión allí o espera a que caduque."
+                                + "dispositivo. Cierra sesión allí o espera a que esa "
+                                + "sesión se cierre por inactividad."
                 ));
             }
 
@@ -306,6 +295,17 @@ public class Controlador_Principal {
     }
 
     /**
+     * Latido del dashboard. Mientras la página está visible se envía cada
+     * pocos segundos; si deja de llegar por 30 segundos, el filtro cierra la
+     * sesión en la siguiente petición.
+     */
+    @PostMapping("/latido")
+    public ResponseEntity<?> latido(HttpServletRequest request) {
+        sesionActividad.latir(request.getSession(false));
+        return ResponseEntity.ok(Map.of("success", true));
+    }
+
+    /**
      * Fecha de fin de suscripción de la empresa efectiva. El id de la ruta
      * se conserva por compatibilidad, pero nunca se usa para decidir de qué
      * empresa se devuelven los datos.
@@ -378,50 +378,6 @@ public class Controlador_Principal {
             );
         } catch (IllegalArgumentException e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
-                Map.of("success", false, "message", e.getMessage())
-            );
-        }
-    }
-
-    /**
-     * Envía un enlace de recuperación si el correo está registrado. La
-     * respuesta es la misma exista o no la cuenta para no revelar datos.
-     */
-    @PostMapping("/recuperar")
-    public ResponseEntity<?> recuperar(@RequestBody Map<String, String> body) {
-        String correo = body.get("correo");
-        try {
-            recuperacionServicio.enviarRecuperacion(correo);
-            return ResponseEntity.ok(
-                Map.of("success", true, "message", "Si el correo está registrado, recibirás un enlace para restablecer tu contraseña")
-            );
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(
-                Map.of("success", false, "message", e.getMessage())
-            );
-        } catch (MailException | IllegalStateException e) {
-            LOG.error("No se pudo enviar el correo de recuperación", e);
-            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(
-                Map.of("success", false, "message", "No se pudo enviar el correo. Intenta nuevamente en unos minutos")
-            );
-        }
-    }
-
-    /**
-     * Aplica la nueva contraseña usando el token del enlace enviado por
-     * correo. El token queda invalidado después de usarse.
-     */
-    @PostMapping("/restablecer")
-    public ResponseEntity<?> restablecer(@RequestBody Map<String, String> body) {
-        String token = body.get("token");
-        String nuevaContrasena = body.get("nuevaContrasena");
-        try {
-            recuperacionServicio.restablecer(token, nuevaContrasena);
-            return ResponseEntity.ok(
-                Map.of("success", true, "message", "Contraseña restablecida correctamente")
-            );
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(
                 Map.of("success", false, "message", e.getMessage())
             );
         }

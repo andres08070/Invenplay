@@ -6,6 +6,7 @@ import com.invenplay.demo.Repositorio.RepositorioUsuario;
 import com.invenplay.demo.Servicio.ReportePdfServicio;
 import com.invenplay.demo.Servicio.ReporteServicio;
 import com.invenplay.demo.config.SesionActual;
+import com.invenplay.demo.config.UsuarioSesion;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -55,7 +56,7 @@ public class Controlador_Reportes {
             Map<String, Object> respuesta = new LinkedHashMap<>();
             respuesta.put("success", true);
             respuesta.put("reporte",
-                    reporteServicio.generar(empresa.getIdUsuario(), dias));
+                    reporteServicio.generar(idReporteDeLaSesion(empresa), dias));
             return ResponseEntity.ok(respuesta);
 
         } catch (IllegalArgumentException e) {
@@ -77,7 +78,8 @@ public class Controlador_Reportes {
         Usuario empresa = empresaEfectiva(idUsuario);
 
         try {
-            var reporte = reporteServicio.generar(empresa.getIdUsuario(), dias);
+            var reporte = reporteServicio.generar(
+                    idReporteDeLaSesion(empresa), dias);
             byte[] pdf = reportePdfServicio.generar(reporte, empresa);
 
             int diasPdf = reporte.getResumen() != null ? reporte.getResumen().getDias() : dias;
@@ -108,5 +110,14 @@ public class Controlador_Reportes {
                 .orElseThrow(() -> new NoSuchElementException("Usuario no encontrado"));
 
         return cuenta.getEmpresa() != null ? cuenta.getEmpresa() : cuenta;
+    }
+
+    /** Un empleado ve el reporte de su local; la empresa, el de su cuenta. */
+    private Integer idReporteDeLaSesion(Usuario empresa) {
+        UsuarioSesion sesion = sesionActual.usuario();
+
+        return sesion != null && "Empleado".equalsIgnoreCase(sesion.rol())
+                ? sesion.idUsuario()
+                : empresa.getIdUsuario();
     }
 }

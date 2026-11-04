@@ -225,16 +225,20 @@ class SeguridadSesionTest {
     }
 
     @Test
-    void rechazaRolQueNoCoincideConLaCuenta() throws Exception {
+    void elRolDeLaBaseDeDatosMandaSobreElDelFormulario() throws Exception {
         Integer empresa = crearEmpresa("ROL");
         Csrf csrf = obtenerCsrf();
 
-        MvcResult resultado = login(
-                correoDe(empresa), CLAVE, "Empleado", csrf);
+        // Aunque el formulario envíe otro rol, la cuenta entra con el rol
+        // que tiene guardado en la base de datos.
+        MvcResult resultado = login(correoDe(empresa), CLAVE, "Empleado", csrf);
 
-        assertEquals(401, resultado.getResponse().getStatus());
-        assertTrue(resultado.getResponse().getContentAsString()
-                .contains("Rol no correspondiente"));
+        assertEquals(200, resultado.getResponse().getStatus());
+
+        JsonNode cuerpo = jsonMapper.readTree(
+                resultado.getResponse().getContentAsString());
+
+        assertEquals("Empresa", cuerpo.get("rol").asText());
     }
 
     @Test
@@ -320,9 +324,11 @@ class SeguridadSesionTest {
         Integer empresaB = crearEmpresa("B");
         Sesion sesion = iniciarSesion(empresaA, "Empresa");
 
+        // La empresa ya no gestiona inventario directo: consulta el
+        // inventario por local desde su panel.
         mockMvc.perform(get("/api/inventario/" + empresaA)
                         .session(sesion.httpSession()))
-                .andExpect(status().isOk());
+                .andExpect(status().isForbidden());
 
         mockMvc.perform(get("/api/inventario/" + empresaB)
                         .session(sesion.httpSession()))
@@ -372,6 +378,237 @@ class SeguridadSesionTest {
         mockMvc.perform(get("/api/inventario/" + otraEmpresa)
                         .session(sesion.httpSession()))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void elInventarioYLasVentasSeSeparanPorLocal() throws Exception {
+        Integer empresa = crearEmpresa("LOCALES");
+        Integer localA = crearEmpleado(empresa, "LOCA");
+        Integer localB = crearEmpleado(empresa, "LOCB");
+
+        Integer productoA = jdbcTemplate.queryForObject(
+                "INSERT INTO inventario (id_usuario, id_empleado, codigo, nombre, "
+                        + "cantidad, unidad_medida, precio_compra, precio_venta, id_estado) "
+                        + "VALUES (?, ?, 'LOC-A', 'Producto A', 10, 'Unidad', 100, 200, "
+                        + "(SELECT id_estado FROM estados WHERE nombre = 'Activo')) "
+                        + "RETURNING id_producto",
+                Integer.class, empresa, localA);
+
+        jdbcTemplate.update(
+                "INSERT INTO inventario (id_usuario, id_empleado, codigo, nombre, "
+                        + "cantidad, unidad_medida, precio_compra, precio_venta, id_estado) "
+                        + "VALUES (?, ?, 'LOC-B', 'Producto B', 5, 'Unidad', 50, 90, "
+                        + "(SELECT id_estado FROM estados WHERE nombre = 'Activo'))",
+                empresa, localB);
+
+        Sesion sesionA = iniciarSesion(localA, "Empleado");
+
+        MvcResult inventarioA = mockMvc.perform(get("/api/inventario/" + empresa)
+                        .session(sesionA.httpSession()))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode productosA = jsonMapper.readTree(
+                inventarioA.getResponse().getContentAsString()).get("productos");
+
+        assertEquals(1, productosA.size(), "El local A solo ve su producto");
+        assertEquals("Producto A", productosA.get(0).get("nombre").asText());
+
+        // Venta del local A: 2 x 200 = 400.
+        mockMvc.perform(post("/api/ventas")
+                        .session(sesionA.httpSession())
+                        .cookie(sesionA.csrf().cookie())
+                        .header("X-XSRF-TOKEN", sesionA.csrf().token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                                "idUsuario", empresa,
+                                "items", java.util.List.of(java.util.Map.of(
+                                        "idProducto", productoA,
+                                        "cantidad", 2))))))
+                .andExpect(status().isOk());
+
+        Sesion sesionB = iniciarSesion(localB, "Empleado");
+
+        MvcResult inventarioB = mockMvc.perform(get("/api/inventario/" + empresa)
+                        .session(sesionB.httpSession()))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode productosB = jsonMapper.readTree(
+                inventarioB.getResponse().getContentAsString()).get("productos");
+
+        assertEquals(1, productosB.size(), "El local B solo ve su producto");
+        assertEquals("Producto B", productosB.get(0).get("nombre").asText());
+
+        Sesion sesionEmpresa = iniciarSesion(empresa, "Empresa");
+
+        MvcResult localesResultado = mockMvc.perform(get("/api/empresa/locales")
+                        .session(sesionEmpresa.httpSession()))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode locales = jsonMapper.readTree(
+                localesResultado.getResponse().getContentAsString()).get("locales");
+
+        assertEquals(2, locales.size(), "La empresa ve sus dos locales");
+
+        JsonNode localAJson = null;
+        JsonNode localBJson = null;
+
+        for (JsonNode local : locales) {
+            if (local.get("idEmpleado").asInt() == localA) localAJson = local;
+            if (local.get("idEmpleado").asInt() == localB) localBJson = local;
+        }
+
+        assertNotNull(localAJson, "Debe aparecer el local A");
+        assertNotNull(localBJson, "Debe aparecer el local B");
+
+        assertEquals(1, localAJson.get("productos").asInt());
+        assertEquals(0, new java.math.BigDecimal("8")
+                .compareTo(localAJson.get("stock").decimalValue()));
+        assertEquals(0, new java.math.BigDecimal("400")
+                .compareTo(localAJson.get("ventasPeriodo").decimalValue()));
+        assertEquals(0, new java.math.BigDecimal("200")
+                .compareTo(localAJson.get("gananciaPeriodo").decimalValue()));
+
+        assertEquals(1, localBJson.get("productos").asInt());
+        assertEquals(0, new java.math.BigDecimal("5")
+                .compareTo(localBJson.get("stock").decimalValue()));
+        assertEquals(0, java.math.BigDecimal.ZERO
+                .compareTo(localBJson.get("ventasPeriodo").decimalValue()));
+
+        MvcResult ventasResultado = mockMvc.perform(
+                        get("/api/empresa/ventas-por-local?dias=30")
+                                .session(sesionEmpresa.httpSession()))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode ventas = jsonMapper.readTree(
+                ventasResultado.getResponse().getContentAsString());
+
+        assertEquals(0, new java.math.BigDecimal("400")
+                .compareTo(ventas.get("total").decimalValue()));
+        assertEquals(0, new java.math.BigDecimal("200")
+                .compareTo(ventas.get("ganancia").decimalValue()));
+
+        // La pestaña de Ventas ve todas las ventas de los locales.
+        MvcResult ventasEmpresa = mockMvc.perform(
+                        get("/api/empresa/ventas?dias=30")
+                                .session(sesionEmpresa.httpSession()))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode ventasJson = jsonMapper.readTree(
+                ventasEmpresa.getResponse().getContentAsString());
+
+        assertEquals(1, ventasJson.get("cantidad").asInt());
+        assertEquals(0, new java.math.BigDecimal("400")
+                .compareTo(ventasJson.get("total").decimalValue()));
+        assertEquals(0, new java.math.BigDecimal("200")
+                .compareTo(ventasJson.get("ganancia").decimalValue()));
+        assertEquals(0, new java.math.BigDecimal("200")
+                .compareTo(ventasJson.get("ventas").get(0)
+                        .get("ganancia").decimalValue()));
+        assertEquals(localA.intValue(),
+                ventasJson.get("ventas").get(0).get("idEmpleado").asInt());
+
+        // Filtrando por el local B no hay ventas.
+        MvcResult ventasB = mockMvc.perform(
+                        get("/api/empresa/ventas?dias=30&idEmpleado=" + localB)
+                                .session(sesionEmpresa.httpSession()))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode ventasBJson = jsonMapper.readTree(
+                ventasB.getResponse().getContentAsString());
+
+        assertEquals(0, ventasBJson.get("cantidad").asInt());
+
+        // El inventario por local solo se puede ver si el local es de la
+        // propia empresa.
+        Integer otraEmpresa = crearEmpresa("AJENA-LOCAL");
+        Integer otroLocal = crearEmpleado(otraEmpresa, "AJENO");
+
+        mockMvc.perform(get("/api/empresa/locales/" + otroLocal + "/inventario")
+                        .session(sesionEmpresa.httpSession()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void elAjusteDeInventarioRegistraElMotivo() throws Exception {
+        Integer empresa = crearEmpresa("AJUSTE");
+        Integer local = crearEmpleado(empresa, "AJUSTE");
+
+        Integer producto = jdbcTemplate.queryForObject(
+                "INSERT INTO inventario (id_usuario, id_empleado, codigo, nombre, "
+                        + "cantidad, unidad_medida, precio_compra, precio_venta, id_estado) "
+                        + "VALUES (?, ?, 'AJ-1', 'Producto ajuste', 10, 'Unidad', 100, 200, "
+                        + "(SELECT id_estado FROM estados WHERE nombre = 'Activo')) "
+                        + "RETURNING id_producto",
+                Integer.class, empresa, local);
+
+        Sesion sesion = iniciarSesion(local, "Empleado");
+
+        // Restar 3 unidades con motivo.
+        mockMvc.perform(post("/api/inventario/" + producto + "/ajuste")
+                        .session(sesion.httpSession())
+                        .cookie(sesion.csrf().cookie())
+                        .header("X-XSRF-TOKEN", sesion.csrf().token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                                "tipo", "RESTAR",
+                                "cantidad", 3,
+                                "motivo", "Producto dañado"))))
+                .andExpect(status().isOk());
+
+        java.math.BigDecimal stock = jdbcTemplate.queryForObject(
+                "SELECT cantidad FROM inventario WHERE id_producto = ?",
+                java.math.BigDecimal.class, producto);
+
+        assertEquals(0, new java.math.BigDecimal("7").compareTo(stock));
+
+        String motivo = jdbcTemplate.queryForObject(
+                "SELECT motivo FROM movimientos_inventario "
+                        + "WHERE id_producto = ? AND tipo = 'RESTAR'",
+                String.class, producto);
+
+        assertEquals("Producto dañado", motivo);
+
+        // Sin motivo no se permite.
+        mockMvc.perform(post("/api/inventario/" + producto + "/ajuste")
+                        .session(sesion.httpSession())
+                        .cookie(sesion.csrf().cookie())
+                        .header("X-XSRF-TOKEN", sesion.csrf().token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                                "tipo", "RESTAR",
+                                "cantidad", 1,
+                                "motivo", ""))))
+                .andExpect(status().isBadRequest());
+
+        // Eliminar con motivo.
+        mockMvc.perform(post("/api/inventario/" + producto + "/ajuste")
+                        .session(sesion.httpSession())
+                        .cookie(sesion.csrf().cookie())
+                        .header("X-XSRF-TOKEN", sesion.csrf().token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                                "tipo", "ELIMINAR",
+                                "motivo", "Producto vencido"))))
+                .andExpect(status().isOk());
+
+        Integer quedan = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM inventario WHERE id_producto = ?",
+                Integer.class, producto);
+
+        assertEquals(0, quedan);
+
+        String motivoEliminar = jdbcTemplate.queryForObject(
+                "SELECT motivo FROM movimientos_inventario "
+                        + "WHERE id_producto = ? AND tipo = 'ELIMINAR'",
+                String.class, producto);
+
+        assertEquals("Producto vencido", motivoEliminar);
     }
 
     @Test
@@ -500,6 +737,23 @@ class SeguridadSesionTest {
         MvcResult deNuevo = login(correoDe(empresa), CLAVE, "Empresa", obtenerCsrf());
         assertEquals(200, deNuevo.getResponse().getStatus(),
                 "Tras el cierre forzado debe poder entrar de nuevo");
+    }
+
+    @Test
+    void elLatidoMantieneLaSesionActiva() throws Exception {
+        Integer empresa = crearEmpresa("LATIDO");
+        Sesion sesion = iniciarSesion(empresa, "Empresa");
+
+        // El dashboard envía latidos mientras está visible.
+        mockMvc.perform(post("/api/auth/latido")
+                        .session(sesion.httpSession())
+                        .cookie(sesion.csrf().cookie())
+                        .header("X-XSRF-TOKEN", sesion.csrf().token()))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/auth/sesion")
+                        .session(sesion.httpSession()))
+                .andExpect(status().isOk());
     }
 
     // ------------------------------------------------------------------

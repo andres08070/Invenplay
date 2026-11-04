@@ -12,25 +12,46 @@ import org.springframework.stereotype.Service;
  * <p>Se apoya en el {@link SessionRegistry} de Spring Security: el registro
  * guarda el id de sesión por usuario y se limpia cuando la sesión se
  * destruye (cierre de sesión o caducidad), gracias a
- * {@code HttpSessionEventPublisher}.</p>
+ * {@code HttpSessionEventPublisher}. Una sesión sin latido del dashboard
+ * durante 30 segundos se considera abandonada.</p>
  */
 @Service
 public class SesionUnicaServicio {
 
     private final SessionRegistry registro;
+    private final SesionActividadServicio actividad;
 
-    public SesionUnicaServicio(SessionRegistry registro) {
+    public SesionUnicaServicio(SessionRegistry registro,
+                               SesionActividadServicio actividad) {
         this.registro = registro;
+        this.actividad = actividad;
     }
 
-    /** Indica si la cuenta ya tiene una sesión válida abierta. */
+    /**
+     * Indica si la cuenta ya tiene una sesión válida abierta. Las sesiones
+     * sin latido reciente no cuentan.
+     */
     public boolean tieneSesionActiva(Integer idUsuario) {
         if (idUsuario == null) {
             return false;
         }
 
-        return registro.getAllSessions(idUsuario, false).stream()
-                .anyMatch(sesion -> !sesion.isExpired());
+        boolean activa = false;
+
+        for (SessionInformation sesion : registro.getAllSessions(idUsuario, false)) {
+            if (sesion.isExpired()) {
+                continue;
+            }
+
+            if (actividad.vencida(sesion.getSessionId())) {
+                sesion.expireNow();
+                continue;
+            }
+
+            activa = true;
+        }
+
+        return activa;
     }
 
     /** Registra la sesión HTTP recién creada para la cuenta. */
@@ -38,7 +59,9 @@ public class SesionUnicaServicio {
         if (idUsuario == null || sesion == null) {
             return;
         }
+
         registro.registerNewSession(sesion.getId(), idUsuario);
+        actividad.latir(sesion);
     }
 
     /** Libera la sesión al cerrar sesión. */
@@ -48,7 +71,9 @@ public class SesionUnicaServicio {
         }
 
         try {
-            registro.removeSessionInformation(sesion.getId());
+            String id = sesion.getId();
+            actividad.olvidar(id);
+            registro.removeSessionInformation(id);
         } catch (IllegalStateException ignored) {
             // La sesión ya estaba invalidada.
         }
@@ -73,4 +98,3 @@ public class SesionUnicaServicio {
         return sesiones.size();
     }
 }
-
