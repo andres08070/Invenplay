@@ -47,18 +47,19 @@ public class Controlador_Ventas {
     @GetMapping("/{idUsuario}")
     public ResponseEntity<?> listar(@PathVariable Integer idUsuario) {
 
-        Usuario empresa = empresaEfectiva(idUsuario);
-        Integer idEmpresa = empresa.getIdUsuario();
-        Integer idVentas = idVentasDeLaSesion(idEmpresa);
+        Integer idEmpresa = empresaEfectiva(idUsuario).getIdUsuario();
 
-        List<VentaDto> ventas = ventaServicio.listarVentas(idVentas)
+        // Un empleado ve solo lo que vendió su local; la empresa ve todo.
+        Integer idLocal = localDeLaSesion();
+
+        List<VentaDto> ventas = ventaServicio.listarVentas(idEmpresa, idLocal)
                 .stream()
                 .map(VentaDto::new)
                 .toList();
 
         Map<String, Object> respuesta = new LinkedHashMap<>();
         respuesta.put("success", true);
-        respuesta.put("resumen", ventaServicio.obtenerResumen(idVentas));
+        respuesta.put("resumen", ventaServicio.obtenerResumen(idEmpresa, idLocal));
         respuesta.put("ventas", ventas);
 
         return ResponseEntity.ok(respuesta);
@@ -83,14 +84,17 @@ public class Controlador_Ventas {
 
             Venta venta = ventaServicio.registrar(request);
 
-            Integer idLocal = venta.getUsuario().getIdUsuario();
+            // La venta pertenece a la empresa; el vendedor es el local.
+            Integer idLocal = venta.getEmpleado() != null
+                    ? venta.getEmpleado().getIdUsuario()
+                    : sesionActual.idUsuario();
 
-            List<VentaDto> ventas = ventaServicio.listarVentas(idLocal)
+            List<VentaDto> ventas = ventaServicio.listarVentas(idEmpresa, idLocal)
                     .stream()
                     .map(VentaDto::new)
                     .toList();
 
-            ResumenVentasDto resumen = ventaServicio.obtenerResumen(idLocal);
+            ResumenVentasDto resumen = ventaServicio.obtenerResumen(idEmpresa, idLocal);
 
             Map<String, Object> respuesta = new LinkedHashMap<>();
             respuesta.put("success", true);
@@ -121,12 +125,12 @@ public class Controlador_Ventas {
         return cuenta.getEmpresa() != null ? cuenta.getEmpresa() : cuenta;
     }
 
-    /** Un empleado solo ve sus ventas; la empresa ve las de la cuenta. */
-    private Integer idVentasDeLaSesion(Integer idEmpresa) {
+    /** Un empleado solo ve sus ventas; la empresa ve las de toda la empresa. */
+    private Integer localDeLaSesion() {
         UsuarioSesion sesion = sesionActual.usuario();
 
         return sesion != null && "Empleado".equalsIgnoreCase(sesion.rol())
                 ? sesion.idUsuario()
-                : idEmpresa;
+                : null;
     }
 }

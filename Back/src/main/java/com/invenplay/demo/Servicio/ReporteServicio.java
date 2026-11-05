@@ -33,6 +33,9 @@ public class ReporteServicio {
     private static final int MAX_CATEGORIAS = 6;
     private static final String SIN_CATEGORIA = "Sin categoría";
 
+    /** Valor de {@code idEmpleado} que significa "todas las ventas". */
+    private static final int TODAS_LAS_VENTAS = 0;
+
     @Autowired
     private RepositorioVenta repositorioVenta;
 
@@ -40,11 +43,15 @@ public class ReporteServicio {
      * Construye el reporte de ventas de los últimos días indicados.
      * Los días sin ventas se devuelven en cero para que la gráfica
      * mantenga una línea de tiempo continua.
+     *
+     * @param idEmpresa empresa dueña de las ventas (siempre de la sesión)
+     * @param idLocal   local concreto, o {@code null} para toda la empresa
      */
     @Transactional(readOnly = true)
-    public ReporteVentasDto generar(Integer idUsuario, Integer diasSolicitados) {
+    public ReporteVentasDto generar(Integer idEmpresa, Integer idLocal, Integer diasSolicitados) {
 
         int dias = normalizarDias(diasSolicitados);
+        int local = idLocal != null ? idLocal : TODAS_LAS_VENTAS;
 
         ZoneId zona = ZoneId.systemDefault();
         LocalDate hoy = LocalDate.now(zona);
@@ -54,8 +61,7 @@ public class ReporteServicio {
         OffsetDateTime fin = hoy.plusDays(1).atStartOfDay(zona).toOffsetDateTime();
 
         List<Venta> ventas = repositorioVenta
-                .findByUsuario_IdUsuarioAndFechaGreaterThanEqualAndFechaLessThanOrderByFechaAsc(
-                        idUsuario, inicio, fin);
+                .buscarEntre(idEmpresa, local, inicio, fin);
 
         // Serie diaria completa, incluidos los días sin movimiento.
         Map<LocalDate, VentaDiaDto> porDia = new LinkedHashMap<>();
@@ -88,7 +94,7 @@ public class ReporteServicio {
         }
 
         List<VentaDetalle> detalles = repositorioVenta
-                .buscarDetallesEntre(idUsuario, inicio, fin);
+                .buscarDetallesEntre(idEmpresa, local, inicio, fin);
 
         BigDecimal unidadesPeriodo = BigDecimal.ZERO;
         BigDecimal costoPeriodo = BigDecimal.ZERO;
@@ -167,9 +173,9 @@ public class ReporteServicio {
         resumen.setIngresosHoy(diaHoy != null
                 ? diaHoy.getIngresos().setScale(2, RoundingMode.HALF_UP)
                 : BigDecimal.ZERO);
-        resumen.setVentasTotales(repositorioVenta.countByUsuario_IdUsuario(idUsuario));
+        resumen.setVentasTotales(repositorioVenta.contarTotal(idEmpresa, local));
         resumen.setIngresosTotales(
-                repositorioVenta.sumarTotal(idUsuario).setScale(2, RoundingMode.HALF_UP));
+                repositorioVenta.sumarTotal(idEmpresa, local).setScale(2, RoundingMode.HALF_UP));
 
         return new ReporteVentasDto(
                 resumen,

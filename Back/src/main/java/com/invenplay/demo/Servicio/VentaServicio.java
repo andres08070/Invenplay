@@ -18,6 +18,7 @@ import com.invenplay.demo.Repositorio.RepositorioVenta;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +33,12 @@ import java.util.List;
 public class VentaServicio {
 
     private static final BigDecimal CANTIDAD_MAXIMA = new BigDecimal("999999999.99");
+
+    /** Valor de {@code idEmpleado} que significa "todas las ventas". */
+    private static final int TODAS_LAS_VENTAS = 0;
+
+    /** Ventas que devuelve el historial del panel. */
+    private static final int VENTAS_RECIENTES = 50;
 
     @Autowired
     private RepositorioVenta repositorioVenta;
@@ -52,17 +59,22 @@ public class VentaServicio {
     private EntityManager entityManager;
 
     /**
-     * Últimas 50 ventas de la empresa, de la más reciente a la más antigua.
+     * Últimas 50 ventas de la empresa, o solo las de un local, de la más
+     * reciente a la más antigua. {@code idLocal} NULL significa toda la
+     * empresa.
      */
     @Transactional(readOnly = true)
-    public List<Venta> listarVentas(Integer idUsuario) {
-        return repositorioVenta.findTop50ByUsuario_IdUsuarioOrderByFechaDesc(idUsuario);
+    public List<Venta> listarVentas(Integer idEmpresa, Integer idLocal) {
+        return repositorioVenta.buscarRecientes(
+                idEmpresa, filtroLocal(idLocal), PageRequest.of(0, VENTAS_RECIENTES));
     }
 
     /**
-     * Totales del día y acumulados históricos de la empresa.
+     * Totales del día y acumulados históricos de la empresa, o de un local.
      */
-    public ResumenVentasDto obtenerResumen(Integer idUsuario) {
+    public ResumenVentasDto obtenerResumen(Integer idEmpresa, Integer idLocal) {
+
+        int local = filtroLocal(idLocal);
 
         ZoneId zona = ZoneId.systemDefault();
         LocalDate hoy = LocalDate.now(zona);
@@ -70,15 +82,19 @@ public class VentaServicio {
         OffsetDateTime finDia = hoy.plusDays(1).atStartOfDay(zona).toOffsetDateTime();
 
         long ventasHoy = repositorioVenta
-                .countByUsuario_IdUsuarioAndFechaGreaterThanEqualAndFechaLessThan(
-                        idUsuario, inicioDia, finDia);
+                .contarEntre(idEmpresa, local, inicioDia, finDia);
 
         BigDecimal ingresosHoy = repositorioVenta
-                .sumarTotalEntre(idUsuario, inicioDia, finDia);
+                .sumarTotalEntre(idEmpresa, local, inicioDia, finDia);
 
-        BigDecimal ingresosTotales = repositorioVenta.sumarTotal(idUsuario);
+        BigDecimal ingresosTotales = repositorioVenta.sumarTotal(idEmpresa, local);
 
         return new ResumenVentasDto(ventasHoy, ingresosHoy, ingresosTotales);
+    }
+
+    /** 0 indica "todas las ventas de la empresa". */
+    private int filtroLocal(Integer idLocal) {
+        return idLocal != null ? idLocal : TODAS_LAS_VENTAS;
     }
 
     /**
@@ -122,7 +138,11 @@ public class VentaServicio {
         // líneas del mismo producto compartan el stock ya descontado.
         Integer idUsuario = usuario.getIdUsuario();
         Venta venta = new Venta();
-        venta.setUsuario(usuario);
+        // La empresa es la dueña de la venta; el local que la registra queda
+        // como vendedor. Así la venta no se pierde si se elimina al empleado
+        // y las consultas de la empresa no dependen de quién vendió.
+        venta.setUsuario(usuario.getEmpresa());
+        venta.setEmpleado(usuario);
         venta.setFecha(OffsetDateTime.now());
         BigDecimal total = BigDecimal.ZERO;
 
@@ -241,7 +261,7 @@ public class VentaServicio {
         entityManager.createNativeQuery(
                         "SELECT set_config('app.id_usuario_actual', :id, true)")
                 .setParameter("id", String.valueOf(
-                        resolverUsuarioAuditoria(idUsuario, request.getIdUsuarioActual())))
+                        resolverUsuarioAuditoria(idEmpresa, request.getIdUsuarioActual())))
                 .getSingleResult();
 
         return repositorioVenta.saveAndFlush(venta);

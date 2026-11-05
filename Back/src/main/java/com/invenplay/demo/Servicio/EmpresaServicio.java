@@ -19,9 +19,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +29,9 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class EmpresaServicio {
+
+    /** Valor de {@code idEmpleado} que significa "todas las ventas". */
+    private static final int TODAS_LAS_VENTAS = 0;
 
     private final RepositorioUsuario repositorioUsuario;
     private final RepositorioInventario repositorioInventario;
@@ -141,12 +142,11 @@ public class EmpresaServicio {
                                 ? local.getNombreEmpresa()
                                 : local.getCorreo(),
                         valor(repositorioVenta.sumarTotalEntre(
-                                local.getIdUsuario(), inicio, fin)),
+                                idEmpresa, local.getIdUsuario(), inicio, fin)),
                         repositorioVenta
-                                .countByUsuario_IdUsuarioAndFechaGreaterThanEqualAndFechaLessThan(
-                                        local.getIdUsuario(), inicio, fin),
+                                .contarEntre(idEmpresa, local.getIdUsuario(), inicio, fin),
                         valor(repositorioVenta.sumarGananciaEntre(
-                                local.getIdUsuario(), inicio, fin))))
+                                idEmpresa, local.getIdUsuario(), inicio, fin))))
                 .toList();
 
         BigDecimal total = locales.stream()
@@ -187,41 +187,27 @@ public class EmpresaServicio {
                 throw new IllegalArgumentException(
                         "El local no pertenece a tu empresa");
             }
-
-            empleados = empleados.stream()
-                    .filter(local -> local.getIdUsuario().equals(idEmpleado))
-                    .toList();
         }
 
-        if (empleados.isEmpty()) {
-            return new VentasEmpresaDto(
-                    diasValidos, BigDecimal.ZERO, BigDecimal.ZERO, 0,
-                    BigDecimal.ZERO, List.of());
-        }
-
-        Map<Integer, String> nombres = new HashMap<>();
-        empleados.forEach(local -> nombres.put(
-                local.getIdUsuario(),
-                local.getNombreEmpresa() != null
-                        ? local.getNombreEmpresa()
-                        : local.getCorreo()));
-
-        List<Integer> ids = empleados.stream()
-                .map(Usuario::getIdUsuario)
-                .toList();
+        // Sin filtro de local se devuelven todas las ventas de la empresa,
+        // incluidas las históricas que no tienen local identificado.
+        int filtro = idEmpleado != null ? idEmpleado : TODAS_LAS_VENTAS;
 
         List<VentaEmpresaDto> ventas = repositorioVenta
-                .buscarPorUsuariosEntre(ids, inicio, fin).stream()
-                .map(venta -> new VentaEmpresaDto(
-                        venta.getIdVenta(),
-                        venta.getFecha(),
-                        venta.getUsuario().getIdUsuario(),
-                        nombres.get(venta.getUsuario().getIdUsuario()),
-                        venta.getTotal(),
-                        gananciaDe(venta),
-                        venta.getDetalles().stream()
-                                .map(VentaDetalleDto::new)
-                                .toList()))
+                .buscarConDetalleEntre(idEmpresa, filtro, inicio, fin).stream()
+                .map(venta -> {
+                    Usuario vendedor = venta.getVendedor();
+                    return new VentaEmpresaDto(
+                            venta.getIdVenta(),
+                            venta.getFecha(),
+                            vendedor != null ? vendedor.getIdUsuario() : null,
+                            nombreLocal(vendedor),
+                            venta.getTotal(),
+                            gananciaDe(venta),
+                            venta.getDetalles().stream()
+                                    .map(VentaDetalleDto::new)
+                                    .toList());
+                })
                 .toList();
 
         BigDecimal total = ventas.stream()
@@ -270,14 +256,13 @@ public class EmpresaServicio {
                         inventarioServicio.getStockBajoMinimo());
 
         BigDecimal ventasPeriodo = valor(repositorioVenta
-                .sumarTotalEntre(idLocal, inicioPeriodo, fin));
+                .sumarTotalEntre(idEmpresa, idLocal, inicioPeriodo, fin));
 
         long ventasCantidad = repositorioVenta
-                .countByUsuario_IdUsuarioAndFechaGreaterThanEqualAndFechaLessThan(
-                        idLocal, inicioPeriodo, fin);
+                .contarEntre(idEmpresa, idLocal, inicioPeriodo, fin);
 
         BigDecimal ventasHoy = valor(repositorioVenta
-                .sumarTotalEntre(idLocal, inicioHoy, fin));
+                .sumarTotalEntre(idEmpresa, idLocal, inicioHoy, fin));
 
         return new LocalResumenDto(
                 idLocal,
@@ -293,7 +278,18 @@ public class EmpresaServicio {
                 ventasCantidad,
                 ventasHoy,
                 valor(repositorioVenta.sumarGananciaEntre(
-                        idLocal, inicioPeriodo, fin)));
+                        idEmpresa, idLocal, inicioPeriodo, fin)));
+    }
+
+    /** Nombre con el que se muestra el local que realizó la venta. */
+    private String nombreLocal(Usuario vendedor) {
+        if (vendedor == null) {
+            return null;
+        }
+        return vendedor.getNombreEmpresa() != null
+                && !vendedor.getNombreEmpresa().isBlank()
+                        ? vendedor.getNombreEmpresa()
+                        : vendedor.getCorreo();
     }
 
     private BigDecimal valor(BigDecimal valor) {
