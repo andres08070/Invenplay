@@ -712,6 +712,8 @@ let inventarioStockFiltro = 'todos';
 // Ajuste de inventario (restar / eliminar con motivo)
 let ajusteProducto = null;
 let ajusteTipo = 'RESTAR';
+// La unidad del producto ajustado decide si se pueden restar decimales.
+let ajusteAdmiteDecimales = true;
 
 // Prefijo de la empresa (NIT) para mostrar el SKU antes de guardar
 let empresaPrefijo = '';
@@ -785,7 +787,47 @@ async function cargarUnidades() {
 }
 
 function obtenerUnidad(nombre) {
-    return unidadesDisponibles.find(unidad => unidad.nombre === nombre) || null;
+    const buscado = String(nombre || '').trim().toLowerCase();
+
+    return unidadesDisponibles.find(
+        unidad => String(unidad.nombre).trim().toLowerCase() === buscado
+    ) || null;
+}
+
+/**
+ * Unidad con la que se mide un producto. Si la unidad no está en el catálogo
+ * se asume que NO admite decimales: es preferible pedir una cantidad entera
+ * antes que dejar vender "2,3 lapiceros".
+ */
+function unidadDelProducto(producto) {
+    const unidad = producto ? obtenerUnidad(producto.unidadMedida) : null;
+
+    if (unidad) {
+        return unidad;
+    }
+
+    const nombre = producto && producto.unidadMedida
+        ? producto.unidadMedida
+        : 'Unidad';
+
+    return {
+        nombre: nombre,
+        abreviatura: nombre,
+        permiteDecimales: false
+    };
+}
+
+/**
+ * Quita la parte decimal de un campo numérico cuando la unidad no los
+ * admite. Se aplica mientras el usuario escribe, no al enviar.
+ */
+function limitarACantidadEntera(input) {
+    const valor = String(input.value || '');
+    const entero = valor.split(/[.,]/)[0].replace(/[^\d]/g, '');
+
+    if (entero !== valor) {
+        input.value = entero;
+    }
 }
 
 // Llena el desplegable conservando la unidad del producto seleccionado
@@ -839,6 +881,15 @@ function actualizarPasoCantidad(nombreUnidad) {
 
 unidadSelect.addEventListener('change', () => {
     actualizarPasoCantidad(unidadSelect.value);
+});
+
+// En las unidades enteras el campo de cantidad no deja escribir decimales.
+cantidadInput.addEventListener('input', () => {
+    const unidad = obtenerUnidad(unidadSelect.value);
+
+    if (unidad && !unidad.permiteDecimales) {
+        limitarACantidadEntera(cantidadInput);
+    }
 });
 
 // Devuelve la abreviatura de una unidad ("kg", "und"...)
@@ -1279,8 +1330,15 @@ function abrirAjuste(producto, tipo) {
         + formatearCantidad(producto.cantidad) + ' '
         + abreviaturaUnidad(producto.unidadMedida);
     document.getElementById('ajusteCantidadCampo').hidden = esEliminar;
-    document.getElementById('ajusteCantidad').value = 1;
-    document.getElementById('ajusteCantidad').max = producto.cantidad;
+
+    const unidadAjuste = unidadDelProducto(producto);
+    const ajusteCantidadInput = document.getElementById('ajusteCantidad');
+
+    ajusteAdmiteDecimales = unidadAjuste.permiteDecimales;
+    ajusteCantidadInput.step = ajusteAdmiteDecimales ? '0.01' : '1';
+    ajusteCantidadInput.min = ajusteAdmiteDecimales ? '0.01' : '1';
+    ajusteCantidadInput.value = 1;
+    ajusteCantidadInput.max = producto.cantidad;
     document.getElementById('ajusteMotivo').value = '';
     document.getElementById('ajusteGuardar').textContent =
         esEliminar ? 'Eliminar producto' : 'Restar stock';
@@ -1323,9 +1381,14 @@ async function guardarAjuste() {
 
     if (ajusteTipo === 'RESTAR') {
         const cantidad = Number(document.getElementById('ajusteCantidad').value);
+        const unidadAjuste = unidadDelProducto(ajusteProducto);
 
         if (!Number.isFinite(cantidad) || cantidad <= 0) {
             ponerError('Indica una cantidad mayor a cero.');
+            return;
+        }
+        if (!unidadAjuste.permiteDecimales && !Number.isInteger(cantidad)) {
+            ponerError(`La unidad "${unidadAjuste.nombre}" no admite decimales.`);
             return;
         }
         if (cantidad > Number(ajusteProducto.cantidad)) {
@@ -1520,6 +1583,8 @@ let ventasActuales = [];
 let productoVentaActual = null;
 let ventaResultadosActuales = [];
 let ventaIndiceActivo = -1;
+// La unidad del producto elegido decide si la cantidad puede llevar decimales.
+let ventaAdmiteDecimales = false;
 
 const ventaProductoSelect = document.getElementById('ventaProducto');
 const ventaBusquedaInput = document.getElementById('ventaProductoBusqueda');
@@ -1540,6 +1605,37 @@ const registrarVentaBtn = document.getElementById('registrarVentaBtn');
 const vaciarCarritoBtn = document.getElementById('vaciarCarritoBtn');
 const ventasBody = document.getElementById('ventasBody');
 const ventasCount = document.getElementById('ventasCount');
+
+// Si la unidad no admite decimales, el campo no deja escribir la coma ni el
+// punto: "2,3 lapiceros" no es una cantidad válida.
+ventaCantidadInput.addEventListener('keydown', evento => {
+    if (ventaAdmiteDecimales) return;
+
+    if (['.', ',', 'e', 'E', '+', '-'].includes(evento.key)) {
+        evento.preventDefault();
+    }
+});
+
+ventaCantidadInput.addEventListener('input', () => {
+    if (!ventaAdmiteDecimales) {
+        limitarACantidadEntera(ventaCantidadInput);
+    }
+});
+
+// El mismo control en el campo de "Restar stock".
+document.getElementById('ajusteCantidad').addEventListener('keydown', evento => {
+    if (ajusteAdmiteDecimales) return;
+
+    if (['.', ',', 'e', 'E', '+', '-'].includes(evento.key)) {
+        evento.preventDefault();
+    }
+});
+
+document.getElementById('ajusteCantidad').addEventListener('input', evento => {
+    if (!ajusteAdmiteDecimales) {
+        limitarACantidadEntera(evento.target);
+    }
+});
 
 // Un producto se puede vender si tiene stock y no está inactivo/descontinuado
 function productoVendible(producto) {
@@ -1751,20 +1847,24 @@ function seleccionarProductoVenta(id, reiniciarCantidad = true) {
 
     if (!producto) {
         ventaPrecioInput.value = 0;
+        ventaAdmiteDecimales = false;
         ventaCantidadInput.step = '1';
+        ventaCantidadInput.min = '1';
         ventaStockAyuda.textContent = 'Elige un producto para ver el stock disponible.';
         ventaSeleccionado.hidden = true;
         ventaSeleccionadoNombre.textContent = '';
         return;
     }
 
-    const unidad = obtenerUnidad(producto.unidadMedida);
-    const admiteDecimales = unidad ? unidad.permiteDecimales : false;
+    const unidad = unidadDelProducto(producto);
+    const admiteDecimales = unidad.permiteDecimales;
     const stock = Number(producto.cantidad) || 0;
 
+    ventaAdmiteDecimales = admiteDecimales;
     ventaSeleccionado.hidden = false;
     ventaSeleccionadoNombre.textContent = `${producto.nombre} · ${producto.codigo}`;
     ventaCantidadInput.step = admiteDecimales ? '0.01' : '1';
+    ventaCantidadInput.min = admiteDecimales ? '0.01' : '1';
     ventaPrecioInput.value = Number(producto.precioVenta) || 0;
     ventaStockAyuda.textContent = `Stock disponible: ${formatearCantidad(stock)} `
         + `${abreviaturaUnidad(producto.unidadMedida)}`
@@ -1803,10 +1903,14 @@ function agregarAlCarrito() {
         return;
     }
 
-    const unidad = obtenerUnidad(producto.unidadMedida);
+    const unidad = unidadDelProducto(producto);
 
-    if (unidad && !unidad.permiteDecimales && !Number.isInteger(cantidad)) {
-        mostrarMensajeVenta(`La unidad "${unidad.nombre}" no admite decimales.`, 'error');
+    if (!unidad.permiteDecimales && !Number.isInteger(cantidad)) {
+        mostrarMensajeVenta(
+            `La unidad "${unidad.nombre}" no admite decimales. `
+            + `Usa una cantidad entera de "${producto.nombre}".`,
+            'error'
+        );
         ventaCantidadInput.focus();
         return;
     }

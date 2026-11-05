@@ -372,6 +372,17 @@ public class Controlador_Inventario {
             if (cantidad.stripTrailingZeros().scale() > 2) {
                 return error("La cantidad admite máximo 2 decimales");
             }
+
+            UnidadMedida unidadProducto = obtenerUnidad(producto.getUnidadMedida());
+
+            if (unidadProducto == null) {
+                return error("La unidad de medida del producto no es válida");
+            }
+            if (!unidadProducto.isPermiteDecimales()
+                    && cantidad.stripTrailingZeros().scale() > 0) {
+                return error("La unidad \"" + unidadProducto.getNombre()
+                        + "\" no admite decimales. Resta una cantidad entera");
+            }
             if (cantidad.compareTo(stock) > 0) {
                 return error("No puedes restar más de lo disponible ("
                         + formatearCantidad(stock) + ")");

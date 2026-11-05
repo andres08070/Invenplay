@@ -193,10 +193,11 @@ public class VentaServicio {
 
             UnidadMedida unidad = repositorioUnidadMedida
                     .findByNombreIgnoreCase(producto.getUnidadMedida())
-                    .orElse(null);
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "La unidad de medida de \"" + producto.getNombre()
+                                    + "\" no es válida"));
 
-            if (unidad != null && !unidad.isPermiteDecimales()
-                    && tieneDecimales(cantidad)) {
+            if (!unidad.isPermiteDecimales() && tieneDecimales(cantidad)) {
                 throw new IllegalArgumentException("La unidad \"" + unidad.getNombre()
                         + "\" no admite decimales. Vende una cantidad entera de \""
                         + producto.getNombre() + "\"");
