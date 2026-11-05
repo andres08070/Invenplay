@@ -5,6 +5,7 @@ import com.invenplay.demo.BD.ProductoInventarioDto;
 import com.invenplay.demo.BD.ResumenInventarioDto;
 import com.invenplay.demo.Repositorio.RepositorioAuditoria;
 import com.invenplay.demo.Repositorio.RepositorioInventario;
+import com.invenplay.demo.config.ZonaHoraria;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -12,7 +13,6 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.util.List;
 
 @Service
@@ -23,6 +23,10 @@ public class InventarioServicio {
 
     @Autowired
     private RepositorioAuditoria repositorioAuditoria;
+
+    /** Zona del negocio: el día cambia a las 00:00 de Colombia, no en la del servidor. */
+    @Autowired
+    private ZonaHoraria zonaNegocio;
 
     // Productos con cantidad menor o igual a este valor se consideran "stock bajo"
     @Value("${app.inventario.stock-bajo-minimo:5}")
@@ -60,10 +64,9 @@ public class InventarioServicio {
                 .countByUsuario_IdUsuarioAndEmpleado_IdUsuarioAndCantidadLessThanEqual(
                         idEmpresa, idEmpleado, stockBajoMinimo);
 
-        ZoneId zona = ZoneId.systemDefault();
-        LocalDate hoy = LocalDate.now(zona);
-        OffsetDateTime inicioDia = hoy.atStartOfDay(zona).toOffsetDateTime();
-        OffsetDateTime finDia = hoy.plusDays(1).atStartOfDay(zona).toOffsetDateTime();
+        LocalDate hoy = zonaNegocio.hoy();
+        OffsetDateTime inicioDia = zonaNegocio.inicioDelDia(hoy);
+        OffsetDateTime finDia = zonaNegocio.inicioDelDia(hoy.plusDays(1));
 
         long movimientosHoy = repositorioAuditoria
                 .contarMovimientosEntre(idEmpleado, inicioDia, finDia);
@@ -82,10 +85,9 @@ public class InventarioServicio {
         long stockBajo = repositorioInventario
                 .countByUsuario_IdUsuarioAndCantidadLessThanEqual(idUsuario, stockBajoMinimo);
 
-        ZoneId zona = ZoneId.systemDefault();
-        LocalDate hoy = LocalDate.now(zona);
-        OffsetDateTime inicioDia = hoy.atStartOfDay(zona).toOffsetDateTime();
-        OffsetDateTime finDia = hoy.plusDays(1).atStartOfDay(zona).toOffsetDateTime();
+        LocalDate hoy = zonaNegocio.hoy();
+        OffsetDateTime inicioDia = zonaNegocio.inicioDelDia(hoy);
+        OffsetDateTime finDia = zonaNegocio.inicioDelDia(hoy.plusDays(1));
 
         long movimientosHoy = repositorioAuditoria
                 .contarMovimientosEntre(idUsuario, inicioDia, finDia);

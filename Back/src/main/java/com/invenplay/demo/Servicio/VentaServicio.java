@@ -15,6 +15,7 @@ import com.invenplay.demo.Repositorio.RepositorioInventario;
 import com.invenplay.demo.Repositorio.RepositorioUnidadMedida;
 import com.invenplay.demo.Repositorio.RepositorioUsuario;
 import com.invenplay.demo.Repositorio.RepositorioVenta;
+import com.invenplay.demo.config.ZonaHoraria;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,7 +27,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.util.List;
 
 @Service
@@ -69,6 +69,10 @@ public class VentaServicio {
                 idEmpresa, filtroLocal(idLocal), PageRequest.of(0, VENTAS_RECIENTES));
     }
 
+    /** Zona del negocio: el día cambia a las 00:00 de Colombia, no en la del servidor. */
+    @Autowired
+    private ZonaHoraria zonaNegocio;
+
     /**
      * Totales del día y acumulados históricos de la empresa, o de un local.
      */
@@ -76,10 +80,9 @@ public class VentaServicio {
 
         int local = filtroLocal(idLocal);
 
-        ZoneId zona = ZoneId.systemDefault();
-        LocalDate hoy = LocalDate.now(zona);
-        OffsetDateTime inicioDia = hoy.atStartOfDay(zona).toOffsetDateTime();
-        OffsetDateTime finDia = hoy.plusDays(1).atStartOfDay(zona).toOffsetDateTime();
+        LocalDate hoy = zonaNegocio.hoy();
+        OffsetDateTime inicioDia = zonaNegocio.inicioDelDia(hoy);
+        OffsetDateTime finDia = zonaNegocio.inicioDelDia(hoy.plusDays(1));
 
         long ventasHoy = repositorioVenta
                 .contarEntre(idEmpresa, local, inicioDia, finDia);
@@ -143,7 +146,7 @@ public class VentaServicio {
         // y las consultas de la empresa no dependen de quién vendió.
         venta.setUsuario(usuario.getEmpresa());
         venta.setEmpleado(usuario);
-        venta.setFecha(OffsetDateTime.now());
+        venta.setFecha(OffsetDateTime.now(zonaNegocio.zona()));
         BigDecimal total = BigDecimal.ZERO;
 
         for (VentaItemRequest item : items) {

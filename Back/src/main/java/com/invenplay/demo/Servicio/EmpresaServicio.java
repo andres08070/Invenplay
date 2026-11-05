@@ -14,11 +14,11 @@ import com.invenplay.demo.BD.VentasPorLocalDto;
 import com.invenplay.demo.Repositorio.RepositorioInventario;
 import com.invenplay.demo.Repositorio.RepositorioUsuario;
 import com.invenplay.demo.Repositorio.RepositorioVenta;
+import com.invenplay.demo.config.ZonaHoraria;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,15 +37,18 @@ public class EmpresaServicio {
     private final RepositorioInventario repositorioInventario;
     private final RepositorioVenta repositorioVenta;
     private final InventarioServicio inventarioServicio;
+    private final ZonaHoraria zonaNegocio;
 
     public EmpresaServicio(RepositorioUsuario repositorioUsuario,
                            RepositorioInventario repositorioInventario,
                            RepositorioVenta repositorioVenta,
-                           InventarioServicio inventarioServicio) {
+                           InventarioServicio inventarioServicio,
+                           ZonaHoraria zonaNegocio) {
         this.repositorioUsuario = repositorioUsuario;
         this.repositorioInventario = repositorioInventario;
         this.repositorioVenta = repositorioVenta;
         this.inventarioServicio = inventarioServicio;
+        this.zonaNegocio = zonaNegocio;
     }
 
     /**
@@ -74,12 +77,10 @@ public class EmpresaServicio {
     @Transactional(readOnly = true)
     public List<LocalResumenDto> listarLocales(Integer idEmpresa) {
 
-        ZoneId zona = ZoneId.systemDefault();
-        LocalDate hoy = LocalDate.now(zona);
-        OffsetDateTime inicioPeriodo = hoy.minusDays(29)
-                .atStartOfDay(zona).toOffsetDateTime();
-        OffsetDateTime inicioHoy = hoy.atStartOfDay(zona).toOffsetDateTime();
-        OffsetDateTime fin = hoy.plusDays(1).atStartOfDay(zona).toOffsetDateTime();
+        LocalDate hoy = zonaNegocio.hoy();
+        OffsetDateTime inicioPeriodo = zonaNegocio.inicioDelDia(hoy.minusDays(29));
+        OffsetDateTime inicioHoy = zonaNegocio.inicioDelDia(hoy);
+        OffsetDateTime fin = zonaNegocio.inicioDelDia(hoy.plusDays(1));
 
         return repositorioUsuario.findEmpleadosDeEmpresa(idEmpresa).stream()
                 .map(local -> resumenDeLocal(local, idEmpresa,
@@ -104,12 +105,10 @@ public class EmpresaServicio {
             throw new IllegalArgumentException("El local no pertenece a tu empresa");
         }
 
-        ZoneId zona = ZoneId.systemDefault();
-        LocalDate hoy = LocalDate.now(zona);
-        OffsetDateTime inicioPeriodo = hoy.minusDays(29)
-                .atStartOfDay(zona).toOffsetDateTime();
-        OffsetDateTime inicioHoy = hoy.atStartOfDay(zona).toOffsetDateTime();
-        OffsetDateTime fin = hoy.plusDays(1).atStartOfDay(zona).toOffsetDateTime();
+        LocalDate hoy = zonaNegocio.hoy();
+        OffsetDateTime inicioPeriodo = zonaNegocio.inicioDelDia(hoy.minusDays(29));
+        OffsetDateTime inicioHoy = zonaNegocio.inicioDelDia(hoy);
+        OffsetDateTime fin = zonaNegocio.inicioDelDia(hoy.plusDays(1));
 
         LocalResumenDto resumen = resumenDeLocal(local, idEmpresa,
                 inicioPeriodo, inicioHoy, fin);
@@ -128,11 +127,9 @@ public class EmpresaServicio {
     public VentasPorLocalDto ventasPorLocal(Integer idEmpresa, Integer dias) {
         int diasValidos = dias == null ? 30 : Math.max(1, Math.min(dias, 365));
 
-        ZoneId zona = ZoneId.systemDefault();
-        LocalDate hoy = LocalDate.now(zona);
-        OffsetDateTime inicio = hoy.minusDays(diasValidos - 1L)
-                .atStartOfDay(zona).toOffsetDateTime();
-        OffsetDateTime fin = hoy.plusDays(1).atStartOfDay(zona).toOffsetDateTime();
+        LocalDate hoy = zonaNegocio.hoy();
+        OffsetDateTime inicio = zonaNegocio.inicioDelDia(hoy.minusDays(diasValidos - 1L));
+        OffsetDateTime fin = zonaNegocio.inicioDelDia(hoy.plusDays(1));
 
         List<VentaLocalDto> locales = repositorioUsuario
                 .findEmpleadosDeEmpresa(idEmpresa).stream()
@@ -170,11 +167,9 @@ public class EmpresaServicio {
 
         int diasValidos = dias == null ? 30 : Math.max(1, Math.min(dias, 365));
 
-        ZoneId zona = ZoneId.systemDefault();
-        LocalDate hoy = LocalDate.now(zona);
-        OffsetDateTime inicio = hoy.minusDays(diasValidos - 1L)
-                .atStartOfDay(zona).toOffsetDateTime();
-        OffsetDateTime fin = hoy.plusDays(1).atStartOfDay(zona).toOffsetDateTime();
+        LocalDate hoy = zonaNegocio.hoy();
+        OffsetDateTime inicio = zonaNegocio.inicioDelDia(hoy.minusDays(diasValidos - 1L));
+        OffsetDateTime fin = zonaNegocio.inicioDelDia(hoy.plusDays(1));
 
         List<Usuario> empleados =
                 repositorioUsuario.findEmpleadosDeEmpresa(idEmpresa);

@@ -7,6 +7,7 @@ import com.invenplay.demo.Servicio.ReportePdfServicio;
 import com.invenplay.demo.Servicio.ReporteServicio;
 import com.invenplay.demo.config.SesionActual;
 import com.invenplay.demo.config.UsuarioSesion;
+import com.invenplay.demo.config.ZonaHoraria;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -20,7 +21,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -40,6 +40,10 @@ public class Controlador_Reportes {
 
     @Autowired
     private SesionActual sesionActual;
+
+    /** Zona del negocio: el nombre del PDF usa la fecha de Colombia. */
+    @Autowired
+    private ZonaHoraria zonaNegocio;
 
     /**
      * Reporte de ventas de la empresa para los últimos días indicados.
@@ -84,7 +88,7 @@ public class Controlador_Reportes {
 
             int diasPdf = reporte.getResumen() != null ? reporte.getResumen().getDias() : dias;
             String archivo = "reporte-ventas-"
-                    + LocalDate.now() + "-" + diasPdf + "dias.pdf";
+                    + zonaNegocio.hoy() + "-" + diasPdf + "dias.pdf";
 
             HttpHeaders cabeceras = new HttpHeaders();
             cabeceras.setContentType(MediaType.APPLICATION_PDF);

@@ -9,6 +9,7 @@ import com.invenplay.demo.BD.Venta;
 import com.invenplay.demo.BD.VentaDetalle;
 import com.invenplay.demo.BD.VentaDiaDto;
 import com.invenplay.demo.Repositorio.RepositorioVenta;
+import com.invenplay.demo.config.ZonaHoraria;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,6 +40,10 @@ public class ReporteServicio {
     @Autowired
     private RepositorioVenta repositorioVenta;
 
+    /** Zona del negocio: el día cambia a las 00:00 de Colombia, no en la del servidor. */
+    @Autowired
+    private ZonaHoraria zonaNegocio;
+
     /**
      * Construye el reporte de ventas de los últimos días indicados.
      * Los días sin ventas se devuelven en cero para que la gráfica
@@ -53,12 +58,12 @@ public class ReporteServicio {
         int dias = normalizarDias(diasSolicitados);
         int local = idLocal != null ? idLocal : TODAS_LAS_VENTAS;
 
-        ZoneId zona = ZoneId.systemDefault();
-        LocalDate hoy = LocalDate.now(zona);
+        ZoneId zona = zonaNegocio.zona();
+        LocalDate hoy = zonaNegocio.hoy();
         LocalDate primerDia = hoy.minusDays(dias - 1L);
 
-        OffsetDateTime inicio = primerDia.atStartOfDay(zona).toOffsetDateTime();
-        OffsetDateTime fin = hoy.plusDays(1).atStartOfDay(zona).toOffsetDateTime();
+        OffsetDateTime inicio = zonaNegocio.inicioDelDia(primerDia);
+        OffsetDateTime fin = zonaNegocio.inicioDelDia(hoy.plusDays(1));
 
         List<Venta> ventas = repositorioVenta
                 .buscarEntre(idEmpresa, local, inicio, fin);

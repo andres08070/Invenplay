@@ -6,6 +6,7 @@ import com.invenplay.demo.BD.ReporteVentasDto;
 import com.invenplay.demo.BD.ResumenReporteDto;
 import com.invenplay.demo.BD.Usuario;
 import com.invenplay.demo.BD.VentaDiaDto;
+import com.invenplay.demo.config.ZonaHoraria;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -57,6 +58,13 @@ public class ReportePdfServicio {
     private static final DateTimeFormatter FORMATO_FECHA_HORA =
             DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
+    /** Zona del negocio: las fechas del PDF se calculan en hora de Colombia. */
+    private final ZonaHoraria zonaNegocio;
+
+    public ReportePdfServicio(ZonaHoraria zonaNegocio) {
+        this.zonaNegocio = zonaNegocio;
+    }
+
     /**
      * Construye el PDF y lo devuelve como arreglo de bytes.
      */
@@ -94,7 +102,7 @@ public class ReportePdfServicio {
                 : new ArrayList<>();
 
         int dias = resumen.getDias() > 0 ? resumen.getDias() : 30;
-        LocalDate fechaFin = LocalDate.now();
+        LocalDate fechaFin = zonaNegocio.hoy();
         LocalDate fechaInicio = fechaFin.minusDays(dias - 1L);
 
         // ---------- Encabezado ----------
@@ -124,7 +132,8 @@ public class ReportePdfServicio {
         lienzo.texto("Del " + FORMATO_FECHA.format(fechaInicio)
                         + " al " + FORMATO_FECHA.format(fechaFin),
                 MARGEN, lienzo.y, 8.5f, false, GRIS);
-        lienzo.textoDerecha("Generado el " + FORMATO_FECHA_HORA.format(LocalDateTime.now()),
+        lienzo.textoDerecha("Generado el " + FORMATO_FECHA_HORA.format(
+                        LocalDateTime.now(zonaNegocio.zona())),
                 MARGEN + ANCHO_CONTENIDO, lienzo.y, 8.5f, false, GRIS);
 
         lienzo.y -= 8;
