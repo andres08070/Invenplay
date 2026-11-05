@@ -145,22 +145,11 @@ public class Controlador_Principal {
 
         UsuarioSesion usuario = identidad.get();
 
-        // Una sola sesión activa por cuenta: si ya hay una abierta en otro
-        // dispositivo, no se permite un segundo inicio de sesión.
-        synchronized (sesionUnica) {
-            if (sesionUnica.tieneSesionActiva(cuenta.getIdUsuario())) {
-                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
-                        "success", false,
-                        "codigo", "SESION_ACTIVA",
-                        "message", "Esta cuenta ya tiene una sesión activa en otro "
-                                + "dispositivo. Cierra sesión allí o espera a que esa "
-                                + "sesión se cierre por inactividad."
-                ));
-            }
-
-            sesionServicio.iniciar(request, response, usuario);
-            sesionUnica.registrar(cuenta.getIdUsuario(), request.getSession(false));
-        }
+        // Se permite más de una sesión por cuenta: si la cuenta ya está
+        // abierta en otro dispositivo, este acceso también es válido. La
+        // sesión anterior sigue viva hasta que se cierre o caduque.
+        sesionServicio.iniciar(request, response, usuario);
+        sesionUnica.registrar(cuenta.getIdUsuario(), request.getSession(false));
 
         Map<String, Object> respuesta = respuestaSesion(usuario);
         respuesta.put("success", true);

@@ -7,13 +7,18 @@ import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.stereotype.Service;
 
 /**
- * Controla que una cuenta tenga una sola sesión activa a la vez.
+ * Registro de las sesiones activas de cada cuenta.
  *
  * <p>Se apoya en el {@link SessionRegistry} de Spring Security: el registro
  * guarda el id de sesión por usuario y se limpia cuando la sesión se
  * destruye (cierre de sesión o caducidad), gracias a
  * {@code HttpSessionEventPublisher}. Una sesión sin latido del dashboard
  * durante 30 segundos se considera abandonada.</p>
+ *
+ * <p>Una cuenta puede tener varias sesiones abiertas a la vez (varios
+ * dispositivos o pestañas). El registro sirve para mostrar quién está en
+ * línea y para que el administrador cierre esas sesiones cuando haga
+ * falta.</p>
  */
 @Service
 public class SesionUnicaServicio {

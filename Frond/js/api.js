@@ -301,7 +301,38 @@
         });
     }
 
+    /**
+     * Al volver atrás con el botón del navegador se cierra la sesión.
+     *
+     * Se agrega una entrada al historial para que "atrás" se quede en la
+     * misma página y dispare popstate, en lugar de abandonar el dashboard
+     * dejando la sesión abierta. Si el navegador restaura la página desde su
+     * caché (atrás/adelante), también se cierra la sesión.
+     */
+    function vigilarVolverAtras() {
+        if (!esPaginaPrivada()) {
+            return;
+        }
+
+        try {
+            history.pushState({ invenplay: 'privada' }, '', window.location.href);
+        } catch (error) {
+            // Algunos navegadores no permiten modificar el historial.
+        }
+
+        window.addEventListener('popstate', () => {
+            cerrarSesion();
+        });
+
+        window.addEventListener('pageshow', evento => {
+            if (evento.persisted) {
+                cerrarSesion();
+            }
+        });
+    }
+
     iniciarLatido();
+    vigilarVolverAtras();
 
     global.Api = {
         peticion,
