@@ -323,10 +323,10 @@
        --------------------------------------------------------- */
     function redirigirPorRol(rol) {
         const destino = rol === 'Administrador'
-            ? 'Dashboard-admin.html'
+            ? '/administracion'
             : rol === 'Empleado'
-                ? 'Dashboar-inicio.html'
-                : 'Index.html';
+                ? '/dashboard'
+                : '/';
 
         window.location.replace(destino);
     }

@@ -28,13 +28,13 @@
     }
 
     function enPaginaDeLogin() {
-        const archivo = (window.location.pathname.split('/').pop() || '').toLowerCase();
-        return archivo === '' || archivo === 'index.html';
+        const ruta = (window.location.pathname || '/').toLowerCase();
+        return ruta === '/' || ruta === '/index.html';
     }
 
     function redirigirAlLogin() {
         if (enPaginaDeLogin()) return;
-        window.location.replace('Index.html');
+        window.location.replace('/');
     }
 
     /**
@@ -208,7 +208,7 @@
         } finally {
             limpiarDatosLocales();
             limpiarTokenCsrf();
-            window.location.replace('Index.html');
+            window.location.replace('/');
         }
     }
 
@@ -242,12 +242,12 @@
     function esPaginaPrivada() {
         const ruta = (window.location.pathname || '').toLowerCase();
 
-        return ruta.endsWith('dashboar-inicio.html')
+        return ruta === '/dashboard'
+            || ruta === '/empresa'
+            || ruta === '/administracion'
+            || ruta.endsWith('dashboar-inicio.html')
             || ruta.endsWith('dashboar-empresa.html')
-            || ruta.endsWith('dashboard-admin.html')
-            || ruta.endsWith('dashboar-inicio')
-            || ruta.endsWith('dashboar-empresa')
-            || ruta.endsWith('dashboard-admin');
+            || ruta.endsWith('dashboard-admin.html');
     }
 
     let latidoTimer = null;
@@ -269,7 +269,7 @@
                 }
             }).then(respuesta => {
                 if (respuesta.status === 401) {
-                    window.location.replace('Index.html');
+                    window.location.replace('/');
                 }
             }).catch(() => {
                 // Se reintenta en el siguiente latido.

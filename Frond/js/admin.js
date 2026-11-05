@@ -1223,7 +1223,7 @@ async function validarSesion() {
     }
 
     if (rolActual !== 'Administrador') {
-        window.location.replace('Dashboar-inicio.html');
+        window.location.replace('/dashboard');
         return false;
     }
 

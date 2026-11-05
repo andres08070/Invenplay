@@ -79,8 +79,8 @@ loginForm.addEventListener('submit', async function (e) {
         // La cuenta de empresa entra a su panel de gestión; el empleado y
         // el administrador siguen usando el panel operativo.
         const destino = data.rol === 'Empresa'
-            ? 'Dashboar-empresa.html'
-            : 'Dashboar-inicio.html';
+            ? '/empresa'
+            : '/dashboard';
 
         window.location.href = destino;
 
