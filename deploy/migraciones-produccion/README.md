@@ -14,15 +14,15 @@ idempotentes: se pueden volver a ejecutar sin efecto.
 | Empresa | fila de `usuarios` con rol `Empresa` |
 | Local | fila de `usuarios` con rol `Empleado` y `id_empresa` apuntando a la empresa |
 | Producto | fila de `inventario` con `id_usuario` = empresa y `id_empleado` = local |
-| Venta | fila de `ventas` con `id_usuario` = local que vendió |
+| Venta | fila de `ventas` con `id_usuario` = empresa dueña e `id_empleado` = local que vendió |
 
 - Un empleado **es** un local: no existe una tabla `locales` separada.
 - `inventario.id_empleado` puede ser `NULL`. Ese es el estado de los productos
   creados antes del cambio; el código actual **no los muestra en ningún panel**
   hasta que se les asigne un local.
-- `ventas.id_usuario` ahora es el local que vendió, no la empresa. Las ventas
-  viejas registradas a nombre de la cuenta de empresa ya no aparecen en el panel
-  de empresa; siguen en la base.
+- `ventas.id_usuario` es la empresa dueña del historial. El local que vendió está
+  en `ventas.id_empleado`; en las ventas históricas esa columna queda `NULL` y el
+  código sigue leyendo al vendedor desde `id_usuario`.
 
 ## Orden de ejecución
 
@@ -64,7 +64,7 @@ psql -U invenplay -d invenplay -f 06-alinear-esquema-local.sql
 | `03b-...asignar-todos.sql` | Opcional. Asigna también los de empresas con varios locales al local más antiguo. Guarda respaldo. |
 | `04-movimientos-inventario.sql` | Crea/ completa `movimientos_inventario` (motivo de restar/eliminar). |
 | `05-verificacion.sql` | Solo lectura. Lista OK/FALTA y el inventario visible/invisible por empresa. |
-| `06-alinear-esquema-local.sql` | Deja el esquema igual al de desarrollo: crea `movimientos_inventario` y `aceptaciones_legales`, cambia las FK a `ON DELETE CASCADE`, unifica la unicidad del inventario y **elimina `ventas.id_empleado`** (columna que el código no usa; el local de la venta es `ventas.id_usuario`). No borra registros. |
+| `06-alinear-esquema-local.sql` | Deja el esquema igual al de desarrollo: crea `movimientos_inventario` y `aceptaciones_legales`, cambia las FK a `ON DELETE CASCADE`, unifica la unicidad del inventario y **agrega `ventas.id_empleado`** (el local que vendió, nullable para conservar las ventas históricas). No borra registros. |
 | `99-revertir-asignacion.sql` | Deshace la asignación de 03/03b usando la tabla de respaldo. |
 
 ## Detalles importantes
@@ -81,9 +81,9 @@ psql -U invenplay -d invenplay -f 06-alinear-esquema-local.sql
 - **Borrar un local no borra sus productos**, pero los deja sin local
   (`ON DELETE SET NULL`) y por lo tanto invisibles. Antes de eliminar un local hay
   que mover o eliminar su inventario.
-- **Borrar un local sí borra sus ventas** (`ventas.id_usuario` tiene
-  `ON DELETE CASCADE`). Es el comportamiento que ya existía con usuarios, pero
-  ahora las ventas cuelgan del local.
+- **Borrar un local no borra sus ventas**: `ventas.id_empleado` queda `NULL`
+  (`ON DELETE SET NULL`) y la venta sigue en el historial de la empresa. Borrar la
+  **empresa** sí borra sus ventas (`ventas.id_usuario` tiene `ON DELETE CASCADE`).
 - La tabla `inventario_asignacion_respaldo` es auxiliar, no la usa la aplicación.
   Se puede eliminar cuando la asignación esté validada:
   `DROP TABLE public.inventario_asignacion_respaldo;`

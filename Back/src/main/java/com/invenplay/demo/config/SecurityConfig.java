@@ -104,6 +104,11 @@ public class SecurityConfig {
             // sesión del servidor y borrar la cookie.
             .logout(AbstractHttpConfigurer::disable)
 
+            // La aplicación no usa formulario de login ni autenticación
+            // básica: el acceso se hace por /api/auth/login.
+            .formLogin(AbstractHttpConfigurer::disable)
+            .httpBasic(AbstractHttpConfigurer::disable)
+
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
@@ -111,6 +116,30 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                 .requestMatchers(HttpMethod.POST,
                         "/api/auth/login").permitAll()
+
+                // Páginas públicas: login, contacto y documentos legales.
+                // Los nombres .html antiguos solo redirigen a la ruta limpia;
+                // el archivo no se sirve desde el disco.
+                .requestMatchers(HttpMethod.GET,
+                        "/",
+                        "/contacto", "/terminos", "/privacidad", "/cookies",
+                        "/index.html", "/Index.html",
+                        "/Contacto.html", "/contacto.html",
+                        "/Terminos.html", "/terminos.html",
+                        "/Privacidad.html", "/privacidad.html",
+                        "/Cookies.html", "/cookies.html",
+                        "/Dashboar-inicio.html", "/dashboar-inicio.html",
+                        "/Dashboar-empresa.html", "/dashboar-empresa.html",
+                        "/Dashboard-admin.html", "/dashboard-admin.html").permitAll()
+
+                // Paneles privados: la autorización se hace en el servidor
+                // antes de entregar el HTML, no después con JavaScript.
+                .requestMatchers(HttpMethod.GET, "/dashboard")
+                        .hasAnyRole("Empleado", "Administrador")
+                .requestMatchers(HttpMethod.GET, "/empresa")
+                        .hasRole("Empresa")
+                .requestMatchers(HttpMethod.GET, "/administracion")
+                        .hasRole("Administrador")
 
                 // Solo el administrador puede gestionar usuarios.
                 .requestMatchers("/api/admin/**").hasRole("Administrador")

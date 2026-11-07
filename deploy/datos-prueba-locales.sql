@@ -109,8 +109,8 @@ WHERE e.correo = 'empresa@gmail.com'
   );
 
 -- Venta 1 del Local Uno (hace 2 días)
-INSERT INTO ventas (id_usuario, total, fecha)
-SELECT u.id_usuario, 11800, now() - interval '2 days'
+INSERT INTO ventas (id_usuario, id_empleado, total, fecha)
+SELECT u.id_empresa, u.id_usuario, 11800, now() - interval '2 days'
 FROM usuarios u
 WHERE u.correo = 'local1@invenplay.test';
 
@@ -133,8 +133,8 @@ WHERE i.codigo = 'L1-002'
   AND i.id_empleado = (SELECT id_usuario FROM usuarios WHERE correo = 'local1@invenplay.test');
 
 -- Venta 2 del Local Uno (hace 9 días)
-INSERT INTO ventas (id_usuario, total, fecha)
-SELECT u.id_usuario, 19300, now() - interval '9 days'
+INSERT INTO ventas (id_usuario, id_empleado, total, fecha)
+SELECT u.id_empresa, u.id_usuario, 19300, now() - interval '9 days'
 FROM usuarios u
 WHERE u.correo = 'local1@invenplay.test';
 
@@ -157,8 +157,8 @@ WHERE i.codigo = 'L1-004'
   AND i.id_empleado = (SELECT id_usuario FROM usuarios WHERE correo = 'local1@invenplay.test');
 
 -- Venta 1 del Local Dos (hace 1 día)
-INSERT INTO ventas (id_usuario, total, fecha)
-SELECT u.id_usuario, 21000, now() - interval '1 day'
+INSERT INTO ventas (id_usuario, id_empleado, total, fecha)
+SELECT u.id_empresa, u.id_usuario, 21000, now() - interval '1 day'
 FROM usuarios u
 WHERE u.correo = 'local2@invenplay.test';
 
@@ -181,8 +181,8 @@ WHERE i.codigo = 'L2-002'
   AND i.id_empleado = (SELECT id_usuario FROM usuarios WHERE correo = 'local2@invenplay.test');
 
 -- Venta 2 del Local Dos (hace 12 días)
-INSERT INTO ventas (id_usuario, total, fecha)
-SELECT u.id_usuario, 11000, now() - interval '12 days'
+INSERT INTO ventas (id_usuario, id_empleado, total, fecha)
+SELECT u.id_empresa, u.id_usuario, 11000, now() - interval '12 days'
 FROM usuarios u
 WHERE u.correo = 'local2@invenplay.test';
 
@@ -205,8 +205,8 @@ WHERE i.codigo = 'L2-005'
   AND i.id_empleado = (SELECT id_usuario FROM usuarios WHERE correo = 'local2@invenplay.test');
 
 -- Venta 1 del Local Tres (hace 3 días)
-INSERT INTO ventas (id_usuario, total, fecha)
-SELECT u.id_usuario, 19500, now() - interval '3 days'
+INSERT INTO ventas (id_usuario, id_empleado, total, fecha)
+SELECT u.id_empresa, u.id_usuario, 19500, now() - interval '3 days'
 FROM usuarios u
 WHERE u.correo = 'local3@invenplay.test';
 
@@ -229,8 +229,8 @@ WHERE i.codigo = 'L3-002'
   AND i.id_empleado = (SELECT id_usuario FROM usuarios WHERE correo = 'local3@invenplay.test');
 
 -- Venta 2 del Local Tres (hace 18 días)
-INSERT INTO ventas (id_usuario, total, fecha)
-SELECT u.id_usuario, 21500, now() - interval '18 days'
+INSERT INTO ventas (id_usuario, id_empleado, total, fecha)
+SELECT u.id_empresa, u.id_usuario, 21500, now() - interval '18 days'
 FROM usuarios u
 WHERE u.correo = 'local3@invenplay.test';
 

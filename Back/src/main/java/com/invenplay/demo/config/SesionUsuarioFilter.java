@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpSession;
 
 import java.io.IOException;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -25,6 +26,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * se invalida.</p>
  */
 public class SesionUsuarioFilter extends OncePerRequestFilter {
+
+    /** Páginas que requieren una sesión válida. */
+    private static final Set<String> PAGINAS_PRIVADAS = Set.of(
+            "/dashboard",
+            "/empresa",
+            "/administracion");
 
     private final SesionServicio sesionServicio;
     private final SessionRegistry registroSesiones;
@@ -44,9 +51,10 @@ public class SesionUsuarioFilter extends OncePerRequestFilter {
                                     FilterChain filterChain)
             throws ServletException, IOException {
 
-        // El backend solo atiende /api/**; no se consulta la base de datos
-        // para recursos estáticos ni para el despachador de errores.
-        if (!request.getRequestURI().startsWith("/api/")) {
+        // La base de datos solo se consulta para la API y para las páginas
+        // privadas. Los recursos estáticos, el login y las páginas legales
+        // no necesitan cargar la sesión.
+        if (!requiereValidacion(request)) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -106,5 +114,25 @@ public class SesionUsuarioFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private boolean requiereValidacion(HttpServletRequest request) {
+        String ruta = rutaRelativa(request);
+        return ruta.startsWith("/api/") || PAGINAS_PRIVADAS.contains(ruta);
+    }
+
+    private String rutaRelativa(HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        String contexto = request.getContextPath();
+
+        if (uri == null) {
+            return "";
+        }
+
+        if (!contexto.isEmpty() && uri.startsWith(contexto)) {
+            return uri.substring(contexto.length());
+        }
+
+        return uri;
     }
 }

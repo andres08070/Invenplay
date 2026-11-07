@@ -79,6 +79,25 @@
                 </dependency>
 	</dependencies>
 	<build>
+		<!--
+			Las páginas HTML se empaquetan en el jar bajo /paginas. No se
+			copian a /static para que Spring Boot no las publique como
+			archivos sueltos: solo se entregan por las rutas controladas
+			de Controlador_Paginas, después de validar la sesión y el rol.
+		-->
+		<resources>
+			<resource>
+				<directory>src/main/resources</directory>
+			</resource>
+			<resource>
+				<directory>${project.basedir}/../Frond</directory>
+				<targetPath>paginas</targetPath>
+				<filtering>false</filtering>
+				<includes>
+					<include>*.html</include>
+				</includes>
+			</resource>
+		</resources>
 		<plugins>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>

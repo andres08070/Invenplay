@@ -34,12 +34,32 @@ ALTER TABLE public.ventas
     ON DELETE CASCADE;
 
 -- ------------------------------------------------------------
--- 2. ventas.id_empleado no existe en el esquema local y el
---    codigo no la usa: el local de la venta es ventas.id_usuario.
---    ATENCION: elimina la columna y sus datos.
+-- 2. ventas.id_empleado: la entidad Venta y el panel de empresa
+--    la usan para saber qué local vendió. Es nullable para no
+--    perder las ventas históricas (quedan con NULL).
 -- ------------------------------------------------------------
-ALTER TABLE public.ventas DROP CONSTRAINT IF EXISTS fk_ventas_empleado;
-ALTER TABLE public.ventas DROP COLUMN IF EXISTS id_empleado;
+ALTER TABLE public.ventas ADD COLUMN IF NOT EXISTS id_empleado integer;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint c
+        JOIN pg_class t ON t.oid = c.conrelid
+        JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = ANY (c.conkey)
+        WHERE c.contype = 'f'
+          AND t.relname = 'ventas'
+          AND a.attname = 'id_empleado'
+    ) THEN
+        ALTER TABLE public.ventas
+            ADD CONSTRAINT fk_ventas_empleado
+            FOREIGN KEY (id_empleado) REFERENCES public.usuarios(id_usuario)
+            ON DELETE SET NULL;
+    END IF;
+END $$;
+
+CREATE INDEX IF NOT EXISTS idx_ventas_empleado_fecha
+    ON public.ventas (id_empleado, fecha DESC);
 
 -- ------------------------------------------------------------
 -- 3. Unicidad del inventario por local, tal como en el local:
@@ -140,6 +160,6 @@ SELECT 'movimientos_inventario' AS objeto, to_regclass('public.movimientos_inven
 UNION ALL
 SELECT 'aceptaciones_legales', to_regclass('public.aceptaciones_legales') IS NOT NULL
 UNION ALL
-SELECT 'ventas.id_empleado eliminada',
-       NOT EXISTS (SELECT 1 FROM information_schema.columns
-                   WHERE table_schema = 'public' AND table_name = 'ventas' AND column_name = 'id_empleado');
+SELECT 'ventas.id_empleado creada',
+       EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = 'public' AND table_name = 'ventas' AND column_name = 'id_empleado');

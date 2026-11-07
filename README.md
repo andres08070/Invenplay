@@ -24,14 +24,43 @@ Antes de publicar o vender la aplicación:
 
 ## Desarrollo local
 
-- Backend: en `Back/`, ejecuta `.\mvnw.cmd spring-boot:run` y queda en `http://localhost:8080`.
-- Frontend: abre `Frond/Index.html` con Live Server (`http://127.0.0.1:5500`).
+- Backend: en `Back/`, define la contraseña de PostgreSQL y ejecuta `.\mvnw.cmd spring-boot:run`. Queda en `http://localhost:8080`.
 
-`Frond/js/config.js` arma la URL de la API con el **mismo hostname** de la página. No mezcles `localhost` en la página con `127.0.0.1` en la API (o al revés): el navegador los trata como sitios distintos, no envía la cookie `XSRF-TOKEN` y el login falla con "Token CSRF inválido o ausente". Los orígenes permitidos por defecto están en `app.cors.allowed-origins` (`application.properties`).
+  ```powershell
+  $env:DB_PASSWORD = "tu_contrasena_local"
+  .\mvnw.cmd spring-boot:run
+  ```
+
+  `DB_PASSWORD` no tiene valor por defecto en `application.properties`: si falta, la aplicación falla al arrancar en lugar de usar una credencial escrita en el repositorio. Opcionalmente puedes definir `DB_URL` y `DB_USERNAME`. Las pruebas usan la misma base: exporta `DB_PASSWORD` antes de `.\mvnw.cmd test`.
+
+- Frontend: abre `Frond/Index.html` con Live Server (`http://127.0.0.1:5500`). El backend también entrega las páginas en `http://localhost:8080`, pero en desarrollo los estilos y scripts se sirven con Live Server.
+
+`Frond/js/config.js` arma la URL de la API con el **mismo hostname** de la página. No mezcles `localhost` en la página con `127.0.0.1` en la API (o al revés): el navegador los trata como sitios distintos, no envía la cookie `XSRF-TOKEN` y el login falla con "Token CSRF inválido o ausente". Si la página ya viene del backend (puerto 8080 o el dominio de producción), se usan rutas relativas y no hay CORS de por medio. Los orígenes permitidos por defecto están en `app.cors.allowed-origins` (`application.properties`).
+
+## Rutas y protección de páginas
+
+Las páginas **no se publican como archivos sueltos**. El build de `Back/` copia los HTML de `Frond/` al jar, bajo `paginas/`, y `Controlador_Paginas` los entrega únicamente por estas rutas:
+
+| Ruta | Acceso |
+|---|---|
+| `/` | Público (login). Si ya hay sesión, redirige al panel |
+| `/contacto`, `/terminos`, `/privacidad`, `/cookies` | Público |
+| `/dashboard` | Sesión con rol `Empleado` o `Administrador` |
+| `/empresa` | Sesión con rol `Empresa` |
+| `/administracion` | Sesión con rol `Administrador` |
+
+La comprobación la hace Spring Security **antes** de entregar el HTML. Un usuario sin sesión que abra `/dashboard` recibe una redirección al login; una cuenta con rol equivocado recibe una redirección a su propio panel. Ya no existe `invenplay.com/dashboard.html` ni `invenplay.com/Index.html`: Nginx bloquea cualquier `.html` y los nombres antiguos redirigen 301 a la ruta limpia. El resto de rutas desconocidas también se rechaza.
+
+Ventajas de este esquema:
+
+- El HTML de un panel nunca se envía a quien no tiene permiso (antes solo se ocultaba con JavaScript).
+- Los archivos `.sql`, `.env`, respaldos o documentación no son accesibles desde el navegador.
+- Las URLs del navegador no exponen nombres internos de archivo.
+- La sesión se revalida también al cargar una página privada, no solo al llamar a la API.
 
 ## Empleados
 
-Un empleado es una cuenta con rol `Empleado` asociada a **una sola** empresa (columna `usuarios.id_empleado`). Es el **local** de la empresa: cada local tiene su **propio inventario** (`inventario.id_empleado`) y registra sus **propias ventas**, y la empresa los consulta por separado desde su panel.
+Un empleado es una cuenta con rol `Empleado` asociada a **una sola** empresa (columna `usuarios.id_empresa`). Es el **local** de la empresa: cada local tiene su **propio inventario** (`inventario.id_empleado`) y registra sus **propias ventas** (`ventas.id_empleado`), y la empresa los consulta por separado desde su panel.
 
 - Se crean y editan desde `Dashboard-admin.html` con rol `Empleado`: el formulario muestra el campo **Empresa** (obligatorio) y oculta el NIT.
 - Un empleado no puede quedar sin empresa, ni asociarse a una cuenta que no sea de rol `Empresa`, ni a su propia cuenta. La relación es una sola columna, así que no puede pertenecer a dos empresas.
@@ -127,6 +156,7 @@ Si solo necesitas el esquema (sin datos), usa los archivos versionados:
 - `deploy/esquema-invenplay.sql` es la copia exacta del esquema de la base de desarrollo (sin datos ni contraseñas). Cualquier cambio de esquema debe reflejarse ahí.
 - `deploy/datos-base.sql` carga los catálogos que la aplicación necesita (roles, estados, unidades de medida y categorías). Es idempotente.
 - La cuenta de administrador no se incluye: se crea aparte con su hash BCrypt.
+- Si restauras el respaldo `Invenplay.sql` en una base nueva, ejecuta después `Back/sql/ventas.sql` para agregar `ventas.id_empleado` (el respaldo puede ser anterior a la separación empresa/local).
 
 Importante:
 
@@ -137,23 +167,46 @@ Importante:
 - Si la base es anterior a la sesión con empleados, aplica una vez `deploy/migracion-sesion-empleados.sql`. Sin la columna `usuarios.id_empresa` el inicio de sesión responde error 500, porque la entidad `Usuario` y la consulta de acceso ya la usan.
 - Si la base es anterior al inventario por local, aplica `deploy/migracion-inventario-locales.sql`: agrega `inventario.id_empleado`, cambia las restricciones de unicidad a `(empresa, local, código)` y asigna los productos existentes al primer empleado de cada empresa.
 - Si la base es anterior a los ajustes de inventario, aplica `deploy/migracion-inventario-movimientos.sql` para crear `movimientos_inventario` (motivo, tipo, cantidad y fecha de cada resta o eliminación).
-- Si la base del servidor no coincide con la de desarrollo (le falta `movimientos_inventario`, tiene `ventas.id_empleado` o las FK están en `RESTRICT`), aplica `deploy/migraciones-produccion/06-alinear-esquema-local.sql`. Deja el esquema idéntico al local.
+- Si la base del servidor no coincide con la de desarrollo (le falta `ventas.id_empleado`, `movimientos_inventario` o las FK están en `RESTRICT`), aplica `deploy/migraciones-produccion/06-alinear-esquema-local.sql`. Agrega la columna del local en `ventas` y deja el esquema idéntico al que usan las entidades.
 
 ## Antes de publicar en producción
 
 Cambios ya implementados:
 
 - CORS configurable con `CORS_ALLOWED_ORIGINS`.
-- Credenciales de base de datos por variables de entorno (`DB_*`).
+- Credenciales de base de datos por variables de entorno (`DB_*`); `DB_PASSWORD` es obligatoria y ya no está escrita en el repositorio.
+- Pool de conexiones HikariCP con renovación de conexiones y cierre de la sesión JPA al terminar cada petición.
 - **Sin configuración de correo/SMTP**: la atención es por WhatsApp y no se envían correos desde la aplicación.
 - Frontend preparado para el mismo dominio (`PROD_URL: ''` en `Frond/js/config.js`).
+- Páginas HTML dentro del jar y servidas por rutas con autorización de sesión y rol. Nginx ya no publica `.html`.
 - Contraseñas con BCrypt y migración automática de las antiguas.
-- Archivos listos en `deploy/`: systemd, Nginx, variables de entorno y respaldos.
+- Archivos listos en `deploy/`: systemd, Nginx, variables de entorno, script de assets y respaldos.
 
 Antes de abrir al público:
 
-- Rotar la contraseña de la base de datos; las actuales están en el historial del repositorio.
+- Rotar la contraseña de la base de datos y revocar la contraseña de aplicación de Gmail que quedaron en el historial del repositorio.
 - Crear un usuario de PostgreSQL distinto de `postgres`.
-- Publicar solo el contenido de `Frond/` en `/var/www`; nunca `Invenplay.sql`.
+- Compilar el jar (`cd Back && .\mvnw.cmd clean package`) para que las páginas queden dentro de `BOOT-INF/classes/paginas/`.
+- Publicar **solo los assets** con `sudo bash deploy/publicar-frontend.sh`. No copies los HTML a `/var/www`: deben quedar fuera del alcance de Nginx.
+- Instalar el nuevo `deploy/nginx-invenplay.conf` y recargar Nginx.
 - Configurar HTTPS, firewall y respaldos automáticos.
-- Revisar los endpoints públicos: solo el login y el CSRF deben ser accesibles sin sesión.
+- Revisar los endpoints públicos: solo el login, el CSRF y las páginas públicas deben ser accesibles sin sesión.
+
+Ejemplo de despliegue:
+
+```bash
+# 1. Compilar (incluye los HTML en el jar)
+cd Back
+./mvnw clean package -DskipTests
+sudo cp target/demo-0.0.1-SNAPSHOT.jar /opt/invenplay/invenplay.jar
+sudo systemctl restart invenplay
+
+# 2. Publicar assets (sin HTML)
+cd ..
+sudo bash deploy/publicar-frontend.sh
+
+# 3. Nginx
+sudo cp deploy/nginx-invenplay.conf /etc/nginx/sites-available/invenplay
+sudo ln -sf /etc/nginx/sites-available/invenplay /etc/nginx/sites-enabled/invenplay
+sudo nginx -t && sudo systemctl reload nginx
+```

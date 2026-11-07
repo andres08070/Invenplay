@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.invenplay.demo.Servicio.ContrasenaServicio;
@@ -636,29 +637,33 @@ class SeguridadSesionTest {
     }
 
     @Test
-    void permiteUnaSolaSesionActivaPorCuenta() throws Exception {
+    void permiteVariasSesionesActivasPorCuenta() throws Exception {
         Integer empresa = crearEmpresa("UNICA");
         Sesion primera = iniciarSesion(empresa, "Empresa");
 
-        // Mientras la primera sesiÃ³n sigue viva, el segundo login se rechaza.
+        // La cuenta puede abrirse en otro dispositivo sin cerrar la primera.
         MvcResult segunda = login(correoDe(empresa), CLAVE, "Empresa", obtenerCsrf());
+        assertEquals(200, segunda.getResponse().getStatus(),
+                "Un segundo inicio de sesión debe permitirse");
 
-        assertEquals(409, segunda.getResponse().getStatus(),
-                "Un segundo inicio de sesiÃ³n debe rechazarse");
-        assertTrue(segunda.getResponse().getContentAsString()
-                        .contains("SESION_ACTIVA"),
-                "La respuesta debe indicar SESION_ACTIVA");
+        MockHttpSession segundaSesion =
+                (MockHttpSession) segunda.getRequest().getSession(false);
+        assertNotNull(segundaSesion, "El segundo login debe crear su propia sesión");
 
-        // Al cerrar sesiÃ³n en el primer dispositivo, se permite de nuevo.
+        mockMvc.perform(get("/api/auth/sesion").session(primera.httpSession()))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/auth/sesion").session(segundaSesion))
+                .andExpect(status().isOk());
+
+        // Cerrar una sesión no invalida la otra.
         mockMvc.perform(post("/api/auth/logout")
                         .session(primera.httpSession())
                         .cookie(primera.csrf().cookie())
                         .header("X-XSRF-TOKEN", primera.csrf().token()))
                 .andExpect(status().isOk());
 
-        MvcResult tercera = login(correoDe(empresa), CLAVE, "Empresa", obtenerCsrf());
-        assertEquals(200, tercera.getResponse().getStatus(),
-                "Tras cerrar la sesiÃ³n se debe poder entrar de nuevo");
+        mockMvc.perform(get("/api/auth/sesion").session(segundaSesion))
+                .andExpect(status().isOk());
     }
 
     // ------------------------------------------------------------------
@@ -754,6 +759,104 @@ class SeguridadSesionTest {
         mockMvc.perform(get("/api/auth/sesion")
                         .session(sesion.httpSession()))
                 .andExpect(status().isOk());
+    }
+
+    // ------------------------------------------------------------------
+    // Rutas de páginas: el HTML se sirve desde Spring, no desde el disco
+    // ------------------------------------------------------------------
+
+    @Test
+    void lasPaginasPrivadasNoSeEntreganSinSesion() throws Exception {
+        mockMvc.perform(get("/dashboard"))
+                .andExpect(status().isFound())
+                .andExpect(redirectedUrl("/"));
+
+        mockMvc.perform(get("/empresa"))
+                .andExpect(status().isFound())
+                .andExpect(redirectedUrl("/"));
+
+        mockMvc.perform(get("/administracion"))
+                .andExpect(status().isFound())
+                .andExpect(redirectedUrl("/"));
+    }
+
+    @Test
+    void elLoginYLosDocumentosLegalesSonPublicos() throws Exception {
+        MvcResult inicio = mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        assertNotNull(inicio.getResponse().getContentType());
+        assertTrue(inicio.getResponse().getContentType()
+                .startsWith(MediaType.TEXT_HTML_VALUE));
+        assertTrue(inicio.getResponse().getContentAsString().contains("InvenPlay"));
+
+        mockMvc.perform(get("/terminos")).andExpect(status().isOk());
+        mockMvc.perform(get("/privacidad")).andExpect(status().isOk());
+        mockMvc.perform(get("/cookies")).andExpect(status().isOk());
+    }
+
+    @Test
+    void losHtmlAntiguosRedirigenALaRutaLimpia() throws Exception {
+        mockMvc.perform(get("/index.html"))
+                .andExpect(status().isMovedPermanently())
+                .andExpect(redirectedUrl("/"));
+
+        mockMvc.perform(get("/Dashboar-inicio.html"))
+                .andExpect(status().isMovedPermanently())
+                .andExpect(redirectedUrl("/dashboard"));
+    }
+
+    @Test
+    void empresaSoloRecibeSuPanel() throws Exception {
+        Integer empresa = crearEmpresa("PAGINA");
+        Sesion sesion = iniciarSesion(empresa, "Empresa");
+
+        MvcResult panel = mockMvc.perform(get("/empresa")
+                        .session(sesion.httpSession()))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        assertTrue(panel.getResponse().getContentAsString().contains("Panel Empresa"));
+
+        mockMvc.perform(get("/dashboard").session(sesion.httpSession()))
+                .andExpect(status().isFound())
+                .andExpect(redirectedUrl("/empresa"));
+
+        mockMvc.perform(get("/administracion").session(sesion.httpSession()))
+                .andExpect(status().isFound())
+                .andExpect(redirectedUrl("/empresa"));
+    }
+
+    @Test
+    void empleadoSoloRecibeElPanelOperativo() throws Exception {
+        Integer empresa = crearEmpresa("PAGINA-EMP");
+        Integer empleado = crearEmpleado(empresa, "PAGINA-EMP");
+        Sesion sesion = iniciarSesion(empleado, "Empleado");
+
+        mockMvc.perform(get("/dashboard").session(sesion.httpSession()))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/empresa").session(sesion.httpSession()))
+                .andExpect(status().isFound())
+                .andExpect(redirectedUrl("/dashboard"));
+
+        mockMvc.perform(get("/administracion").session(sesion.httpSession()))
+                .andExpect(status().isFound())
+                .andExpect(redirectedUrl("/dashboard"));
+    }
+
+    @Test
+    void administradorSoloRecibeElPanelAdministrativo() throws Exception {
+        Integer admin = crearAdmin("PAGINA");
+        Sesion sesion = iniciarSesion(admin, "Administrador");
+
+        mockMvc.perform(get("/administracion").session(sesion.httpSession()))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/empresa").session(sesion.httpSession()))
+                .andExpect(status().isFound())
+                .andExpect(redirectedUrl("/administracion"));
     }
 
 }
