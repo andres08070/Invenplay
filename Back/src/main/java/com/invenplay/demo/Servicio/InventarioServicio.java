@@ -9,6 +9,7 @@ import com.invenplay.demo.config.ZonaHoraria;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -36,6 +37,12 @@ public class InventarioServicio {
         return stockBajoMinimo;
     }
 
+    /**
+     * Convierte a DTO dentro de la transacción: {@code estado} es una
+     * relación perezosa y con {@code open-in-view=false} ya no hay sesión
+     * de JPA cuando el controlador serializa la respuesta.
+     */
+    @Transactional(readOnly = true)
     public List<ProductoInventarioDto> listarPorUsuario(Integer idUsuario) {
         return repositorioInventario.findByUsuario_IdUsuarioOrderByNombreAsc(idUsuario)
                 .stream()
@@ -44,6 +51,7 @@ public class InventarioServicio {
     }
 
     /** Productos que pertenecen a un local (empleado) de la empresa. */
+    @Transactional(readOnly = true)
     public List<ProductoInventarioDto> listarPorLocal(Integer idEmpresa, Integer idEmpleado) {
         return repositorioInventario
                 .findByUsuario_IdUsuarioAndEmpleado_IdUsuarioOrderByNombreAsc(

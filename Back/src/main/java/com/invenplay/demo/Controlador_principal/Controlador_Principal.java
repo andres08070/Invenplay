@@ -155,9 +155,7 @@ public class Controlador_Principal {
         respuesta.put("success", true);
         respuesta.put("message", "¡Inicio de sesión exitoso!");
 
-        ResumenInventarioDto resumen =
-                inventarioServicio.obtenerResumen(usuario.idEmpresa());
-        respuesta.put("resumen", resumen);
+        respuesta.put("resumen", resumenDeLaSesion(usuario));
 
         return ResponseEntity.ok(respuesta);
     }
@@ -205,8 +203,7 @@ public class Controlador_Principal {
         Map<String, Object> respuesta = new LinkedHashMap<>();
         respuesta.put("success", true);
         respuesta.put("usuario", respuestaSesion(usuario));
-        respuesta.put("resumen",
-                inventarioServicio.obtenerResumen(usuario.idEmpresa()));
+        respuesta.put("resumen", resumenDeLaSesion(usuario));
         return ResponseEntity.ok(respuesta);
     }
 
@@ -319,6 +316,20 @@ public class Controlador_Principal {
                 Map.of("success", false, "message", e.getMessage())
             );
         }
+    }
+
+    /**
+     * Resumen que se muestra al entrar. Un empleado solo ve su local; la
+     * empresa (y el administrador) ven el consolidado de la empresa. Así el
+     * número de la cabecera coincide con la tabla de inventario.
+     */
+    private ResumenInventarioDto resumenDeLaSesion(UsuarioSesion usuario) {
+        if (usuario.esEmpleado()) {
+            return inventarioServicio.obtenerResumenLocal(
+                    usuario.idEmpresa(), usuario.idUsuario());
+        }
+
+        return inventarioServicio.obtenerResumen(usuario.idEmpresa());
     }
 
     private Map<String, Object> respuestaSesion(UsuarioSesion usuario) {
