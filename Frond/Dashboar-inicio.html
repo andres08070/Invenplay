@@ -20,7 +20,7 @@
             document.documentElement.setAttribute('data-theme', tema);
         })();
     </script>
-    <link rel="stylesheet" href="css/dashboard.css?v=20261129-8">
+    <link rel="stylesheet" href="css/dashboard.css?v=20261129-15">
 </head>
 <body>
     <!-- Mobile menu toggle -->
@@ -78,6 +78,17 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
                     </svg>
                     Caja
+                </a>
+            </li>
+            <li id="cierresNavItem" data-requiere-caja>
+                <a href="#" data-section="cierres">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 9h16v9a2 2 0 01-2 2H6a2 2 0 01-2-2V9z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 9V6a2 2 0 012-2h6a2 2 0 012 2v3"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6M8 14h3"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M14 14.5l1.7 1.7L19 12.5"/>
+                    </svg>
+                    Cierres
                 </a>
             </li>
             <li>
@@ -590,8 +601,25 @@
                 </div>
             </div>
 
+            <div class="caja-sesion-panel" id="cajaSesionPanel">
+                <div class="caja-sesion-info">
+                    <span class="caja-sesion-badge" id="cajaSesionEstado">Cargando caja...</span>
+                    <p id="cajaSesionDetalle"></p>
+                </div>
+                <div class="caja-sesion-acciones">
+                    <button type="button" class="btn btn-primary btn-small" id="abrirCajaBtn" data-requiere-caja>
+                        Abrir caja
+                    </button>
+                    <button type="button" class="btn btn-primary btn-small" id="cerrarCajaBtn" data-requiere-caja hidden>
+                        Cerrar caja
+                    </button>
+                </div>
+            </div>
+
+            <p class="form-message" id="cajaSesionMensaje" role="status"></p>
+
             <div class="caja-layout">
-                <div class="panel" data-requiere-caja>
+                <div class="panel" id="cajaFormPanel" data-requiere-caja>
                     <h3>Movimiento manual</h3>
                     <form id="cajaForm" novalidate>
                         <div class="form-grid">
@@ -626,6 +654,15 @@
                     </form>
                 </div>
 
+                <div class="panel caja-cerrada-panel" id="cajaCerradaAviso" hidden>
+                    <h3>Caja cerrada</h3>
+                    <p id="cajaCerradaTexto">Abre una nueva caja para registrar ingresos o retiros.</p>
+                    <p class="caja-cerrada-nota">
+                        Las ventas y los cobros de fiados abren una caja nueva automáticamente
+                        tomando como fondo el último conteo.
+                    </p>
+                </div>
+
                 <div class="panel caja-movimientos-panel">
                     <div class="panel-heading">
                         <h3>Movimientos de caja</h3>
@@ -651,6 +688,87 @@
             </div>
         </section>
 
+        <!-- Cierres de caja -->
+        <section class="cierres-view" id="cierresView" hidden>
+            <div class="section-heading reportes-heading">
+                <div>
+                    <h2>Cierres de caja</h2>
+                    <p>Compara cómo cerró cada día: lo esperado, lo contado y la diferencia.</p>
+                </div>
+                <div class="reportes-acciones">
+                    <div class="reportes-filtros" id="cierresFiltros" role="group" aria-label="Periodo de los cierres">
+                        <button type="button" class="filtro-btn" data-dias="7">7 días</button>
+                        <button type="button" class="filtro-btn active" data-dias="30">30 días</button>
+                        <button type="button" class="filtro-btn" data-dias="90">90 días</button>
+                    </div>
+                    <button type="button" class="btn btn-primary reporte-generar-btn" id="cierresPdfBtn">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-6m3 6V7m3 10v-3m3 3H6a2 2 0 01-2-2V5a2 2 0 012-2h9l5 5v9a2 2 0 01-2 2h-1z"/>
+                        </svg>
+                        <span>Reporte PDF</span>
+                    </button>
+                    <button type="button" class="btn btn-secondary reporte-generar-btn" id="cierresExcelBtn">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4h16v16H4zM4 9h16M9 4v16M14 4v16M4 14h16"/>
+                        </svg>
+                        <span>Excel</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="stats-grid ventas-stats">
+                <div class="stat-card">
+                    <div class="stat-header"><div class="stat-icon purple">#</div></div>
+                    <div class="stat-value" id="cierresTotal">0</div>
+                    <div class="stat-label">Cierres del periodo</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-header"><div class="stat-icon danger">!</div></div>
+                    <div class="stat-value danger" id="cierresFaltante">$0</div>
+                    <div class="stat-label">Faltante físico</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-header"><div class="stat-icon green">$</div></div>
+                    <div class="stat-value" id="cierresSobrante">$0</div>
+                    <div class="stat-label">Sobrante físico</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-header"><div class="stat-icon orange">$</div></div>
+                    <div class="stat-value" id="cierresDiferencia">$0</div>
+                    <div class="stat-label">Diferencia neta</div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-heading">
+                    <h3>Historial de cierres</h3>
+                    <span class="count-pill" id="cierresCount">0</span>
+                </div>
+                <p class="form-message" id="cierresMensaje" role="status"></p>
+                <div class="table-wrap">
+                    <table class="inventory-table cierres-tabla">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Apertura</th>
+                                <th>Cierre</th>
+                                <th>Esperado físico</th>
+                                <th>Contado físico</th>
+                                <th>Dif. físico</th>
+                                <th>Esperado digital</th>
+                                <th>Contado digital</th>
+                                <th>Dif. digital</th>
+                                <th>Notas</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cierresBody">
+                            <tr><td colspan="10" class="empty-row">Cargando cierres...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
         <!-- Fiados -->
         <section class="fiados-view" id="fiadosView" hidden>
             <div class="section-heading reportes-heading">
@@ -664,6 +782,12 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-6m3 6V7m3 10v-3m3 3H6a2 2 0 01-2-2V5a2 2 0 012-2h9l5 5v9a2 2 0 01-2 2h-1z"/>
                         </svg>
                         <span>Reporte PDF</span>
+                    </button>
+                    <button type="button" class="btn btn-secondary reporte-generar-btn" id="fiadosExcelBtn" data-requiere-caja>
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4h16v16H4zM4 9h16M9 4v16M14 4v16M4 14h16"/>
+                        </svg>
+                        <span>Excel</span>
                     </button>
                 </div>
             </div>
@@ -761,7 +885,30 @@
                         </svg>
                         <span id="generarReporteTexto">Generar reporte PDF</span>
                     </button>
+                    <button type="button" class="btn btn-secondary reporte-generar-btn" id="generarReporteExcelBtn">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4h16v16H4zM4 9h16M9 4v16M14 4v16M4 14h16"/>
+                        </svg>
+                        <span>Excel</span>
+                    </button>
                 </div>
+            </div>
+
+            <div class="reporte-diario">
+                <div class="reporte-diario-info">
+                    <strong>Reporte diario</strong>
+                    <span>Elige una fecha y descarga el detalle de ese día.</span>
+                </div>
+                <div class="reporte-diario-acciones">
+                    <input type="date" id="reporteFecha" aria-label="Fecha del reporte diario">
+                    <button type="button" class="btn btn-secondary reporte-generar-btn" id="reporteDiarioPdfBtn">
+                        <span>PDF diario</span>
+                    </button>
+                    <button type="button" class="btn btn-secondary reporte-generar-btn" id="reporteDiarioExcelBtn">
+                        <span>Excel diario</span>
+                    </button>
+                </div>
+                <p class="form-message" id="reporteDiarioMensaje" role="status"></p>
             </div>
 
             <div class="stats-grid reportes-stats">
@@ -1126,8 +1273,113 @@
         </div>
     </div>
 
+    <!-- Abrir caja -->
+    <div class="modal-overlay" id="cajaAperturaModal" aria-hidden="true">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="cajaAperturaTitulo">
+            <div class="modal-header">
+                <h2 id="cajaAperturaTitulo">Abrir caja</h2>
+                <button type="button" class="modal-close" id="cajaAperturaClose" aria-label="Cerrar">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="modal-body">
+                <p class="fiado-pago-resumen" id="cajaAperturaResumen">
+                    Registra el dinero con el que arranca la caja.
+                </p>
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label for="cajaFondoFisico">Fondo físico *</label>
+                        <input id="cajaFondoFisico" type="number" min="0" step="0.01" value="0">
+                    </div>
+                    <div class="form-field">
+                        <label for="cajaFondoDigital">Fondo digital *</label>
+                        <input id="cajaFondoDigital" type="number" min="0" step="0.01" value="0">
+                    </div>
+                </div>
+                <p class="form-message" id="cajaAperturaMensaje" role="status"></p>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" id="cajaAperturaCancelar">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="cajaAperturaConfirmar">Abrir caja</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cerrar caja -->
+    <div class="modal-overlay" id="cajaCierreModal" aria-hidden="true">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="cajaCierreTitulo">
+            <div class="modal-header">
+                <h2 id="cajaCierreTitulo">Cerrar caja</h2>
+                <button type="button" class="modal-close" id="cajaCierreClose" aria-label="Cerrar">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="modal-body">
+                <p class="fiado-pago-resumen" id="cajaCierreResumen"></p>
+
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label for="cajaContadoFisico">Físico contado *</label>
+                        <input id="cajaContadoFisico" type="number" min="0" step="0.01">
+                    </div>
+                    <div class="form-field">
+                        <label for="cajaContadoDigital">Digital contado *</label>
+                        <input id="cajaContadoDigital" type="number" min="0" step="0.01">
+                    </div>
+                </div>
+
+                <div class="caja-diferencias" id="cajaCierreDiferencias"></div>
+
+                <div class="form-field">
+                    <label for="cajaCierreNotas">Notas del cierre</label>
+                    <input id="cajaCierreNotas" type="text" maxlength="300"
+                           placeholder="Ej: faltaron $2.000, se usaron para domicilio">
+                </div>
+
+                <p class="form-message" id="cajaCierreMensaje" role="status"></p>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" id="cajaCierreCancelar">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="cajaCierreConfirmar">Confirmar cierre</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recibo de una venta -->
+    <div class="modal-overlay" id="reciboModal" aria-hidden="true">
+        <div class="modal recibo-modal" role="dialog" aria-modal="true" aria-labelledby="reciboTitulo">
+            <div class="modal-header">
+                <h2 id="reciboTitulo">Recibo de venta</h2>
+                <button type="button" class="modal-close" id="reciboClose" aria-label="Cerrar">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="modal-body">
+                <div class="recibo" id="reciboContenido"></div>
+                <p class="form-message" id="reciboMensaje" role="status"></p>
+            </div>
+
+            <div class="modal-footer recibo-acciones">
+                <button type="button" class="btn btn-secondary" id="reciboCerrar">Cerrar</button>
+                <button type="button" class="btn btn-secondary" id="reciboImprimirBtn">Imprimir</button>
+                <button type="button" class="btn btn-primary" id="reciboPdfBtn">Descargar PDF</button>
+            </div>
+        </div>
+    </div>
+
     <script src="js/config.js?v=20261103-1"></script>
     <script src="js/api.js?v=20261104-4"></script>
-    <script src="js/dashboard.js?v=20261129-9"></script>
+    <script src="js/dashboard.js?v=20261129-17"></script>
 </body>
 </html>

@@ -1082,6 +1082,11 @@ body {
     font-weight: 700;
 }
 
+.texto-exito {
+    color: var(--color-success) !important;
+    font-weight: 700;
+}
+
 .inventory-table td.low-stock {
     color: var(--color-danger);
     font-weight: 800;
@@ -1712,6 +1717,223 @@ body {
     line-height: 1.5;
 }
 
+/* Recibo de venta */
+.recibo-modal {
+    max-width: 560px;
+}
+
+.recibo {
+    color: var(--color-text);
+    font-size: 12.5px;
+}
+
+.recibo-encabezado {
+    padding-bottom: 16px;
+    margin-bottom: 16px;
+    border-bottom: 2px dashed var(--color-border);
+    text-align: center;
+}
+
+.recibo-empresa {
+    font-size: 20px;
+    font-weight: 800;
+}
+
+.recibo-nit {
+    margin-top: 2px;
+    font-size: 11.5px;
+    color: var(--color-text-light);
+}
+
+.recibo-titulo {
+    margin-top: 14px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--color-red);
+}
+
+.recibo-numero {
+    margin-top: 2px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.recibo-datos {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 18px;
+    margin-bottom: 16px;
+}
+
+.recibo-dato span {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: var(--color-text-light);
+}
+
+.recibo-dato strong {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.recibo-tabla {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.recibo-tabla th {
+    padding: 7px 4px;
+    border-bottom: 2px solid var(--color-border);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: var(--color-text-light);
+    text-align: left;
+}
+
+.recibo-tabla td {
+    padding: 8px 4px;
+    border-bottom: 1px solid var(--color-border);
+    vertical-align: top;
+}
+
+.recibo-cantidad {
+    white-space: nowrap;
+    color: var(--color-text-light);
+}
+
+.recibo-codigo {
+    margin-top: 1px;
+    font-size: 9.5px;
+    color: var(--color-text-light);
+}
+
+.recibo-num {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.recibo-vacio {
+    padding: 16px 4px !important;
+    text-align: center;
+    color: var(--color-text-light);
+}
+
+.recibo-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 2px solid var(--color-border);
+    font-size: 18px;
+    font-weight: 800;
+}
+
+.recibo-pie {
+    margin-top: 20px;
+    text-align: center;
+    font-size: 10.5px;
+    line-height: 1.5;
+    color: var(--color-text-light);
+}
+
+@media (max-width: 600px) {
+    .recibo-datos {
+        grid-template-columns: 1fr;
+    }
+}
+
+.recibo-acciones {
+    flex-wrap: wrap;
+}
+
+/* Impresión de la tirilla: solo el recibo, sin la interfaz. */
+@media print {
+    @page {
+        margin: 3mm;
+    }
+
+    html,
+    body {
+        background: #fff !important;
+    }
+
+    body > *:not(#reciboModal) {
+        display: none !important;
+    }
+
+    #reciboModal {
+        position: static !important;
+        inset: auto !important;
+        display: block !important;
+        width: auto !important;
+        height: auto !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        background: #fff !important;
+        z-index: auto !important;
+    }
+
+    #reciboModal .modal {
+        width: auto !important;
+        max-width: none !important;
+        max-height: none !important;
+        margin: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        background: #fff !important;
+    }
+
+    #reciboModal .modal-header,
+    #reciboModal .modal-footer {
+        display: none !important;
+    }
+
+    #reciboModal .modal-body {
+        padding: 0 !important;
+        overflow: visible !important;
+    }
+
+    #reciboModal .recibo {
+        width: 100% !important;
+        max-width: 72mm;
+        color: #000 !important;
+    }
+
+    #reciboModal .recibo-empresa,
+    #reciboModal .recibo-numero,
+    #reciboModal .recibo-dato strong,
+    #reciboModal .recibo-tabla td,
+    #reciboModal .recibo-total {
+        color: #000 !important;
+    }
+
+    #reciboModal .recibo-titulo,
+    #reciboModal .recibo-nit,
+    #reciboModal .recibo-dato span,
+    #reciboModal .recibo-tabla th,
+    #reciboModal .recibo-codigo,
+    #reciboModal .recibo-cantidad,
+    #reciboModal .recibo-pie {
+        color: #333 !important;
+    }
+
+    #reciboModal .recibo-encabezado,
+    #reciboModal .recibo-tabla th,
+    #reciboModal .recibo-tabla td,
+    #reciboModal .recibo-total {
+        border-color: #000 !important;
+    }
+}
+
 .fiado-cobro {
     display: flex;
     align-items: center;
@@ -1771,6 +1993,129 @@ body {
     font-weight: 700;
 }
 
+/* Estado y cierre de caja */
+.caja-sesion-panel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 16px 18px;
+    margin-bottom: 18px;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    background: var(--color-surface-alt);
+}
+
+.caja-sesion-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    background: var(--color-border);
+    color: var(--color-text-light);
+}
+
+.caja-sesion-badge.abierta {
+    background: rgba(30, 126, 52, 0.12);
+    color: var(--color-success);
+}
+
+.caja-sesion-badge.cerrada {
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
+}
+
+.caja-sesion-info p {
+    margin: 7px 0 0;
+    font-size: 12px;
+    color: var(--color-text-light);
+}
+
+.caja-sesion-acciones {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.caja-cerrada-panel h3 {
+    margin-bottom: 8px;
+}
+
+.caja-cerrada-panel p {
+    font-size: 12.5px;
+    color: var(--color-text-light);
+    line-height: 1.5;
+}
+
+.caja-cerrada-nota {
+    margin-top: 10px;
+    font-size: 11px !important;
+}
+
+.caja-diferencias {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin: 14px 0;
+}
+
+.caja-diferencia {
+    padding: 10px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-surface-alt);
+    font-size: 12px;
+}
+
+.caja-diferencia span {
+    display: block;
+    margin-bottom: 3px;
+    font-size: 9.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--color-text-light);
+}
+
+.caja-diferencia strong {
+    font-size: 14px;
+}
+
+.caja-diferencia .texto-peligro {
+    color: var(--color-danger) !important;
+}
+
+.caja-diferencia .texto-exito {
+    color: var(--color-success) !important;
+}
+
+.cierres-tabla {
+    font-size: 11.5px;
+}
+
+.cierres-tabla td,
+.cierres-tabla th {
+    white-space: nowrap;
+}
+
+.cierres-tabla td:last-child {
+    white-space: normal;
+    min-width: 120px;
+}
+
+@media (max-width: 900px) {
+    .caja-sesion-panel {
+        align-items: flex-start;
+    }
+
+    .caja-diferencias {
+        grid-template-columns: 1fr;
+    }
+}
+
 /* El reporte se actualiza con una transición suave, sin parpadeo. */
 .reportes-view {
     transition: opacity 0.18s ease;
@@ -1813,6 +2158,74 @@ body {
     align-items: center;
     gap: 10px;
     flex-wrap: wrap;
+}
+
+.reporte-diario {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 13px 16px;
+    margin-bottom: 18px;
+    border: 1px dashed var(--color-border);
+    border-radius: 14px;
+    background: var(--color-surface-alt);
+}
+
+.reporte-diario-info {
+    flex: 1 1 220px;
+}
+
+.reporte-diario-info strong {
+    display: block;
+    font-size: 12px;
+}
+
+.reporte-diario-info span {
+    font-size: 11.5px;
+    color: var(--color-text-light);
+}
+
+.reporte-diario-acciones {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.reporte-diario input[type="date"] {
+    padding: 9px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 12px;
+}
+
+.reporte-diario input[type="date"]:focus {
+    outline: none;
+    border-color: var(--color-purple);
+    box-shadow: 0 0 0 3px rgba(var(--rgb-purple), 0.12);
+}
+
+.reporte-diario .form-message {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+@media (max-width: 700px) {
+    .reporte-diario {
+        align-items: flex-start;
+    }
+
+    .reporte-diario-acciones {
+        width: 100%;
+    }
+
+    .reporte-diario-acciones input[type="date"] {
+        flex: 1 1 150px;
+    }
 }
 
 .reporte-generar-btn {

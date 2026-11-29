@@ -35,6 +35,11 @@ public class CajaMovimiento {
     @JoinColumn(name = "id_venta")
     private Venta venta;
 
+    /** Sesión de caja a la que pertenece el movimiento. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_sesion")
+    private CajaSesion sesion;
+
     /** VENTA, PAGO_FIADO, INGRESO o RETIRO. */
     @Column(name = "tipo", nullable = false, length = 20)
     private String tipo;
@@ -77,6 +82,14 @@ public class CajaMovimiento {
 
     public void setEmpleado(Usuario empleado) {
         this.empleado = empleado;
+    }
+
+    public CajaSesion getSesion() {
+        return sesion;
+    }
+
+    public void setSesion(CajaSesion sesion) {
+        this.sesion = sesion;
     }
 
     public Venta getVenta() {

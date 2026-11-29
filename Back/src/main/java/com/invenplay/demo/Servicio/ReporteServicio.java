@@ -66,22 +66,52 @@ public class ReporteServicio {
                                     Integer idVendedor, Integer diasSolicitados) {
 
         int dias = normalizarDias(diasSolicitados);
+        LocalDate hoy = zonaNegocio.hoy();
+        LocalDate primerDia = hoy.minusDays(dias - 1L);
+
+        return generarRango(idEmpresa, idLocal, idVendedor,
+                primerDia, hoy, dias);
+    }
+
+    /**
+     * Reporte de un solo día, para el reporte diario. La fecha no puede ser
+     * futura y se interpreta en la zona del negocio.
+     */
+    @Transactional(readOnly = true)
+    public ReporteVentasDto generarDia(Integer idEmpresa, Integer idLocal,
+                                       Integer idVendedor, LocalDate fecha) {
+
+        LocalDate dia = fecha != null ? fecha : zonaNegocio.hoy();
+
+        if (dia.isAfter(zonaNegocio.hoy())) {
+            throw new IllegalArgumentException(
+                    "La fecha del reporte no puede ser futura");
+        }
+
+        return generarRango(idEmpresa, idLocal, idVendedor,
+                dia, dia, 1);
+    }
+
+    private ReporteVentasDto generarRango(Integer idEmpresa, Integer idLocal,
+                                          Integer idVendedor,
+                                          LocalDate primerDia,
+                                          LocalDate ultimoDia,
+                                          int dias) {
+
         int local = idLocal != null ? idLocal : TODAS_LAS_VENTAS;
         int vendedor = idVendedor != null ? idVendedor : TODAS_LAS_VENTAS;
 
         ZoneId zona = zonaNegocio.zona();
-        LocalDate hoy = zonaNegocio.hoy();
-        LocalDate primerDia = hoy.minusDays(dias - 1L);
 
         OffsetDateTime inicio = zonaNegocio.inicioDelDia(primerDia);
-        OffsetDateTime fin = zonaNegocio.inicioDelDia(hoy.plusDays(1));
+        OffsetDateTime fin = zonaNegocio.inicioDelDia(ultimoDia.plusDays(1));
 
         List<Venta> ventas = repositorioVenta
                 .buscarEntre(idEmpresa, local, vendedor, inicio, fin);
 
         // Serie diaria completa, incluidos los días sin movimiento.
         Map<LocalDate, VentaDiaDto> porDia = new LinkedHashMap<>();
-        for (LocalDate dia = primerDia; !dia.isAfter(hoy); dia = dia.plusDays(1)) {
+        for (LocalDate dia = primerDia; !dia.isAfter(ultimoDia); dia = dia.plusDays(1)) {
             porDia.put(dia, new VentaDiaDto(dia, 0, BigDecimal.ZERO));
         }
 
@@ -171,7 +201,7 @@ public class ReporteServicio {
                 Comparator.nullsLast(Comparator.reverseOrder())));
         categorias = agruparCategorias(categorias);
 
-        VentaDiaDto diaHoy = porDia.get(hoy);
+        VentaDiaDto diaHoy = porDia.get(ultimoDia);
 
         BigDecimal ingresosRedondeados = ingresosPeriodo.setScale(2, RoundingMode.HALF_UP);
         BigDecimal costosRedondeados = costoPeriodo.setScale(2, RoundingMode.HALF_UP);

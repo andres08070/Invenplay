@@ -86,6 +86,17 @@ public class VentaServicio {
                 PageRequest.of(0, VENTAS_RECIENTES));
     }
 
+    /** Venta concreta para el recibo, validando el alcance de la sesión. */
+    @Transactional(readOnly = true)
+    public Venta obtenerParaRecibo(Integer idVenta, Integer idEmpresa,
+                                   Integer idLocal, Integer idVendedor) {
+        return repositorioVenta.buscarParaRecibo(
+                        idVenta, idEmpresa, filtroLocal(idLocal),
+                        filtroVendedor(idVendedor))
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "La venta no existe o no pertenece a tu cuenta"));
+    }
+
     /** Zona del negocio: el día cambia a las 00:00 de Colombia, no en la del servidor. */
     @Autowired
     private ZonaHoraria zonaNegocio;

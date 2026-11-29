@@ -5,7 +5,9 @@ import com.invenplay.demo.BD.FiadosDto;
 import com.invenplay.demo.BD.PagoFiadoRequest;
 import com.invenplay.demo.BD.Usuario;
 import com.invenplay.demo.Repositorio.RepositorioUsuario;
+import com.invenplay.demo.Servicio.ExcelServicio;
 import com.invenplay.demo.Servicio.FiadoServicio;
+import com.invenplay.demo.Servicio.ReporteExcelServicio;
 import com.invenplay.demo.Servicio.ReporteFiadosPdfServicio;
 import com.invenplay.demo.config.SesionActual;
 import com.invenplay.demo.config.UsuarioSesion;
@@ -41,6 +43,9 @@ public class Controlador_Fiados {
 
     @Autowired
     private ReporteFiadosPdfServicio reportePdfServicio;
+
+    @Autowired
+    private ReporteExcelServicio reporteExcelServicio;
 
     @Autowired
     private RepositorioUsuario repositorioUsuario;
@@ -153,6 +158,47 @@ public class Controlador_Fiados {
             cabeceras.setCacheControl("no-store");
 
             return new ResponseEntity<>(pdf, cabeceras, HttpStatus.OK);
+
+        } catch (IllegalArgumentException error) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "success", false,
+                    "message", error.getMessage()));
+        }
+    }
+
+    @GetMapping("/{idUsuario}/excel")
+    public ResponseEntity<?> excel(
+            @PathVariable Integer idUsuario,
+            @RequestParam(name = "estado", required = false) String estado,
+            @RequestParam(name = "idEmpleado", required = false) Integer idEmpleado) {
+
+        Usuario empresa = empresaEfectiva(idUsuario);
+
+        try {
+            Alcance alcance = alcance(empresa.getIdUsuario(), idEmpleado);
+
+            FiadosDto datos = fiadoServicio.listar(
+                    empresa.getIdUsuario(), alcance.idLocal(),
+                    alcance.idVendedor(), estado);
+
+            byte[] excel = reporteExcelServicio.fiados(datos, empresa);
+
+            String filtro = estado == null || estado.isBlank()
+                    ? "todos"
+                    : estado.trim().toLowerCase();
+            String archivo = "reporte-fiados-"
+                    + zonaNegocio.hoy() + "-" + filtro + ".xlsx";
+
+            HttpHeaders cabeceras = new HttpHeaders();
+            cabeceras.setContentType(
+                    MediaType.parseMediaType(ExcelServicio.CONTENT_TYPE));
+            cabeceras.setContentDisposition(ContentDisposition.attachment()
+                    .filename(archivo, StandardCharsets.UTF_8)
+                    .build());
+            cabeceras.setContentLength(excel.length);
+            cabeceras.setCacheControl("no-store");
+
+            return new ResponseEntity<>(excel, cabeceras, HttpStatus.OK);
 
         } catch (IllegalArgumentException error) {
             return ResponseEntity.badRequest().body(Map.of(

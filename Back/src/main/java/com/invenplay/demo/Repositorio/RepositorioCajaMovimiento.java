@@ -33,4 +33,19 @@ public interface RepositorioCajaMovimiento
     List<CajaMovimiento> listar(@Param("idEmpresa") Integer idEmpresa,
                                 @Param("idEmpleado") Integer idEmpleado,
                                 Pageable pagina);
+
+    /** Saldo de un medio dentro de una sesión de caja. */
+    @Query("SELECT COALESCE(SUM(m.monto), 0) FROM CajaMovimiento m "
+            + "WHERE m.sesion.idSesion = :idSesion "
+            + "AND m.medio = :medio")
+    BigDecimal sumarPorMedioSesion(@Param("idSesion") Integer idSesion,
+                                   @Param("medio") String medio);
+
+    /** Movimientos de una sesión de caja. */
+    @EntityGraph(attributePaths = {"venta"})
+    @Query("SELECT m FROM CajaMovimiento m "
+            + "WHERE m.sesion.idSesion = :idSesion "
+            + "ORDER BY m.fecha DESC, m.idMovimiento DESC")
+    List<CajaMovimiento> listarPorSesion(@Param("idSesion") Integer idSesion,
+                                         Pageable pagina);
 }

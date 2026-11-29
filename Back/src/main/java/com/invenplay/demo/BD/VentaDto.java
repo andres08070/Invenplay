@@ -16,6 +16,7 @@ public class VentaDto {
     private String estadoPago;
     private Integer idEmpleado;
     private Integer idVendedor;
+    private String local;
     private String vendedor;
     private List<VentaDetalleDto> detalles;
 
@@ -34,6 +35,7 @@ public class VentaDto {
 
         this.idEmpleado = local != null ? local.getIdUsuario() : null;
         this.idVendedor = quienVendio != null ? quienVendio.getIdUsuario() : null;
+        this.local = nombre(local);
         this.vendedor = nombre(quienVendio);
 
         this.detalles = venta.getDetalles()
@@ -114,6 +116,14 @@ public class VentaDto {
 
     public void setVendedor(String vendedor) {
         this.vendedor = vendedor;
+    }
+
+    public String getLocal() {
+        return local;
+    }
+
+    public void setLocal(String local) {
+        this.local = local;
     }
 
     public List<VentaDetalleDto> getDetalles() {

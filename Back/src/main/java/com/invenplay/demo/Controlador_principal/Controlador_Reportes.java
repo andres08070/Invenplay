@@ -3,12 +3,16 @@ package com.invenplay.demo.Controlador_principal;
 
 import com.invenplay.demo.BD.Usuario;
 import com.invenplay.demo.Repositorio.RepositorioUsuario;
+import com.invenplay.demo.Servicio.ExcelServicio;
+import com.invenplay.demo.Servicio.ReporteDiarioPdfServicio;
+import com.invenplay.demo.Servicio.ReporteExcelServicio;
 import com.invenplay.demo.Servicio.ReportePdfServicio;
 import com.invenplay.demo.Servicio.ReporteServicio;
 import com.invenplay.demo.config.SesionActual;
 import com.invenplay.demo.config.UsuarioSesion;
 import com.invenplay.demo.config.ZonaHoraria;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -21,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -34,6 +39,12 @@ public class Controlador_Reportes {
 
     @Autowired
     private ReportePdfServicio reportePdfServicio;
+
+    @Autowired
+    private ReporteExcelServicio reporteExcelServicio;
+
+    @Autowired
+    private ReporteDiarioPdfServicio reporteDiarioPdfServicio;
 
     @Autowired
     private RepositorioUsuario repositorioUsuario;
@@ -106,6 +117,112 @@ public class Controlador_Reportes {
             return ResponseEntity.badRequest().body(
                     Map.of("success", false, "message", e.getMessage())
             );
+        }
+    }
+
+    @GetMapping("/ventas/{idUsuario}/excel")
+    public ResponseEntity<?> reporteVentasExcel(
+            @PathVariable Integer idUsuario,
+            @RequestParam(name = "dias", defaultValue = "30") Integer dias) {
+
+        Usuario empresa = empresaEfectiva(idUsuario);
+
+        try {
+            var reporte = reporteServicio.generar(
+                    empresa.getIdUsuario(), idLocalDeLaSesion(),
+                    idVendedorDeLaSesion(), dias);
+            byte[] excel = reporteExcelServicio.ventas(reporte, empresa);
+
+            int diasExcel = reporte.getResumen() != null
+                    ? reporte.getResumen().getDias()
+                    : dias;
+            String archivo = "reporte-ventas-"
+                    + zonaNegocio.hoy() + "-" + diasExcel + "dias.xlsx";
+
+            HttpHeaders cabeceras = new HttpHeaders();
+            cabeceras.setContentType(
+                    MediaType.parseMediaType(ExcelServicio.CONTENT_TYPE));
+            cabeceras.setContentDisposition(ContentDisposition.attachment()
+                    .filename(archivo, StandardCharsets.UTF_8)
+                    .build());
+            cabeceras.setContentLength(excel.length);
+            cabeceras.setCacheControl("no-store");
+
+            return new ResponseEntity<>(excel, cabeceras, HttpStatus.OK);
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(
+                    Map.of("success", false, "message", e.getMessage())
+            );
+        }
+    }
+
+    @GetMapping("/ventas/{idUsuario}/diario/pdf")
+    public ResponseEntity<?> reporteDiarioPdf(
+            @PathVariable Integer idUsuario,
+            @RequestParam(name = "fecha", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha) {
+
+        Usuario empresa = empresaEfectiva(idUsuario);
+
+        try {
+            LocalDate dia = fecha != null ? fecha : zonaNegocio.hoy();
+            var reporte = reporteServicio.generarDia(
+                    empresa.getIdUsuario(), idLocalDeLaSesion(),
+                    idVendedorDeLaSesion(), dia);
+            byte[] pdf = reporteDiarioPdfServicio.generar(
+                    reporte, empresa, dia);
+
+            String archivo = "reporte-diario-" + dia + ".pdf";
+
+            HttpHeaders cabeceras = new HttpHeaders();
+            cabeceras.setContentType(MediaType.APPLICATION_PDF);
+            cabeceras.setContentDisposition(ContentDisposition.attachment()
+                    .filename(archivo, StandardCharsets.UTF_8)
+                    .build());
+            cabeceras.setContentLength(pdf.length);
+            cabeceras.setCacheControl("no-store");
+
+            return new ResponseEntity<>(pdf, cabeceras, HttpStatus.OK);
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(
+                    Map.of("success", false, "message", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/ventas/{idUsuario}/diario/excel")
+    public ResponseEntity<?> reporteDiarioExcel(
+            @PathVariable Integer idUsuario,
+            @RequestParam(name = "fecha", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha) {
+
+        Usuario empresa = empresaEfectiva(idUsuario);
+
+        try {
+            LocalDate dia = fecha != null ? fecha : zonaNegocio.hoy();
+            var reporte = reporteServicio.generarDia(
+                    empresa.getIdUsuario(), idLocalDeLaSesion(),
+                    idVendedorDeLaSesion(), dia);
+            byte[] excel = reporteExcelServicio.diario(
+                    reporte, empresa, dia);
+
+            String archivo = "reporte-diario-" + dia + ".xlsx";
+
+            HttpHeaders cabeceras = new HttpHeaders();
+            cabeceras.setContentType(
+                    MediaType.parseMediaType(ExcelServicio.CONTENT_TYPE));
+            cabeceras.setContentDisposition(ContentDisposition.attachment()
+                    .filename(archivo, StandardCharsets.UTF_8)
+                    .build());
+            cabeceras.setContentLength(excel.length);
+            cabeceras.setCacheControl("no-store");
+
+            return new ResponseEntity<>(excel, cabeceras, HttpStatus.OK);
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(
+                    Map.of("success", false, "message", e.getMessage()));
         }
     }
 

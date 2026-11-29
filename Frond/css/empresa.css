@@ -1843,6 +1843,25 @@ html[data-theme="menta"] {
     font-weight: 700;
 }
 
+.texto-exito {
+    color: var(--color-success) !important;
+    font-weight: 700;
+}
+
+.cierres-tabla {
+    font-size: 11.5px;
+}
+
+.cierres-tabla td,
+.cierres-tabla th {
+    white-space: nowrap;
+}
+
+.cierres-tabla td:last-child {
+    white-space: normal;
+    min-width: 120px;
+}
+
 #fiadoPagoModal .form-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;

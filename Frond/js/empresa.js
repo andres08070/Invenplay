@@ -11,6 +11,7 @@
         locales: 'Locales',
         ventas: 'Ventas',
         fiados: 'Fiados',
+        cierres: 'Cierres',
         config: 'Configuración'
     };
 
@@ -66,6 +67,9 @@
     let fiadosResumenEmpresa = null;
     let fiadosEstado = 'PENDIENTE';
     let fiadosLocal = '';
+    let cierresEmpresa = [];
+    let cierresDias = 30;
+    let cierresLocal = '';
 
     const $ = id => document.getElementById(id);
 
@@ -277,6 +281,10 @@
         if (nombre === 'fiados') {
             cargarFiadosEmpresa();
         }
+
+        if (nombre === 'cierres') {
+            cargarCierresEmpresa();
+        }
     }
 
     function enlazarEventos() {
@@ -362,6 +370,34 @@
         }
 
         $('fiadosPdfBtn').addEventListener('click', descargarFiadosPdfEmpresa);
+
+        if (fiadosExcelBtn) {
+            fiadosExcelBtn.addEventListener(
+                'click', descargarFiadosExcelEmpresa);
+        }
+
+        if (cierresDiasSelect) {
+            cierresDiasSelect.addEventListener('change', () => {
+                cierresDias = Number(cierresDiasSelect.value) || 30;
+                cargarCierresEmpresa();
+            });
+        }
+
+        if (cierresLocalSelect) {
+            cierresLocalSelect.addEventListener('change', () => {
+                cierresLocal = cierresLocalSelect.value;
+                cargarCierresEmpresa();
+            });
+        }
+
+        if (cierresPdfBtn) {
+            cierresPdfBtn.addEventListener('click', descargarCierresPdfEmpresa);
+        }
+
+        if (cierresExcelBtn) {
+            cierresExcelBtn.addEventListener(
+                'click', descargarCierresExcelEmpresa);
+        }
 
         $('empresaForm').addEventListener('submit', guardarEmpresa);
         $('contrasenaForm').addEventListener('submit', cambiarContrasena);
@@ -790,6 +826,7 @@
        --------------------------------------------------------- */
     const fiadosBusqueda = $('fiadosBusqueda');
     const fiadosEstadoFiltro = $('fiadosEstadoFiltro');
+    const fiadosExcelBtn = $('fiadosExcelBtn');
     const fiadosOrden = $('fiadosOrden');
     const fiadoPagoModal = $('fiadoPagoModal');
     const fiadoPagoClose = $('fiadoPagoClose');
@@ -1176,6 +1213,269 @@
         }
     }
 
+    async function descargarExcelEmpresa(url, boton, nombreDefecto) {
+        if (!boton) return;
+
+        const texto = boton.textContent;
+        boton.disabled = true;
+        boton.textContent = 'Generando...';
+
+        try {
+            const { blob, respuesta } = await Api.archivo(url);
+
+            if (!blob.size) {
+                throw new Error('El Excel llegó vacío');
+            }
+
+            const disposicion = respuesta.headers.get('Content-Disposition') || '';
+            const coincidencia = disposicion.match(/filename="?([^";]+)"?/i);
+            const archivo = coincidencia ? coincidencia[1] : nombreDefecto;
+
+            const enlace = document.createElement('a');
+            const urlArchivo = URL.createObjectURL(blob);
+            enlace.href = urlArchivo;
+            enlace.download = archivo;
+            document.body.appendChild(enlace);
+            enlace.click();
+            enlace.remove();
+            setTimeout(() => URL.revokeObjectURL(urlArchivo), 5000);
+
+        } finally {
+            boton.disabled = false;
+            boton.textContent = texto;
+        }
+    }
+
+    async function descargarFiadosExcelEmpresa() {
+        if (!usuario) return;
+
+        try {
+            const params = new URLSearchParams();
+            if (fiadosEstado) params.set('estado', fiadosEstado);
+            if (fiadosLocal) params.set('idEmpleado', fiadosLocal);
+
+            await descargarExcelEmpresa(
+                `/api/fiados/${usuario.idUsuario}/excel?${params.toString()}`,
+                fiadosExcelBtn,
+                `reporte-fiados-${fiadosEstado.toLowerCase() || 'todos'}.xlsx`);
+
+            mostrarMensajeFiadoEmpresa(
+                'Reporte de fiados en Excel descargado.', 'success');
+        } catch (error) {
+            console.error('Error al descargar fiados en Excel:', error);
+            mostrarMensajeFiadoEmpresa(
+                error.message || 'No se pudo descargar el Excel.', 'error');
+        }
+    }
+
+    /* ---------------------------------------------------------
+       7d. Cierres de caja
+       --------------------------------------------------------- */
+    const cierresBody = $('cierresBody');
+    const cierresCount = $('cierresCount');
+    const cierresMensaje = $('cierresMensaje');
+    const cierresTotal = $('cierresTotal');
+    const cierresFaltante = $('cierresFaltante');
+    const cierresSobrante = $('cierresSobrante');
+    const cierresDiferencia = $('cierresDiferencia');
+    const cierresDiasSelect = $('cierresDias');
+    const cierresLocalSelect = $('cierresLocal');
+    const cierresPdfBtn = $('cierresPdfBtn');
+    const cierresExcelBtn = $('cierresExcelBtn');
+
+    function mostrarMensajeCierresEmpresa(texto, tipo = '') {
+        mensajeConfig(cierresMensaje, texto, tipo);
+    }
+
+    function horaCorta(valor) {
+        if (!valor) return '—';
+        const fechaHora = new Date(valor);
+        return Number.isNaN(fechaHora.getTime())
+            ? '—'
+            : fechaHora.toLocaleTimeString('es-CO', {
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+    }
+
+    function pintarOpcionesCierresLocal() {
+        if (!cierresLocalSelect) return;
+
+        const actual = cierresLocalSelect.value;
+        cierresLocalSelect.innerHTML = '';
+        cierresLocalSelect.appendChild(new Option('Todos los locales', ''));
+
+        locales.forEach(local => {
+            cierresLocalSelect.appendChild(
+                new Option(local.nombre, local.idEmpleado));
+        });
+
+        cierresLocalSelect.value = locales.some(
+            local => String(local.idEmpleado) === actual) ? actual : '';
+        cierresLocal = cierresLocalSelect.value;
+    }
+
+    async function cargarCierresEmpresa() {
+        if (!usuario) return;
+
+        try {
+            const params = new URLSearchParams();
+            params.set('dias', cierresDias);
+            if (cierresLocal) params.set('idEmpleado', cierresLocal);
+
+            const datos = await Api.json(
+                `/api/caja/${usuario.idUsuario}/cierres?${params.toString()}`);
+
+            cierresEmpresa = datos.cierres || [];
+            pintarCierresEmpresa();
+        } catch (error) {
+            console.error('Error al cargar los cierres:', error);
+            cierresBody.innerHTML =
+                '<tr><td colspan="11" class="empty-row">No se pudieron cargar los cierres.</td></tr>';
+            mostrarMensajeCierresEmpresa(
+                error.message || 'No se pudieron cargar los cierres.', 'error');
+        }
+    }
+
+    function pintarCierresEmpresa() {
+        let faltante = 0;
+        let sobrante = 0;
+        let neto = 0;
+
+        cierresEmpresa.forEach(cierre => {
+            const difFisico = numero(cierre.diferenciaFisico);
+            const difDigital = numero(cierre.diferenciaDigital);
+
+            if (difFisico < 0) faltante += Math.abs(difFisico);
+            if (difFisico > 0) sobrante += difFisico;
+            neto += difFisico + difDigital;
+        });
+
+        cierresTotal.textContent = NUMERO.format(cierresEmpresa.length);
+        cierresFaltante.textContent = dinero(faltante);
+        cierresSobrante.textContent = dinero(sobrante);
+        cierresDiferencia.textContent = dinero(neto);
+        cierresDiferencia.className = 'stat-value'
+            + (neto < 0 ? ' danger' : '');
+
+        cierresBody.innerHTML = '';
+
+        if (!cierresEmpresa.length) {
+            const fila = document.createElement('tr');
+            const celda = document.createElement('td');
+            celda.colSpan = 11;
+            celda.className = 'empty-row';
+            celda.textContent = 'No hay cierres de caja en este periodo.';
+            fila.appendChild(celda);
+            cierresBody.appendChild(fila);
+        } else {
+            cierresEmpresa.forEach(cierre => {
+                const fila = document.createElement('tr');
+
+                fila.appendChild(celdaTexto(fecha(cierre.fechaCierre)));
+                fila.appendChild(celdaTexto(cierre.local || '—'));
+                fila.appendChild(celdaTexto(horaCorta(cierre.fechaApertura)));
+                fila.appendChild(celdaTexto(horaCorta(cierre.fechaCierre)));
+
+                const celdas = [
+                    cierre.esperadoFisico,
+                    cierre.contadoFisico,
+                    cierre.diferenciaFisico,
+                    cierre.esperadoDigital,
+                    cierre.contadoDigital,
+                    cierre.diferenciaDigital
+                ];
+
+                celdas.forEach((valor, indice) => {
+                    const celda = document.createElement('td');
+                    celda.textContent = dinero(valor);
+
+                    if (indice === 2 || indice === 5) {
+                        const diferencia = numero(valor);
+                        celda.className = diferencia < 0
+                            ? 'texto-peligro'
+                            : (diferencia > 0 ? 'texto-exito' : '');
+                    }
+
+                    fila.appendChild(celda);
+                });
+
+                fila.appendChild(celdaTexto(cierre.notas || '—'));
+                cierresBody.appendChild(fila);
+            });
+        }
+
+        cierresCount.textContent = NUMERO.format(cierresEmpresa.length);
+    }
+
+    async function descargarCierresPdfEmpresa() {
+        if (!usuario) return;
+
+        const texto = cierresPdfBtn.textContent;
+        cierresPdfBtn.disabled = true;
+        cierresPdfBtn.textContent = 'Generando...';
+
+        try {
+            const params = new URLSearchParams();
+            params.set('dias', cierresDias);
+            if (cierresLocal) params.set('idEmpleado', cierresLocal);
+
+            const { blob, respuesta } = await Api.archivo(
+                `/api/caja/${usuario.idUsuario}/cierres/pdf?${params.toString()}`);
+
+            if (!blob.size) {
+                throw new Error('El PDF llegó vacío');
+            }
+
+            const disposicion = respuesta.headers.get('Content-Disposition') || '';
+            const coincidencia = disposicion.match(/filename="?([^";]+)"?/i);
+            const archivo = coincidencia
+                ? coincidencia[1]
+                : `cierres-caja-${cierresDias}d.pdf`;
+
+            const url = URL.createObjectURL(blob);
+            const enlace = document.createElement('a');
+            enlace.href = url;
+            enlace.download = archivo;
+            document.body.appendChild(enlace);
+            enlace.click();
+            enlace.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+            mostrarMensajeCierresEmpresa(
+                'Reporte de cierres descargado.', 'success');
+        } catch (error) {
+            console.error('Error al descargar los cierres:', error);
+            mostrarMensajeCierresEmpresa(
+                error.message || 'No se pudo descargar el reporte.', 'error');
+        } finally {
+            cierresPdfBtn.disabled = false;
+            cierresPdfBtn.textContent = texto;
+        }
+    }
+
+    async function descargarCierresExcelEmpresa() {
+        if (!usuario) return;
+
+        try {
+            const params = new URLSearchParams();
+            params.set('dias', cierresDias);
+            if (cierresLocal) params.set('idEmpleado', cierresLocal);
+
+            await descargarExcelEmpresa(
+                `/api/caja/${usuario.idUsuario}/cierres/excel?${params.toString()}`,
+                cierresExcelBtn,
+                `cierres-caja-${cierresDias}d.xlsx`);
+
+            mostrarMensajeCierresEmpresa(
+                'Reporte de cierres en Excel descargado.', 'success');
+        } catch (error) {
+            console.error('Error al descargar cierres en Excel:', error);
+            mostrarMensajeCierresEmpresa(
+                error.message || 'No se pudo descargar el Excel.', 'error');
+        }
+    }
+
     /* ---------------------------------------------------------
        8. Inventario del local (modal)
        --------------------------------------------------------- */
@@ -1427,6 +1727,7 @@
 
         pintarOpcionesVentasLocal();
         pintarOpcionesFiadosLocal();
+        pintarOpcionesCierresLocal();
         await cargarVentasEmpresa();
 
         pintarResumen();

@@ -336,6 +336,8 @@ const CLAVE_SUSCRIPCION = 'subscriptionFechaFin';
 let rolActual = 'Usuario';
 let nombreActual = '';
 let correoActual = '';
+let nombreEmpresaActual = '';
+let nitActual = '';
 let fechaFinSuscripcion = null;
 let resumenSesion = null;
 
@@ -389,8 +391,24 @@ function aplicarPermisosRol() {
     });
 
     document.querySelectorAll('[data-requiere-caja]').forEach(elemento => {
-        elemento.hidden = !gestionaCaja;
+        if (!gestionaCaja) {
+            elemento.hidden = true;
+            return;
+        }
+
+        // Los controles de la caja tienen su propio estado (abierta/cerrada).
+        // No los vuelvas a mostrar aquí, porque el refresco de sesión cada
+        // minuto hacía que aparecieran "Abrir" y "Cerrar" al mismo tiempo.
+        if (elemento.closest('#cajaView')) {
+            return;
+        }
+
+        elemento.hidden = false;
     });
+
+    if (gestionaCaja) {
+        pintarEstadoCaja();
+    }
 
     // El vendedor no necesita la sección de inventario ni la caja: vende
     // desde Ventas y consulta sus fiados.
@@ -426,6 +444,8 @@ function aplicarSesion(usuario) {
     rolActual = usuario.rol || 'Usuario';
     nombreActual = usuario.nombre || usuario.nombreEmpresa || '';
     correoActual = usuario.email || '';
+    nombreEmpresaActual = usuario.nombreEmpresa || '';
+    nitActual = usuario.nit || '';
     fechaFinSuscripcion = usuario.fechaExpiracion || null;
     empresaPrefijo = usuario.empresaPrefijo || empresaPrefijo;
 
@@ -560,6 +580,7 @@ const dashboardView = document.getElementById('dashboardView');
 const inventarioView = document.getElementById('inventarioView');
 const ventasView = document.getElementById('ventasView');
 const cajaView = document.getElementById('cajaView');
+const cierresView = document.getElementById('cierresView');
 const fiadosView = document.getElementById('fiadosView');
 const reportesView = document.getElementById('reportesView');
 const menuLinks = document.querySelectorAll('.sidebar-menu a[data-section]');
@@ -576,6 +597,7 @@ function mostrarVista(nombre) {
         inventario: inventarioView,
         ventas: ventasView,
         caja: cajaView,
+        cierres: cierresView,
         fiados: fiadosView,
         reportes: reportesView
     };
@@ -598,6 +620,10 @@ function mostrarVista(nombre) {
 
     if (nombre === 'caja') {
         cargarCaja();
+    }
+
+    if (nombre === 'cierres') {
+        cargarCierres();
     }
 
     if (nombre === 'fiados') {
@@ -2345,50 +2371,15 @@ function pintarVentas(ventas) {
         fila.appendChild(celdaPago);
         fila.appendChild(crearCelda(formatearMoneda(venta.total), 'Total'));
 
-        const celdaDetalle = document.createElement('td');
+        const celdaRecibo = document.createElement('td');
         const boton = document.createElement('button');
         boton.type = 'button';
         boton.className = 'btn btn-secondary btn-small';
-        boton.textContent = 'Detalle';
-        celdaDetalle.appendChild(boton);
-        fila.appendChild(celdaDetalle);
+        boton.textContent = 'Ver recibo';
+        boton.addEventListener('click', () => abrirRecibo(venta));
+        celdaRecibo.appendChild(boton);
+        fila.appendChild(celdaRecibo);
         ventasBody.appendChild(fila);
-
-        const filaDetalle = document.createElement('tr');
-        filaDetalle.className = 'sale-detail-row';
-        filaDetalle.hidden = true;
-
-        const celda = document.createElement('td');
-        celda.colSpan = 6;
-
-        const lista = document.createElement('ul');
-        lista.className = 'sale-detail-list';
-
-        detalles.forEach(detalle => {
-            const item = document.createElement('li');
-
-            const nombre = document.createElement('span');
-            nombre.className = 'sale-detail-name';
-            nombre.textContent = `${detalle.nombre} × ${formatearCantidad(detalle.cantidad)} `
-                + abreviaturaUnidad(detalle.unidadMedida);
-
-            const subtotal = document.createElement('span');
-            subtotal.className = 'sale-detail-sub';
-            subtotal.textContent = `${formatearMoneda(detalle.precioUnitario)} c/u · `
-                + formatearMoneda(detalle.subtotal);
-
-            item.append(nombre, subtotal);
-            lista.appendChild(item);
-        });
-
-        celda.appendChild(lista);
-        filaDetalle.appendChild(celda);
-        ventasBody.appendChild(filaDetalle);
-
-        boton.addEventListener('click', () => {
-            filaDetalle.hidden = !filaDetalle.hidden;
-            boton.textContent = filaDetalle.hidden ? 'Detalle' : 'Ocultar';
-        });
     });
 }
 
@@ -2414,6 +2405,207 @@ async function cargarVentas() {
         ventasBody.appendChild(fila);
         mostrarMensajeVenta('No se pudo conectar con el servidor para cargar las ventas.', 'error');
     }
+}
+
+/* -------------------------------------------------------------
+   Recibo de venta
+   ------------------------------------------------------------- */
+const reciboModal = document.getElementById('reciboModal');
+const reciboClose = document.getElementById('reciboClose');
+const reciboCerrar = document.getElementById('reciboCerrar');
+const reciboContenido = document.getElementById('reciboContenido');
+const reciboMensaje = document.getElementById('reciboMensaje');
+const reciboPdfBtn = document.getElementById('reciboPdfBtn');
+const reciboImprimirBtn = document.getElementById('reciboImprimirBtn');
+
+let reciboActual = null;
+
+function mostrarMensajeRecibo(texto, tipo = '') {
+    if (!reciboMensaje) return;
+    reciboMensaje.textContent = texto || '';
+    reciboMensaje.className = 'form-message' + (tipo ? ' ' + tipo : '');
+}
+
+function formatearFechaRecibo(valor) {
+    if (!valor) return '—';
+    const fecha = new Date(valor);
+    return Number.isNaN(fecha.getTime())
+        ? '—'
+        : new Intl.DateTimeFormat('es-CO', { dateStyle: 'long' }).format(fecha);
+}
+
+function formatearHoraRecibo(valor) {
+    if (!valor) return '—';
+    const fecha = new Date(valor);
+    return Number.isNaN(fecha.getTime())
+        ? '—'
+        : new Intl.DateTimeFormat('es-CO', {
+            hour: '2-digit',
+            minute: '2-digit'
+        }).format(fecha);
+}
+
+function construirRecibo(venta) {
+    const detalles = venta.detalles || [];
+    const numero = String(venta.idVenta || '').padStart(6, '0');
+    const empresa = nombreEmpresaActual || 'InvenPlay';
+    const nit = nitActual || '—';
+    const local = venta.local || '—';
+    const vendio = venta.vendedor || nombreActual || '—';
+    const pago = etiquetaPago(venta);
+    const pendiente = String(venta.estadoPago || '').toUpperCase() === 'PENDIENTE';
+
+    const filas = detalles.length
+        ? detalles.map(detalle => `
+            <tr>
+                <td class="recibo-cantidad">
+                    ${escaparHtml(formatearCantidad(detalle.cantidad))}
+                    ${escaparHtml(abreviaturaUnidad(detalle.unidadMedida))}
+                </td>
+                <td>
+                    ${escaparHtml(detalle.nombre || 'Producto')}
+                    ${detalle.codigo
+                        ? `<div class="recibo-codigo">${escaparHtml(detalle.codigo)}</div>`
+                        : ''}
+                </td>
+                <td class="recibo-num">${formatearMoneda(detalle.precioUnitario)}</td>
+                <td class="recibo-num">${formatearMoneda(detalle.subtotal)}</td>
+            </tr>`).join('')
+        : '<tr><td colspan="4" class="recibo-vacio">Sin productos registrados.</td></tr>';
+
+    return `
+        <div class="recibo-encabezado">
+            <div class="recibo-empresa">${escaparHtml(empresa)}</div>
+            <div class="recibo-nit">NIT ${escaparHtml(nit)}</div>
+            <div class="recibo-titulo">Recibo de venta</div>
+            <div class="recibo-numero">No. ${escaparHtml(numero)}</div>
+        </div>
+
+        <div class="recibo-datos">
+            <div class="recibo-dato">
+                <span>Fecha</span>
+                <strong>${escaparHtml(formatearFechaRecibo(venta.fecha))}</strong>
+            </div>
+            <div class="recibo-dato">
+                <span>Hora</span>
+                <strong>${escaparHtml(formatearHoraRecibo(venta.fecha))}</strong>
+            </div>
+            <div class="recibo-dato">
+                <span>Local</span>
+                <strong>${escaparHtml(local)}</strong>
+            </div>
+            <div class="recibo-dato">
+                <span>Vendió</span>
+                <strong>${escaparHtml(vendio)}</strong>
+            </div>
+            <div class="recibo-dato">
+                <span>Forma de pago</span>
+                <strong>${escaparHtml(pago.texto)}${pendiente ? ' · Pendiente' : ''}</strong>
+            </div>
+            <div class="recibo-dato">
+                <span>Estado</span>
+                <strong>${pendiente ? 'Pendiente de pago' : 'Pagada'}</strong>
+            </div>
+        </div>
+
+        <table class="recibo-tabla">
+            <thead>
+                <tr>
+                    <th>Cant.</th>
+                    <th>Producto</th>
+                    <th class="recibo-num">Precio</th>
+                    <th class="recibo-num">Subtotal</th>
+                </tr>
+            </thead>
+            <tbody>${filas}</tbody>
+        </table>
+
+        <div class="recibo-total">
+            <span>Total</span>
+            <span>${formatearMoneda(venta.total)}</span>
+        </div>
+
+        <div class="recibo-pie">
+            Gracias por su compra.<br>
+            Recibo generado por InvenPlay · Documento no fiscal.
+        </div>
+    `;
+}
+
+function abrirRecibo(venta) {
+    if (!reciboModal || !reciboContenido) return;
+
+    reciboActual = venta;
+    reciboContenido.innerHTML = construirRecibo(venta);
+    mostrarMensajeRecibo('');
+    reciboModal.classList.add('show');
+    reciboModal.setAttribute('aria-hidden', 'false');
+}
+
+function cerrarRecibo() {
+    if (!reciboModal) return;
+    reciboModal.classList.remove('show');
+    reciboModal.setAttribute('aria-hidden', 'true');
+    reciboActual = null;
+}
+
+async function descargarReciboPdf() {
+    if (!reciboActual || !reciboPdfBtn) return;
+
+    const texto = reciboPdfBtn.textContent;
+    reciboPdfBtn.disabled = true;
+    reciboPdfBtn.textContent = 'Generando...';
+    mostrarMensajeRecibo('');
+
+    try {
+        const { blob, respuesta } = await Api.archivo(
+            `/api/ventas/${reciboActual.idVenta}/recibo.pdf`);
+
+        if (!blob.size) {
+            throw new Error('El PDF llegó vacío');
+        }
+
+        const disposicion = respuesta.headers.get('Content-Disposition') || '';
+        const coincidencia = disposicion.match(/filename="?([^";]+)"?/i);
+        const archivo = coincidencia
+            ? coincidencia[1]
+            : `recibo-${reciboActual.idVenta}.pdf`;
+
+        const url = URL.createObjectURL(blob);
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = archivo;
+        document.body.appendChild(enlace);
+        enlace.click();
+        enlace.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+        mostrarMensajeRecibo('Recibo PDF descargado.', 'success');
+    } catch (error) {
+        console.error('Error al descargar el recibo:', error);
+        mostrarMensajeRecibo(
+            error.message || 'No se pudo descargar el recibo.', 'error');
+    } finally {
+        reciboPdfBtn.disabled = false;
+        reciboPdfBtn.textContent = texto;
+    }
+}
+
+function imprimirRecibo() {
+    if (!reciboActual) return;
+    mostrarMensajeRecibo('');
+    window.print();
+}
+
+if (reciboClose) reciboClose.addEventListener('click', cerrarRecibo);
+if (reciboCerrar) reciboCerrar.addEventListener('click', cerrarRecibo);
+if (reciboPdfBtn) reciboPdfBtn.addEventListener('click', descargarReciboPdf);
+if (reciboImprimirBtn) reciboImprimirBtn.addEventListener('click', imprimirRecibo);
+
+if (reciboModal) {
+    reciboModal.addEventListener('click', evento => {
+        if (evento.target === reciboModal) cerrarRecibo();
+    });
 }
 
 // Abre Ventas con un producto del inventario ya seleccionado
@@ -2536,6 +2728,7 @@ const reporteProductos = document.getElementById('reporteProductos');
 const reporteCategorias = document.getElementById('reporteCategorias');
 const reportesFiltros = document.getElementById('reportesFiltros');
 const generarReporteBtn = document.getElementById('generarReporteBtn');
+const generarReporteExcelBtn = document.getElementById('generarReporteExcelBtn');
 const generarReporteTexto = document.getElementById('generarReporteTexto');
 const reporteEstado = document.getElementById('reporteEstado');
 
@@ -2566,17 +2759,47 @@ const statCajaFisica = document.getElementById('statCajaFisica');
 const statCajaDigital = document.getElementById('statCajaDigital');
 const statCajaTotal = document.getElementById('statCajaTotal');
 const cajaForm = document.getElementById('cajaForm');
+const cajaFormPanel = document.getElementById('cajaFormPanel');
+const cajaCerradaAviso = document.getElementById('cajaCerradaAviso');
+const cajaCerradaTexto = document.getElementById('cajaCerradaTexto');
 const cajaTipo = document.getElementById('cajaTipo');
 const cajaMedio = document.getElementById('cajaMedio');
 const cajaMonto = document.getElementById('cajaMonto');
 const cajaDisponible = document.getElementById('cajaDisponible');
 const cajaDescripcion = document.getElementById('cajaDescripcion');
 const cajaMensaje = document.getElementById('cajaMensaje');
+const cajaSesionMensaje = document.getElementById('cajaSesionMensaje');
 const cajaBody = document.getElementById('cajaBody');
 const cajaCount = document.getElementById('cajaCount');
 const cajaGuardarBtn = document.getElementById('cajaGuardarBtn');
+const cajaSesionEstado = document.getElementById('cajaSesionEstado');
+const cajaSesionDetalle = document.getElementById('cajaSesionDetalle');
+const abrirCajaBtn = document.getElementById('abrirCajaBtn');
+const cerrarCajaBtn = document.getElementById('cerrarCajaBtn');
+
+const cajaAperturaModal = document.getElementById('cajaAperturaModal');
+const cajaAperturaClose = document.getElementById('cajaAperturaClose');
+const cajaAperturaCancelar = document.getElementById('cajaAperturaCancelar');
+const cajaAperturaConfirmar = document.getElementById('cajaAperturaConfirmar');
+const cajaFondoFisico = document.getElementById('cajaFondoFisico');
+const cajaFondoDigital = document.getElementById('cajaFondoDigital');
+const cajaAperturaResumen = document.getElementById('cajaAperturaResumen');
+const cajaAperturaMensaje = document.getElementById('cajaAperturaMensaje');
+
+const cajaCierreModal = document.getElementById('cajaCierreModal');
+const cajaCierreClose = document.getElementById('cajaCierreClose');
+const cajaCierreCancelar = document.getElementById('cajaCierreCancelar');
+const cajaCierreConfirmar = document.getElementById('cajaCierreConfirmar');
+const cajaCierreResumen = document.getElementById('cajaCierreResumen');
+const cajaContadoFisico = document.getElementById('cajaContadoFisico');
+const cajaContadoDigital = document.getElementById('cajaContadoDigital');
+const cajaCierreDiferencias = document.getElementById('cajaCierreDiferencias');
+const cajaCierreNotas = document.getElementById('cajaCierreNotas');
+const cajaCierreMensaje = document.getElementById('cajaCierreMensaje');
 
 let cajaResumenActual = { fisico: 0, digital: 0, total: 0 };
+let cajaSesionActual = null;
+let cajaUltimosCierres = [];
 
 function disponibleCaja(medio) {
     return Number(String(medio).toUpperCase() === 'DIGITAL'
@@ -2611,6 +2834,24 @@ function mostrarMensajeCaja(texto, tipo = 'success') {
     cajaMensaje.className = 'form-message' + (tipo ? ' ' + tipo : '');
 }
 
+function mostrarMensajeCajaSesion(texto, tipo = 'success') {
+    if (!cajaSesionMensaje) return;
+    cajaSesionMensaje.textContent = texto || '';
+    cajaSesionMensaje.className = 'form-message' + (tipo ? ' ' + tipo : '');
+}
+
+function mostrarMensajeApertura(texto, tipo = 'error') {
+    if (!cajaAperturaMensaje) return;
+    cajaAperturaMensaje.textContent = texto || '';
+    cajaAperturaMensaje.className = 'form-message' + (tipo ? ' ' + tipo : '');
+}
+
+function mostrarMensajeCierre(texto, tipo = 'error') {
+    if (!cajaCierreMensaje) return;
+    cajaCierreMensaje.textContent = texto || '';
+    cajaCierreMensaje.className = 'form-message' + (tipo ? ' ' + tipo : '');
+}
+
 async function cargarCaja() {
     if (rolActual !== 'Empleado' || !idEmpresaActual) {
         return;
@@ -2628,6 +2869,60 @@ async function cargarCaja() {
     }
 }
 
+function pintarEstadoCaja() {
+    const abierta = cajaSesionActual
+        && cajaSesionActual.estado === 'ABIERTA';
+    const cerrada = cajaSesionActual
+        && cajaSesionActual.estado === 'CERRADA';
+
+    if (cajaSesionEstado) {
+        cajaSesionEstado.textContent = abierta
+            ? 'Caja abierta'
+            : (cerrada ? 'Caja cerrada' : 'Sin abrir');
+        cajaSesionEstado.className = 'caja-sesion-badge '
+            + (abierta ? 'abierta' : (cerrada ? 'cerrada' : ''));
+    }
+
+    if (cajaSesionDetalle) {
+        if (abierta) {
+            cajaSesionDetalle.textContent =
+                `Abierta el ${formatearFechaVenta(cajaSesionActual.fechaApertura)}. `
+                + `Fondo inicial: físico ${formatearMoneda(cajaSesionActual.saldoInicialFisico)} `
+                + `y digital ${formatearMoneda(cajaSesionActual.saldoInicialDigital)}.`;
+        } else if (cerrada) {
+            cajaSesionDetalle.textContent =
+                `Cerrada el ${formatearFechaVenta(cajaSesionActual.fechaCierre)}. `
+                + `Contado: físico ${formatearMoneda(cajaSesionActual.contadoFisico)} `
+                + `y digital ${formatearMoneda(cajaSesionActual.contadoDigital)}.`
+                + (cajaSesionActual.notas
+                    ? ` Nota: ${cajaSesionActual.notas}`
+                    : '');
+        } else {
+            cajaSesionDetalle.textContent =
+                'Abre la caja para empezar el turno y llevar el control del dinero.';
+        }
+    }
+
+    if (abrirCajaBtn) abrirCajaBtn.hidden = Boolean(abierta);
+    if (cerrarCajaBtn) cerrarCajaBtn.hidden = !abierta;
+
+    if (cajaFormPanel) cajaFormPanel.hidden = !abierta;
+    if (cajaCerradaAviso) cajaCerradaAviso.hidden = Boolean(abierta);
+    if (cajaGuardarBtn) cajaGuardarBtn.disabled = !abierta;
+
+    if (cajaCerradaTexto) {
+        if (cerrada) {
+            cajaCerradaTexto.textContent =
+                `La caja se cerró el ${formatearFechaVenta(cajaSesionActual.fechaCierre)} `
+                + `con ${formatearMoneda(cajaSesionActual.contadoFisico)} en físico `
+                + `y ${formatearMoneda(cajaSesionActual.contadoDigital)} en digital.`;
+        } else {
+            cajaCerradaTexto.textContent =
+                'Aún no has abierto la caja. Ábrela para registrar movimientos manuales.';
+        }
+    }
+}
+
 function pintarCaja(caja) {
     const resumen = caja.resumen || {};
     cajaResumenActual = {
@@ -2635,11 +2930,14 @@ function pintarCaja(caja) {
         digital: Number(resumen.digital) || 0,
         total: Number(resumen.total) || 0
     };
+    cajaSesionActual = caja.sesion || null;
+    cajaUltimosCierres = caja.ultimosCierres || [];
 
     if (statCajaFisica) statCajaFisica.textContent = formatearMoneda(resumen.fisico || 0);
     if (statCajaDigital) statCajaDigital.textContent = formatearMoneda(resumen.digital || 0);
     if (statCajaTotal) statCajaTotal.textContent = formatearMoneda(resumen.total || 0);
 
+    pintarEstadoCaja();
     actualizarDisponibleCaja();
 
     const movimientos = caja.movimientos || [];
@@ -2653,7 +2951,9 @@ function pintarCaja(caja) {
         const celda = document.createElement('td');
         celda.colSpan = 5;
         celda.className = 'empty-row';
-        celda.textContent = 'Todavía no hay movimientos de caja.';
+        celda.textContent = cajaSesionActual
+            ? 'Esta caja no tiene movimientos.'
+            : 'Todavía no hay movimientos de caja.';
         fila.appendChild(celda);
         cajaBody.appendChild(fila);
     } else {
@@ -2696,8 +2996,195 @@ function pintarCaja(caja) {
     if (cajaCount) cajaCount.textContent = formatearNumero(movimientos.length);
 }
 
+function abrirModalAperturaCaja() {
+    if (!cajaAperturaModal) {
+        return;
+    }
+
+    if (cajaSesionActual && cajaSesionActual.estado === 'ABIERTA') {
+        mostrarMensajeCajaSesion(
+            'La caja ya está abierta. Usa el botón Cerrar caja.', 'error');
+        return;
+    }
+
+    const ultimo = cajaUltimosCierres[0] || null;
+    const fondoFisico = ultimo ? Number(ultimo.contadoFisico) || 0 : 0;
+    const fondoDigital = ultimo ? Number(ultimo.contadoDigital) || 0 : 0;
+
+    if (cajaFondoFisico) cajaFondoFisico.value = fondoFisico.toFixed(2);
+    if (cajaFondoDigital) cajaFondoDigital.value = fondoDigital.toFixed(2);
+
+    if (cajaAperturaResumen) {
+        cajaAperturaResumen.textContent = ultimo
+            ? `El último cierre quedó con ${formatearMoneda(fondoFisico)} en físico `
+                + `y ${formatearMoneda(fondoDigital)} en digital. Puedes ajustar el fondo.`
+            : 'Registra el dinero con el que arranca la caja.';
+    }
+
+    mostrarMensajeApertura('');
+    cajaAperturaModal.classList.add('show');
+    cajaAperturaModal.setAttribute('aria-hidden', 'false');
+    setTimeout(() => cajaFondoFisico && cajaFondoFisico.focus(), 80);
+}
+
+function cerrarModalAperturaCaja() {
+    if (!cajaAperturaModal) return;
+    cajaAperturaModal.classList.remove('show');
+    cajaAperturaModal.setAttribute('aria-hidden', 'true');
+}
+
+async function confirmarAperturaCaja() {
+    const fondoFisico = Number(cajaFondoFisico.value);
+    const fondoDigital = Number(cajaFondoDigital.value);
+
+    if (!Number.isFinite(fondoFisico) || fondoFisico < 0
+            || !Number.isFinite(fondoDigital) || fondoDigital < 0) {
+        mostrarMensajeApertura('Los fondos deben ser mayores o iguales a cero.');
+        return;
+    }
+
+    const texto = cajaAperturaConfirmar.textContent;
+    cajaAperturaConfirmar.disabled = true;
+    cajaAperturaConfirmar.textContent = 'Abriendo...';
+
+    try {
+        const datos = await Api.json('/api/caja/abrir', {
+            method: 'POST',
+            body: { fondoFisico, fondoDigital }
+        });
+
+        cerrarModalAperturaCaja();
+        pintarCaja(datos.caja || {});
+        mostrarMensajeCajaSesion(
+            datos.message || 'Caja abierta correctamente.', 'success');
+
+    } catch (error) {
+        console.error('Error al abrir la caja:', error);
+        mostrarMensajeApertura(
+            error.message || 'No se pudo abrir la caja.');
+    } finally {
+        cajaAperturaConfirmar.disabled = false;
+        cajaAperturaConfirmar.textContent = texto;
+    }
+}
+
+function abrirModalCierreCaja() {
+    if (!cajaCierreModal || !cajaSesionActual
+            || cajaSesionActual.estado !== 'ABIERTA') {
+        return;
+    }
+
+    if (cajaCierreResumen) {
+        cajaCierreResumen.textContent =
+            `Esperado: físico ${formatearMoneda(cajaResumenActual.fisico)} `
+            + `y digital ${formatearMoneda(cajaResumenActual.digital)}. `
+            + 'Cuenta el dinero real y registra el conteo.';
+    }
+
+    if (cajaContadoFisico) {
+        cajaContadoFisico.value = cajaResumenActual.fisico.toFixed(2);
+    }
+    if (cajaContadoDigital) {
+        cajaContadoDigital.value = cajaResumenActual.digital.toFixed(2);
+    }
+    if (cajaCierreNotas) cajaCierreNotas.value = '';
+
+    actualizarDiferenciasCierre();
+    mostrarMensajeCierre('');
+    cajaCierreModal.classList.add('show');
+    cajaCierreModal.setAttribute('aria-hidden', 'false');
+    setTimeout(() => cajaContadoFisico && cajaContadoFisico.focus(), 80);
+}
+
+function cerrarModalCierreCaja() {
+    if (!cajaCierreModal) return;
+    cajaCierreModal.classList.remove('show');
+    cajaCierreModal.setAttribute('aria-hidden', 'true');
+}
+
+function actualizarDiferenciasCierre() {
+    if (!cajaCierreDiferencias) return;
+
+    const contadoFisico = Number(cajaContadoFisico.value) || 0;
+    const contadoDigital = Number(cajaContadoDigital.value) || 0;
+    const difFisico = contadoFisico - cajaResumenActual.fisico;
+    const difDigital = contadoDigital - cajaResumenActual.digital;
+
+    const clase = valor => valor < -0.001
+        ? 'texto-peligro'
+        : (valor > 0.001 ? 'texto-exito' : '');
+    const signo = valor => valor > 0.001 ? '+' : '';
+
+    cajaCierreDiferencias.innerHTML = `
+        <div class="caja-diferencia">
+            <span>Diferencia física</span>
+            <strong class="${clase(difFisico)}">${signo(difFisico)}${formatearMoneda(difFisico)}</strong>
+        </div>
+        <div class="caja-diferencia">
+            <span>Diferencia digital</span>
+            <strong class="${clase(difDigital)}">${signo(difDigital)}${formatearMoneda(difDigital)}</strong>
+        </div>
+    `;
+}
+
+async function confirmarCierreCaja() {
+    const contadoFisico = Number(cajaContadoFisico.value);
+    const contadoDigital = Number(cajaContadoDigital.value);
+
+    if (!Number.isFinite(contadoFisico) || contadoFisico < 0
+            || !Number.isFinite(contadoDigital) || contadoDigital < 0) {
+        mostrarMensajeCierre('Los valores contados deben ser mayores o iguales a cero.');
+        return;
+    }
+
+    const texto = cajaCierreConfirmar.textContent;
+    cajaCierreConfirmar.disabled = true;
+    cajaCierreConfirmar.textContent = 'Cerrando...';
+
+    try {
+        const datos = await Api.json('/api/caja/cerrar', {
+            method: 'POST',
+            body: {
+                contadoFisico,
+                contadoDigital,
+                notas: cajaCierreNotas.value.trim()
+            }
+        });
+
+        cerrarModalCierreCaja();
+        pintarCaja(datos.caja || {});
+
+        const cierre = datos.sesion || {};
+        const difFisico = Number(cierre.diferenciaFisico) || 0;
+        const difDigital = Number(cierre.diferenciaDigital) || 0;
+
+        mostrarMensajeCajaSesion(
+            `Caja cerrada. Diferencia física ${formatearMoneda(difFisico)} `
+            + `y digital ${formatearMoneda(difDigital)}.`,
+            difFisico < 0 || difDigital < 0 ? 'error' : 'success');
+
+        if (cierresView && !cierresView.hidden) {
+            cargarCierres();
+        }
+
+    } catch (error) {
+        console.error('Error al cerrar la caja:', error);
+        mostrarMensajeCierre(
+            error.message || 'No se pudo cerrar la caja.');
+    } finally {
+        cajaCierreConfirmar.disabled = false;
+        cajaCierreConfirmar.textContent = texto;
+    }
+}
+
 async function registrarMovimientoCaja(evento) {
     evento.preventDefault();
+
+    if (!cajaSesionActual || cajaSesionActual.estado !== 'ABIERTA') {
+        mostrarMensajeCaja(
+            'Abre la caja antes de registrar un movimiento.', 'error');
+        return;
+    }
 
     const monto = Number(cajaMonto.value);
 
@@ -2751,9 +3238,256 @@ async function registrarMovimientoCaja(evento) {
         mostrarMensajeCaja(
             error.message || 'No se pudo registrar el movimiento.', 'error');
     } finally {
-        cajaGuardarBtn.disabled = false;
+        cajaGuardarBtn.disabled = !cajaSesionActual
+            || cajaSesionActual.estado !== 'ABIERTA';
         cajaGuardarBtn.textContent = texto;
     }
+}
+
+/* -------------------------------------------------------------
+   Cierres de caja
+   ------------------------------------------------------------- */
+const cierresBody = document.getElementById('cierresBody');
+const cierresCount = document.getElementById('cierresCount');
+const cierresMensaje = document.getElementById('cierresMensaje');
+const cierresTotal = document.getElementById('cierresTotal');
+const cierresFaltante = document.getElementById('cierresFaltante');
+const cierresSobrante = document.getElementById('cierresSobrante');
+const cierresDiferencia = document.getElementById('cierresDiferencia');
+const cierresFiltros = document.getElementById('cierresFiltros');
+const cierresPdfBtn = document.getElementById('cierresPdfBtn');
+const cierresExcelBtn = document.getElementById('cierresExcelBtn');
+
+let cierresDias = 30;
+let cierresActuales = [];
+
+function mostrarMensajeCierres(texto, tipo = '') {
+    if (!cierresMensaje) return;
+    cierresMensaje.textContent = texto || '';
+    cierresMensaje.className = 'form-message' + (tipo ? ' ' + tipo : '');
+}
+
+async function descargarExcel(url, boton, nombreDefecto) {
+    if (!boton) return;
+
+    const texto = boton.textContent;
+    boton.disabled = true;
+    boton.textContent = 'Generando...';
+
+    try {
+        const { blob, respuesta } = await Api.archivo(url);
+
+        if (!blob.size) {
+            throw new Error('El Excel llegó vacío');
+        }
+
+        const disposicion = respuesta.headers.get('Content-Disposition') || '';
+        const coincidencia = disposicion.match(/filename="?([^";]+)"?/i);
+        const archivo = coincidencia ? coincidencia[1] : nombreDefecto;
+
+        const enlace = document.createElement('a');
+        enlace.href = URL.createObjectURL(blob);
+        enlace.download = archivo;
+        document.body.appendChild(enlace);
+        enlace.click();
+        enlace.remove();
+        setTimeout(() => URL.revokeObjectURL(enlace.href), 5000);
+
+    } finally {
+        boton.disabled = false;
+        boton.textContent = texto;
+    }
+}
+
+
+function formatearFechaCorta(valor) {
+    if (!valor) return '—';
+    const fecha = new Date(valor);
+    return Number.isNaN(fecha.getTime())
+        ? '—'
+        : new Intl.DateTimeFormat('es-CO', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric'
+        }).format(fecha);
+}
+
+async function cargarCierres(dias = cierresDias) {
+    if (rolActual !== 'Empleado' || !idEmpresaActual) {
+        return;
+    }
+
+    cierresDias = Number(dias) || 30;
+
+    try {
+        const datos = await Api.json(
+            `/api/caja/${idEmpresaActual}/cierres?dias=${cierresDias}`);
+
+        cierresActuales = datos.cierres || [];
+        pintarCierres();
+    } catch (error) {
+        console.error('Error al cargar los cierres:', error);
+        if (cierresBody) {
+            cierresBody.innerHTML =
+                '<tr><td colspan="10" class="empty-row">No se pudieron cargar los cierres.</td></tr>';
+        }
+        mostrarMensajeCierres(
+            error.message || 'No se pudieron cargar los cierres.', 'error');
+    }
+}
+
+function pintarCierres() {
+    let faltante = 0;
+    let sobrante = 0;
+    let neto = 0;
+
+    cierresActuales.forEach(cierre => {
+        const difFisico = Number(cierre.diferenciaFisico) || 0;
+        const difDigital = Number(cierre.diferenciaDigital) || 0;
+
+        if (difFisico < 0) faltante += Math.abs(difFisico);
+        if (difFisico > 0) sobrante += difFisico;
+        neto += difFisico + difDigital;
+    });
+
+    if (cierresTotal) cierresTotal.textContent = formatearNumero(cierresActuales.length);
+    if (cierresFaltante) cierresFaltante.textContent = formatearMoneda(faltante);
+    if (cierresSobrante) cierresSobrante.textContent = formatearMoneda(sobrante);
+
+    if (cierresDiferencia) {
+        cierresDiferencia.textContent = formatearMoneda(neto);
+        cierresDiferencia.className = 'stat-value'
+            + (neto < 0 ? ' danger' : '');
+    }
+
+    if (!cierresBody) return;
+
+    cierresBody.innerHTML = '';
+
+    if (!cierresActuales.length) {
+        const fila = document.createElement('tr');
+        const celda = document.createElement('td');
+        celda.colSpan = 10;
+        celda.className = 'empty-row';
+        celda.textContent = 'No hay cierres de caja en este periodo.';
+        fila.appendChild(celda);
+        cierresBody.appendChild(fila);
+    } else {
+        cierresActuales.forEach(cierre => {
+            const fila = document.createElement('tr');
+
+            fila.appendChild(crearCelda(
+                formatearFechaCorta(cierre.fechaCierre), 'Fecha'));
+            fila.appendChild(crearCelda(
+                formatearHoraRecibo(cierre.fechaApertura), 'Apertura'));
+            fila.appendChild(crearCelda(
+                formatearHoraRecibo(cierre.fechaCierre), 'Cierre'));
+
+            const celdas = [
+                cierre.esperadoFisico,
+                cierre.contadoFisico,
+                cierre.diferenciaFisico,
+                cierre.esperadoDigital,
+                cierre.contadoDigital,
+                cierre.diferenciaDigital
+            ];
+
+            celdas.forEach((valor, indice) => {
+                const celda = document.createElement('td');
+                celda.textContent = formatearMoneda(valor);
+
+                if (indice === 2 || indice === 5) {
+                    const diferencia = Number(valor) || 0;
+                    celda.className = diferencia < 0
+                        ? 'texto-peligro'
+                        : (diferencia > 0 ? 'texto-exito' : '');
+                }
+
+                fila.appendChild(celda);
+            });
+
+            fila.appendChild(crearCelda(cierre.notas || '—', 'Notas'));
+            cierresBody.appendChild(fila);
+        });
+    }
+
+    if (cierresCount) cierresCount.textContent = formatearNumero(cierresActuales.length);
+}
+
+async function descargarCierresPdf() {
+    if (rolActual !== 'Empleado' || !idEmpresaActual) return;
+
+    const texto = cierresPdfBtn.textContent;
+    cierresPdfBtn.disabled = true;
+    cierresPdfBtn.textContent = 'Generando...';
+
+    try {
+        const { blob, respuesta } = await Api.archivo(
+            `/api/caja/${idEmpresaActual}/cierres/pdf?dias=${cierresDias}`);
+
+        if (!blob.size) {
+            throw new Error('El PDF llegó vacío');
+        }
+
+        const disposicion = respuesta.headers.get('Content-Disposition') || '';
+        const coincidencia = disposicion.match(/filename="?([^";]+)"?/i);
+        const archivo = coincidencia
+            ? coincidencia[1]
+            : `cierres-caja-${cierresDias}d.pdf`;
+
+        const url = URL.createObjectURL(blob);
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = archivo;
+        document.body.appendChild(enlace);
+        enlace.click();
+        enlace.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+        mostrarMensajeCierres('Reporte de cierres descargado.', 'success');
+    } catch (error) {
+        console.error('Error al descargar los cierres:', error);
+        mostrarMensajeCierres(
+            error.message || 'No se pudo descargar el reporte.', 'error');
+    } finally {
+        cierresPdfBtn.disabled = false;
+        cierresPdfBtn.textContent = texto;
+    }
+}
+
+async function descargarCierresExcel() {
+    if (rolActual !== 'Empleado' || !idEmpresaActual) return;
+
+    try {
+        await descargarExcel(
+            `/api/caja/${idEmpresaActual}/cierres/excel?dias=${cierresDias}`,
+            cierresExcelBtn,
+            `cierres-caja-${cierresDias}d.xlsx`);
+        mostrarMensajeCierres('Reporte de cierres en Excel descargado.', 'success');
+    } catch (error) {
+        console.error('Error al descargar los cierres en Excel:', error);
+        mostrarMensajeCierres(
+            error.message || 'No se pudo descargar el Excel.', 'error');
+    }
+}
+
+if (cierresFiltros) {
+    cierresFiltros.querySelectorAll('.filtro-btn').forEach(boton => {
+        boton.addEventListener('click', () => {
+            cierresFiltros.querySelectorAll('.filtro-btn').forEach(otro => {
+                otro.classList.toggle('active', otro === boton);
+            });
+            cargarCierres(Number(boton.dataset.dias) || 30);
+        });
+    });
+}
+
+if (cierresPdfBtn) {
+    cierresPdfBtn.addEventListener('click', descargarCierresPdf);
+}
+
+if (cierresExcelBtn) {
+    cierresExcelBtn.addEventListener('click', descargarCierresExcel);
 }
 
 /* -------------------------------------------------------------
@@ -2762,6 +3496,7 @@ async function registrarMovimientoCaja(evento) {
 const fiadosBody = document.getElementById('fiadosBody');
 const fiadosCount = document.getElementById('fiadosCount');
 const fiadosPdfBtn = document.getElementById('fiadosPdfBtn');
+const fiadosExcelBtn = document.getElementById('fiadosExcelBtn');
 const fiadosBusqueda = document.getElementById('fiadosBusqueda');
 const fiadosEstadoFiltro = document.getElementById('fiadosEstadoFiltro');
 const fiadosOrden = document.getElementById('fiadosOrden');
@@ -3148,6 +3883,25 @@ async function descargarFiadosPdf() {
     }
 }
 
+async function descargarFiadosExcel() {
+    if (rolActual !== 'Empleado') return;
+
+    try {
+        const consulta = fiadosEstado
+            ? `?estado=${encodeURIComponent(fiadosEstado)}`
+            : '';
+        await descargarExcel(
+            `/api/fiados/${idEmpresaActual}/excel${consulta}`,
+            fiadosExcelBtn,
+            `reporte-fiados-${fiadosEstado.toLowerCase() || 'todos'}.xlsx`);
+        mostrarMensajeFiado('Reporte de fiados en Excel descargado.', 'success');
+    } catch (error) {
+        console.error('Error al descargar el reporte de fiados en Excel:', error);
+        mostrarMensajeFiado(
+            error.message || 'No se pudo descargar el Excel.', 'error');
+    }
+}
+
 if (fiadosBusqueda) {
     fiadosBusqueda.addEventListener('input', () => {
         fiadosBusquedaTexto = fiadosBusqueda.value;
@@ -3183,11 +3937,100 @@ if (fiadosPdfBtn) {
     fiadosPdfBtn.addEventListener('click', descargarFiadosPdf);
 }
 
+if (fiadosExcelBtn) {
+    fiadosExcelBtn.addEventListener('click', descargarFiadosExcel);
+}
+
 /* -------------------------------------------------------------
    Reportes
    ------------------------------------------------------------- */
 let reportesDias = 30;
 let reporteVisto = false;
+
+const reporteFecha = document.getElementById('reporteFecha');
+const reporteDiarioPdfBtn = document.getElementById('reporteDiarioPdfBtn');
+const reporteDiarioExcelBtn = document.getElementById('reporteDiarioExcelBtn');
+const reporteDiarioMensaje = document.getElementById('reporteDiarioMensaje');
+
+function hoyLocal() {
+    const hoy = new Date();
+    const mes = String(hoy.getMonth() + 1).padStart(2, '0');
+    const dia = String(hoy.getDate()).padStart(2, '0');
+    return `${hoy.getFullYear()}-${mes}-${dia}`;
+}
+
+function mostrarMensajeReporteDiario(texto, tipo = '') {
+    if (!reporteDiarioMensaje) return;
+    reporteDiarioMensaje.textContent = texto || '';
+    reporteDiarioMensaje.className = 'form-message' + (tipo ? ' ' + tipo : '');
+}
+
+async function descargarReporteDiario(formato, boton) {
+    if (!idEmpresaActual) return;
+
+    const fecha = reporteFecha ? reporteFecha.value : '';
+
+    if (!fecha) {
+        mostrarMensajeReporteDiario('Selecciona la fecha del reporte.', 'error');
+        if (reporteFecha) reporteFecha.focus();
+        return;
+    }
+
+    if (fecha > hoyLocal()) {
+        mostrarMensajeReporteDiario(
+            'La fecha del reporte no puede ser futura.', 'error');
+        return;
+    }
+
+    const texto = boton.textContent;
+    boton.disabled = true;
+    boton.textContent = 'Generando...';
+    mostrarMensajeReporteDiario('');
+
+    try {
+        const { blob, respuesta } = await Api.archivo(
+            `/api/reportes/ventas/${idEmpresaActual}/diario/${formato}?fecha=${fecha}`);
+
+        if (!blob.size) {
+            throw new Error('El archivo llegó vacío');
+        }
+
+        const disposicion = respuesta.headers.get('Content-Disposition') || '';
+        const coincidencia = disposicion.match(/filename="?([^";]+)"?/i);
+        const archivo = coincidencia
+            ? coincidencia[1]
+            : `reporte-diario-${fecha}.${formato === 'pdf' ? 'pdf' : 'xlsx'}`;
+
+        const url = URL.createObjectURL(blob);
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = archivo;
+        document.body.appendChild(enlace);
+        enlace.click();
+        enlace.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+        mostrarMensajeReporteDiario(
+            `Reporte diario en ${formato === 'pdf' ? 'PDF' : 'Excel'} descargado.`,
+            'success');
+    } catch (error) {
+        console.error('Error al descargar el reporte diario:', error);
+        mostrarMensajeReporteDiario(
+            error.message || 'No se pudo descargar el reporte diario.', 'error');
+    } finally {
+        boton.disabled = false;
+        boton.textContent = texto;
+    }
+}
+
+if (reporteFecha) {
+    const hoy = hoyLocal();
+    reporteFecha.max = hoy;
+    reporteFecha.value = hoy;
+    reporteFecha.addEventListener('change', () => {
+        mostrarMensajeReporteDiario('');
+    });
+}
 
 function marcarReporteCargando(activo) {
     if (!generarReporteBtn) {
@@ -3295,6 +4138,22 @@ async function descargarReportePdf(dias = reportesDias) {
     enlace.click();
     enlace.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+async function descargarReporteVentasExcel() {
+    if (!idEmpresaActual) return;
+
+    try {
+        await descargarExcel(
+            `/api/reportes/ventas/${idEmpresaActual}/excel?dias=${reportesDias}`,
+            generarReporteExcelBtn,
+            `reporte-ventas-${reportesDias}dias.xlsx`);
+        mostrarEstadoReporte('Reporte de ventas en Excel descargado.');
+    } catch (error) {
+        console.error('Error al descargar el reporte de ventas en Excel:', error);
+        mostrarEstadoReporte(
+            error.message || 'No se pudo descargar el Excel.', true);
+    }
 }
 
 async function generarReporte(dias = reportesDias) {
@@ -3673,11 +4532,79 @@ if (cajaMedio) {
     cajaMedio.addEventListener('change', actualizarDisponibleCaja);
 }
 
+if (abrirCajaBtn) {
+    abrirCajaBtn.addEventListener('click', abrirModalAperturaCaja);
+}
+
+if (cerrarCajaBtn) {
+    cerrarCajaBtn.addEventListener('click', abrirModalCierreCaja);
+}
+
+if (cajaAperturaClose) {
+    cajaAperturaClose.addEventListener('click', cerrarModalAperturaCaja);
+}
+
+if (cajaAperturaCancelar) {
+    cajaAperturaCancelar.addEventListener('click', cerrarModalAperturaCaja);
+}
+
+if (cajaAperturaConfirmar) {
+    cajaAperturaConfirmar.addEventListener('click', confirmarAperturaCaja);
+}
+
+if (cajaAperturaModal) {
+    cajaAperturaModal.addEventListener('click', evento => {
+        if (evento.target === cajaAperturaModal) cerrarModalAperturaCaja();
+    });
+}
+
+if (cajaCierreClose) {
+    cajaCierreClose.addEventListener('click', cerrarModalCierreCaja);
+}
+
+if (cajaCierreCancelar) {
+    cajaCierreCancelar.addEventListener('click', cerrarModalCierreCaja);
+}
+
+if (cajaCierreConfirmar) {
+    cajaCierreConfirmar.addEventListener('click', confirmarCierreCaja);
+}
+
+if (cajaCierreModal) {
+    cajaCierreModal.addEventListener('click', evento => {
+        if (evento.target === cajaCierreModal) cerrarModalCierreCaja();
+    });
+}
+
+if (cajaContadoFisico) {
+    cajaContadoFisico.addEventListener('input', actualizarDiferenciasCierre);
+}
+
+if (cajaContadoDigital) {
+    cajaContadoDigital.addEventListener('input', actualizarDiferenciasCierre);
+}
+
 actualizarDisponibleCaja();
 
 if (generarReporteBtn) {
     generarReporteBtn.addEventListener('click', () => {
         generarReporte(reportesDias);
+    });
+}
+
+if (generarReporteExcelBtn) {
+    generarReporteExcelBtn.addEventListener('click', descargarReporteVentasExcel);
+}
+
+if (reporteDiarioPdfBtn) {
+    reporteDiarioPdfBtn.addEventListener('click', () => {
+        descargarReporteDiario('pdf', reporteDiarioPdfBtn);
+    });
+}
+
+if (reporteDiarioExcelBtn) {
+    reporteDiarioExcelBtn.addEventListener('click', () => {
+        descargarReporteDiario('excel', reporteDiarioExcelBtn);
     });
 }
 

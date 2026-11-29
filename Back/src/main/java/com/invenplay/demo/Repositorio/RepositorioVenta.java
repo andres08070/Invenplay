@@ -13,6 +13,7 @@ import org.springframework.stereotype.Repository;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Consultas de ventas.
@@ -74,6 +75,25 @@ public interface RepositorioVenta extends JpaRepository<Venta, Integer> {
                                 @Param("idEmpleado") int idEmpleado,
                                 @Param("idVendedor") int idVendedor,
                                 Pageable pagina);
+
+    /**
+     * Una venta concreta con su detalle, local y vendedor, respetando el
+     * alcance de la sesión (empresa, local o vendedor).
+     */
+    @EntityGraph(attributePaths = {
+            "detalles", "detalles.producto", "empleado", "vendedor",
+            "usuario", "usuario.empresa"})
+    @Query("SELECT v FROM Venta v "
+            + "LEFT JOIN v.usuario u "
+            + "LEFT JOIN u.empresa e "
+            + "LEFT JOIN v.empleado emp "
+            + "LEFT JOIN v.vendedor vend "
+            + "WHERE v.idVenta = :idVenta AND "
+            + DE_LA_EMPRESA + " AND " + DEL_LOCAL + " AND " + DEL_VENDEDOR)
+    Optional<Venta> buscarParaRecibo(@Param("idVenta") Integer idVenta,
+                                     @Param("idEmpresa") Integer idEmpresa,
+                                     @Param("idEmpleado") int idEmpleado,
+                                     @Param("idVendedor") int idVendedor);
 
     /**
      * Ventas de la empresa (o de un local) en un periodo, de la más antigua

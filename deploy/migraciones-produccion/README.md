@@ -67,6 +67,9 @@ psql -U invenplay -d invenplay -f 09-caja-fiados.sql
 
 # Abonos parciales de fiados.
 psql -U invenplay -d invenplay -f 10-fiados-abonos.sql
+
+# Cierre de caja por sesiones.
+psql -U invenplay -d invenplay -f 11-cierre-caja.sql
 ```
 
 ## Qué hace cada archivo
@@ -85,6 +88,7 @@ psql -U invenplay -d invenplay -f 10-fiados-abonos.sql
 | `08-jerarquia-vendedor.sql` | Agrega `usuarios.id_empleado` (el vendedor depende de un empleado) y `ventas.id_vendedor` (la cuenta que registró la venta). Asigna un empleado a los vendedores existentes y reubica sus ventas dentro de ese local. Índices, FK y CHECK de no depender de sí mismo. No borra registros. |
 | `09-caja-fiados.sql` | Agrega `ventas.metodo_pago`/`estado_pago`, la tabla `caja_movimientos` (caja física/digital del local) y la tabla `fiados` (ventas a crédito con datos del deudor). Índices, CHECK y FK. No borra registros. |
 | `10-fiados-abonos.sql` | Agrega `fiados.monto_pagado` para registrar abonos parciales; los fiados ya pagados se completan con su monto. CHECK de saldo y backfill. Es idempotente. |
+| `11-cierre-caja.sql` | Crea `caja_sesiones` y agrega `caja_movimientos.id_sesion`. Asocia los movimientos existentes a una sesión abierta, agrega FK, índice único de caja abierta por local e índices de consulta. Es idempotente. |
 | `99-revertir-asignacion.sql` | Deshace la asignación de 03/03b usando la tabla de respaldo. |
 
 ## Detalles importantes

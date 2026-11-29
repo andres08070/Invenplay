@@ -118,6 +118,22 @@ Cada local (empleado) tiene una **caja separada en dinero físico y digital**:
 
 Endpoints: `GET /api/caja/{empresa}` (empleado: la suya; empresa: `?idEmpleado=`) y `POST /api/caja/movimiento` (solo empleado).
 
+## Cierre de caja
+
+La caja trabaja por **sesiones**:
+
+- **Abrir caja** guarda el fondo inicial físico y digital. Si el local ya tenía movimientos, la migración crea una sesión abierta para no perder el saldo.
+- Durante la sesión se acumulan ventas, pagos de fiados, ingresos y retiros.
+- **Cerrar caja** muestra el esperado de cada medio, pide el **contado físico y digital**, calcula la diferencia y guarda una nota. La caja queda cerrada.
+- Si después se registra una venta o un cobro sin abrir manualmente, se crea una nueva sesión tomando como fondo el **último conteo cerrado**. También se puede abrir con un fondo distinto.
+- El cierre no modifica ventas ni inventario: la diferencia queda registrada para auditoría.
+
+El apartado **Cierres** (empleado y empresa) compara los cierres del periodo:
+
+- Cierres realizados, faltante físico, sobrante físico y diferencia neta.
+- Tabla por cierre: fecha, local, apertura, cierre, esperado/contado/diferencia física y digital, y notas.
+- **Reporte PDF** comparativo (`GET /api/caja/{empresa}/cierres/pdf`), con filtros de 7/30/90 días y, para la empresa, por local.
+
 ## Fiados
 
 En **Ventas** se puede elegir **Fiar**: la venta descuenta el inventario pero no entra a la caja. Se piden los datos de quien pide el fiado:
@@ -132,9 +148,30 @@ En **Ventas** se puede elegir **Fiar**: la venta descuenta el inventario pero no
 
 El rol `Vendedor` no puede cobrar fiados: solo vender y consultar los suyos.
 
+## Recibo de venta
+
+En el historial de **Ventas**, el botón **Ver recibo** abre una ventana con el recibo de esa venta:
+
+- Nombre de la empresa y **NIT**.
+- Número de recibo, fecha y hora.
+- **Local** y **quién vendió**.
+- Forma de pago y estado (pagada o pendiente).
+- Productos vendidos con cantidad, precio unitario y subtotal.
+- Total y la nota de que es un **documento no fiscal**.
+
+El recibo se arma en el navegador con los datos de la venta y de la sesión; no crea archivos ni registros adicionales.
+
+- **Descargar PDF** genera un PDF tamaño tirilla de **80 mm** en `GET /api/ventas/{id}/recibo.pdf`.
+- **Imprimir** usa el diálogo del navegador y el CSS de impresión: solo sale el recibo, sin la interfaz.
+- Para impresoras térmicas de 58/80 mm funciona si el equipo las tiene instaladas como impresora del sistema (USB, red o Bluetooth con su driver). En un **datáfono cerrado** no se puede imprimir desde la web; en un **datáfono Android** depende de que el servicio de impresión exponga la impresora interna. Impresión directa por Bluetooth/USB/red requeriría una app nativa o integración ESC/POS aparte.
+
 ## Reporte de ventas
 
 Al cambiar entre 7, 30 y 90 días el reporte se actualiza con una transición corta en lugar de repintar todo de golpe. Así se evita el “pantallazo” que mostraba el cambio de cifras y gráficas frente al cliente.
+
+Los reportes de **ventas**, **fiados** y **cierres de caja** se pueden descargar en **PDF** o **Excel (.xlsx)**; en los botones de cada reporte aparecen las dos opciones. El PDF de fiados es horizontal y ajusta el texto de cada celda para mostrar completos el deudor, documento, teléfono, local, vendedor, montos, abonos, saldo y nota. En Excel, la primera hoja lleva el detalle completo con título y metadatos separados, y el resumen va en una hoja aparte.
+
+En **Reportes** también hay un bloque de **Reporte diario**: se elige una fecha y se descarga el detalle de ese día en **PDF** o **Excel**. Incluye ventas, ingresos, ganancia, ticket promedio, unidades, productos y categorías del día.
 
 ## Inicio de sesión
 
@@ -238,6 +275,7 @@ Importante:
 - Para la jerarquía Empresa → Empleado → Vendedor, aplica `deploy/migraciones-produccion/08-jerarquia-vendedor.sql`. Agrega `usuarios.id_empleado` y `ventas.id_vendedor`, asigna un empleado a los vendedores existentes y reubica sus ventas dentro de ese local. Es idempotente.
 - Para la caja y los fiados, aplica `deploy/migraciones-produccion/09-caja-fiados.sql`. Agrega `ventas.metodo_pago`, `ventas.estado_pago`, la tabla `caja_movimientos` y la tabla `fiados`. Es idempotente.
 - Para permitir abonos parciales en los fiados, aplica `deploy/migraciones-produccion/10-fiados-abonos.sql`. Agrega `fiados.monto_pagado` y completa los fiados que ya estaban pagados. Es idempotente.
+- Para el cierre de caja por sesiones, aplica `deploy/migraciones-produccion/11-cierre-caja.sql`. Crea `caja_sesiones`, asocia los movimientos existentes a una sesión abierta y agrega el índice de una sola caja abierta por local. Es idempotente.
 
 ## Temas y advertencias
 

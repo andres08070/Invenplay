@@ -9,6 +9,8 @@ public record CajaDetalleDto(
         Integer idEmpleado,
         String local,
         CajaResumenDto resumen,
-        List<CajaMovimientoDto> movimientos
+        List<CajaMovimientoDto> movimientos,
+        CajaSesionDto sesion,
+        List<CajaSesionDto> ultimosCierres
 ) {
 }

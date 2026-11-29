@@ -20,21 +20,23 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.NumberFormat;
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Reporte PDF de fiados: totales de deuda y detalle de cada deudor.
+ * Reporte PDF de fiados en hoja horizontal. Usa columnas amplias y ajusta el
+ * texto de cada celda para que nombres, documentos, teléfonos y notas no se
+ * corten.
  */
 @Service
 public class ReporteFiadosPdfServicio {
 
-    private static final float MARGEN = 40f;
-    private static final float ANCHO = PDRectangle.A4.getWidth();
-    private static final float ALTO = PDRectangle.A4.getHeight();
+    private static final float ANCHO = PDRectangle.A4.getHeight();
+    private static final float ALTO = PDRectangle.A4.getWidth();
+    private static final float MARGEN = 30f;
     private static final float CONTENIDO = ANCHO - (MARGEN * 2);
 
     private static final Color MORADO = new Color(0x4a1942);
@@ -51,12 +53,18 @@ public class ReporteFiadosPdfServicio {
     private static final DateTimeFormatter FORMATO_FECHA_HORA =
             DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
-    private static final float[] COLUMNAS =
-            { 46f, 120f, 82f, 82f, 52f, 45f, 45f, 43f };
-    private static final String[] CABECERAS = {
-            "Fecha", "Deudor", "Local", "Vendedor", "Vence",
-            "Monto", "Saldo", "Estado"
+    private static final float[] COLUMNAS = {
+            50f, 115f, 70f, 70f, 85f, 85f,
+            50f, 45f, 45f, 45f, 47f, 75f
     };
+
+    private static final String[] CABECERAS = {
+            "Fecha", "Deudor", "Documento", "Teléfono", "Local", "Vendedor",
+            "Vence", "Monto", "Abonado", "Saldo", "Estado", "Nota"
+    };
+
+    private static final float TAMANO = 7.5f;
+    private static final float ALTO_LINEA = 9f;
 
     private final ZonaHoraria zonaNegocio;
 
@@ -94,19 +102,21 @@ public class ReporteFiadosPdfServicio {
         if (fiados.isEmpty()) {
             lienzo.texto("No hay fiados para este filtro.", MARGEN + 8,
                     lienzo.y - 18, lienzo.regular, 10, GRIS);
-            lienzo.y -= 32;
+            lienzo.y -= 34;
         }
 
         int indice = 0;
         for (FiadoDto fiado : fiados) {
-            if (lienzo.y < 78) {
+            float alto = altoFila(fiado, lienzo);
+
+            if (lienzo.y - alto < 55) {
                 lienzo.cerrarPagina();
                 lienzo.nuevaPagina();
                 dibujarEncabezado(lienzo, empresa, false);
                 dibujarCabeceraTabla(lienzo);
             }
 
-            dibujarFila(lienzo, fiado, indice % 2 == 0);
+            dibujarFila(lienzo, fiado, indice % 2 == 0, alto);
             indice++;
         }
 
@@ -118,17 +128,19 @@ public class ReporteFiadosPdfServicio {
 
     private void dibujarEncabezado(Lienzo lienzo, Usuario empresa,
                                    boolean primera) throws IOException {
-        float alto = primera ? 76f : 52f;
+
+        float alto = primera ? 74f : 50f;
         lienzo.rect(MARGEN, lienzo.y - alto, CONTENIDO, alto, MORADO);
 
-        lienzo.texto(empresa != null && empresa.getNombreEmpresa() != null
-                        ? empresa.getNombreEmpresa()
-                        : "InvenPlay",
-                MARGEN + 14, lienzo.y - 22, lienzo.negrita, 15, BLANCO);
-
+        String nombre = empresa != null && empresa.getNombreEmpresa() != null
+                ? empresa.getNombreEmpresa()
+                : "InvenPlay";
         String nit = empresa != null && empresa.getNit() != null
                 ? "NIT " + empresa.getNit()
                 : "InvenPlay";
+
+        lienzo.texto(nombre, MARGEN + 14, lienzo.y - 22,
+                lienzo.negrita, 15, BLANCO);
         lienzo.texto(nit, MARGEN + 14, lienzo.y - 38,
                 lienzo.regular, 9, new Color(0xf0dfe8));
 
@@ -138,46 +150,48 @@ public class ReporteFiadosPdfServicio {
         }
 
         lienzo.texto("Cuentas por cobrar",
-                ANCHO - MARGEN - 150, lienzo.y - 22,
+                ANCHO - MARGEN - 160, lienzo.y - 24,
                 lienzo.negrita, 12, BLANCO);
 
-        lienzo.y -= alto + 16;
+        lienzo.y -= alto + 12;
     }
 
     private void dibujarResumen(Lienzo lienzo, FiadoResumenDto resumen)
             throws IOException {
 
-        float alto = 52f;
-        float ancho = (CONTENIDO - 12) / 2;
+        float alto = 46f;
+        float ancho = (CONTENIDO - 24) / 4;
 
-        lienzo.rect(MARGEN, lienzo.y - alto, ancho, alto, FONDO);
-        lienzo.texto("PENDIENTE", MARGEN + 12, lienzo.y - 16,
+        tarjeta(lienzo, MARGEN, alto, ancho,
+                "PENDIENTES", resumen.pendientes() + " fiado(s)", ROJO);
+        tarjeta(lienzo, MARGEN + ancho + 8, alto, ancho,
+                "POR COBRAR", moneda(resumen.montoPendiente()), ROJO);
+        tarjeta(lienzo, MARGEN + (ancho + 8) * 2, alto, ancho,
+                "PAGADOS", resumen.pagados() + " fiado(s)", VERDE);
+        tarjeta(lienzo, MARGEN + (ancho + 8) * 3, alto, ancho,
+                "COBRADO", moneda(resumen.montoPagado()), VERDE);
+
+        lienzo.y -= alto + 12;
+    }
+
+    private void tarjeta(Lienzo lienzo, float x, float alto, float ancho,
+                         String etiqueta, String valor, Color color)
+            throws IOException {
+        lienzo.rect(x, lienzo.y - alto, ancho, alto, FONDO);
+        lienzo.texto(etiqueta, x + 10, lienzo.y - 14,
                 lienzo.negrita, 8, GRIS);
-        lienzo.texto(resumen.pendientes() + " fiado(s)",
-                MARGEN + 12, lienzo.y - 31, lienzo.negrita, 10, TEXTO);
-        lienzo.texto(formatearMoneda(resumen.montoPendiente()),
-                MARGEN + 12, lienzo.y - 45, lienzo.negrita, 11, ROJO);
-
-        float x2 = MARGEN + ancho + 12;
-        lienzo.rect(x2, lienzo.y - alto, ancho, alto, FONDO);
-        lienzo.texto("PAGADO", x2 + 12, lienzo.y - 16,
-                lienzo.negrita, 8, GRIS);
-        lienzo.texto(resumen.pagados() + " fiado(s)",
-                x2 + 12, lienzo.y - 31, lienzo.negrita, 10, TEXTO);
-        lienzo.texto(formatearMoneda(resumen.montoPagado()),
-                x2 + 12, lienzo.y - 45, lienzo.negrita, 11, VERDE);
-
-        lienzo.y -= alto + 18;
+        lienzo.texto(valor, x + 10, lienzo.y - 32,
+                lienzo.negrita, 10, color);
     }
 
     private void dibujarCabeceraTabla(Lienzo lienzo) throws IOException {
-        float alto = 20f;
+        float alto = 22f;
         lienzo.rect(MARGEN, lienzo.y - alto, CONTENIDO, alto, FONDO);
 
         float x = MARGEN;
         for (int i = 0; i < COLUMNAS.length; i++) {
-            lienzo.texto(CABECERAS[i], x + 5, lienzo.y - 14,
-                    lienzo.negrita, 8, MORADO);
+            lienzo.texto(CABECERAS[i], x + 4, lienzo.y - 15,
+                    lienzo.negrita, 7, MORADO);
             x += COLUMNAS[i];
         }
 
@@ -185,37 +199,43 @@ public class ReporteFiadosPdfServicio {
         lienzo.linea(MARGEN, lienzo.y, MARGEN + CONTENIDO, lienzo.y, BORDE);
     }
 
-    private void dibujarFila(Lienzo lienzo, FiadoDto fiado, boolean alterna)
-            throws IOException {
+    private float altoFila(FiadoDto fiado, Lienzo lienzo) {
+        int lineas = 1;
 
-        float alto = 24f;
+        for (int i = 0; i < COLUMNAS.length; i++) {
+            String valor = valor(fiado, i);
+            lineas = Math.max(lineas,
+                    envolver(valor, lienzo.regular, TAMANO,
+                            COLUMNAS[i] - 8).size());
+        }
+
+        return Math.max(20f, lineas * ALTO_LINEA + 7f);
+    }
+
+    private void dibujarFila(Lienzo lienzo, FiadoDto fiado, boolean alterna,
+                             float alto) throws IOException {
 
         if (alterna) {
             lienzo.rect(MARGEN, lienzo.y - alto, CONTENIDO, alto, BLANCO);
         }
 
-        String[] valores = {
-                fecha(fiado.fecha()),
-                fiado.deudorNombre() != null ? fiado.deudorNombre() : "—",
-                fiado.local() != null ? fiado.local() : "—",
-                fiado.vendedor() != null ? fiado.vendedor() : "—",
-                fecha(fiado.fechaVencimiento()),
-                formatearMoneda(fiado.monto()),
-                formatearMoneda(fiado.saldo()),
-                fiado.estado()
-        };
-
         float x = MARGEN;
         for (int i = 0; i < COLUMNAS.length; i++) {
-            PDFont fuente = i == 5 || i == 6 ? lienzo.negrita : lienzo.regular;
-            Color color = i == 7
-                    ? ("PAGADO".equalsIgnoreCase(fiado.estado()) ? VERDE : ROJO)
-                    : TEXTO;
+            String texto = valor(fiado, i);
+            PDFont fuente = (i == 7 || i == 8 || i == 9)
+                    ? lienzo.negrita
+                    : lienzo.regular;
+            Color color = color(fiado, i);
 
-            String texto = recortar(valores[i] == null ? "—" : valores[i],
-                    fuente, 8, COLUMNAS[i] - 10);
+            List<String> lineas = envolver(texto, fuente, TAMANO,
+                    COLUMNAS[i] - 8);
 
-            lienzo.texto(texto, x + 5, lienzo.y - 15, fuente, 8, color);
+            for (int linea = 0; linea < lineas.size(); linea++) {
+                lienzo.texto(lineas.get(linea), x + 4,
+                        lienzo.y - 10 - (linea * ALTO_LINEA),
+                        fuente, TAMANO, color);
+            }
+
             x += COLUMNAS[i];
         }
 
@@ -223,85 +243,144 @@ public class ReporteFiadosPdfServicio {
         lienzo.linea(MARGEN, lienzo.y, MARGEN + CONTENIDO, lienzo.y, BORDE);
     }
 
+    private Color color(FiadoDto fiado, int indice) {
+        if (indice == 10) {
+            return "PAGADO".equalsIgnoreCase(fiado.estado())
+                    ? VERDE
+                    : ROJO;
+        }
+        if (indice == 11) {
+            return GRIS;
+        }
+        return TEXTO;
+    }
+
+    private String valor(FiadoDto fiado, int indice) {
+        return switch (indice) {
+            case 0 -> fecha(fiado.fecha());
+            case 1 -> texto(fiado.deudorNombre());
+            case 2 -> texto(fiado.deudorDocumento());
+            case 3 -> texto(fiado.deudorTelefono());
+            case 4 -> texto(fiado.local());
+            case 5 -> texto(fiado.vendedor());
+            case 6 -> fecha(fiado.fechaVencimiento());
+            case 7 -> moneda(fiado.monto());
+            case 8 -> moneda(fiado.montoPagado());
+            case 9 -> moneda(fiado.saldo());
+            case 10 -> estado(fiado);
+            case 11 -> texto(fiado.nota());
+            default -> "";
+        };
+    }
+
+    private String estado(FiadoDto fiado) {
+        if ("PAGADO".equalsIgnoreCase(fiado.estado())) {
+            return "Pagado";
+        }
+        return fiado.montoPagado() != null
+                && fiado.montoPagado().compareTo(BigDecimal.ZERO) > 0
+                        ? "Abonando"
+                        : "Pendiente";
+    }
+
     private String fecha(OffsetDateTime valor) {
-        if (valor == null) {
-            return "—";
-        }
-        return FORMATO_FECHA.format(
-                valor.atZoneSameInstant(zonaNegocio.zona()).toLocalDate());
+        return valor == null
+                ? "—"
+                : FORMATO_FECHA.format(valor.toLocalDate());
     }
 
-    private String formatearMoneda(BigDecimal valor) {
-        BigDecimal monto = valor != null ? valor : BigDecimal.ZERO;
-        NumberFormat formato = NumberFormat.getNumberInstance(new Locale("es", "CO"));
-        formato.setMinimumFractionDigits(0);
-        formato.setMaximumFractionDigits(0);
-        return "$" + formato.format(monto.setScale(0, RoundingMode.HALF_UP));
+    private String texto(String valor) {
+        return valor != null && !valor.isBlank() ? valor : "—";
     }
 
-    private String recortar(String texto, PDFont fuente, float tamano,
-                            float anchoMaximo) throws IOException {
-        if (texto == null) {
-            return "";
-        }
-        if (fuente.getStringWidth(texto) / 1000 * tamano <= anchoMaximo) {
-            return texto;
+    private String moneda(BigDecimal valor) {
+        NumberFormat formato = NumberFormat.getNumberInstance(
+                new Locale("es", "CO"));
+        formato.setMinimumFractionDigits(2);
+        formato.setMaximumFractionDigits(2);
+        BigDecimal monto = valor != null
+                ? valor.setScale(2, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
+        return "$" + formato.format(monto);
+    }
+
+    private List<String> envolver(String texto, PDFont fuente,
+                                  float tamano, float anchoMaximo) {
+        List<String> partes = new ArrayList<>();
+
+        if (texto == null || texto.isBlank()) {
+            return List.of("—");
         }
 
-        String recortado = texto;
-        while (recortado.length() > 1
-                && fuente.getStringWidth(recortado + "...") / 1000 * tamano
-                        > anchoMaximo) {
-            recortado = recortado.substring(0, recortado.length() - 1);
+        for (String parrafo : texto.split("\\R")) {
+            String restante = parrafo.trim();
+
+            while (!restante.isEmpty()) {
+                if (ancho(fuente, tamano, restante) <= anchoMaximo) {
+                    partes.add(restante);
+                    break;
+                }
+
+                int corte = restante.length();
+
+                while (corte > 1
+                        && ancho(fuente, tamano, restante.substring(0, corte))
+                                > anchoMaximo) {
+                    corte--;
+                }
+
+                int espacio = restante.lastIndexOf(' ', corte);
+
+                if (espacio > 0) {
+                    corte = espacio;
+                }
+
+                partes.add(restante.substring(0, corte).trim());
+                restante = restante.substring(corte).trim();
+            }
         }
 
-        return recortado + "...";
+        return partes.isEmpty() ? List.of("—") : partes;
+    }
+
+    private float ancho(PDFont fuente, float tamano, String texto) {
+        try {
+            return fuente.getStringWidth(texto) / 1000f * tamano;
+        } catch (IOException error) {
+            return 0;
+        }
     }
 
     /**
-     * Pequeño lienzo que maneja página, corriente de contenido y salto de
-     * página. Las coordenadas son desde arriba (y disminuye al bajar).
+     * Maneja la página, el flujo de contenido y el encabezado del reporte.
      */
     private static final class Lienzo {
+
         private final PDDocument documento;
-        private final PDFont regular;
-        private final PDFont negrita;
+        private PDPage pagina;
         private PDPageContentStream contenido;
         private float y;
-        private int pagina = 0;
+
+        private final PDFont regular = new PDType1Font(
+                Standard14Fonts.FontName.HELVETICA);
+        private final PDFont negrita = new PDType1Font(
+                Standard14Fonts.FontName.HELVETICA_BOLD);
 
         Lienzo(PDDocument documento) throws IOException {
             this.documento = documento;
-            this.regular = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
-            this.negrita = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
             nuevaPagina();
         }
 
         void nuevaPagina() throws IOException {
-            PDPage hoja = new PDPage(PDRectangle.A4);
-            documento.addPage(hoja);
-            contenido = new PDPageContentStream(documento, hoja);
-            y = ALTO - MARGEN;
-            pagina++;
-        }
+            pagina = new PDPage(new PDRectangle(ANCHO, ALTO));
+            documento.addPage(pagina);
 
-        void cerrarPagina() throws IOException {
-            if (contenido == null) {
-                return;
+            if (contenido != null) {
+                contenido.close();
             }
 
-            contenido.beginText();
-            contenido.setFont(regular, 8);
-            contenido.setNonStrokingColor(GRIS);
-            contenido.newLineAtOffset(MARGEN, 24);
-            contenido.showText("Página " + pagina);
-            contenido.endText();
-            contenido.close();
-            contenido = null;
-        }
-
-        void cerrar() throws IOException {
-            cerrarPagina();
+            contenido = new PDPageContentStream(documento, pagina);
+            y = ALTO - MARGEN;
         }
 
         void texto(String texto, float x, float y, PDFont fuente,
@@ -310,7 +389,7 @@ public class ReporteFiadosPdfServicio {
             contenido.setFont(fuente, tamano);
             contenido.setNonStrokingColor(color);
             contenido.newLineAtOffset(x, y);
-            contenido.showText(texto == null ? "" : texto);
+            contenido.showText(texto);
             contenido.endText();
         }
 
@@ -324,10 +403,27 @@ public class ReporteFiadosPdfServicio {
         void linea(float x1, float y1, float x2, float y2, Color color)
                 throws IOException {
             contenido.setStrokingColor(color);
-            contenido.setLineWidth(0.6f);
+            contenido.setLineWidth(0.5f);
             contenido.moveTo(x1, y1);
             contenido.lineTo(x2, y2);
             contenido.stroke();
+        }
+
+        void cerrarPagina() throws IOException {
+            contenido.beginText();
+            contenido.setFont(regular, 7);
+            contenido.setNonStrokingColor(GRIS);
+            contenido.newLineAtOffset(MARGEN, 16);
+            contenido.showText("InvenPlay · Reporte de fiados");
+            contenido.endText();
+            contenido.close();
+            contenido = null;
+        }
+
+        void cerrar() throws IOException {
+            if (contenido != null) {
+                cerrarPagina();
+            }
         }
     }
 }

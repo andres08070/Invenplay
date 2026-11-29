@@ -8,10 +8,13 @@ import com.invenplay.demo.BD.VentaDto;
 import com.invenplay.demo.BD.VentaRequest;
 import com.invenplay.demo.Repositorio.RepositorioUsuario;
 import com.invenplay.demo.Servicio.InventarioServicio;
+import com.invenplay.demo.Servicio.ReciboPdfServicio;
 import com.invenplay.demo.Servicio.VentaServicio;
 import com.invenplay.demo.config.SesionActual;
 import com.invenplay.demo.config.UsuarioSesion;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -41,6 +44,9 @@ public class Controlador_Ventas {
     @Autowired
     private SesionActual sesionActual;
 
+    @Autowired
+    private ReciboPdfServicio reciboPdfServicio;
+
     /**
      * Historial de ventas de la empresa junto con sus totales.
      *
@@ -68,6 +74,43 @@ public class Controlador_Ventas {
         respuesta.put("ventas", ventas);
 
         return ResponseEntity.ok(respuesta);
+    }
+
+    /**
+     * Recibo de una venta en PDF tamaño tirilla (80 mm). Respeta el mismo
+     * alcance que el historial: empresa, local o vendedor.
+     */
+    @GetMapping("/{idVenta}/recibo.pdf")
+    public ResponseEntity<?> recibo(@PathVariable Integer idVenta) {
+        UsuarioSesion sesion = sesionActual.usuario();
+
+        if (!(sesion.esEmpresa() || sesion.esEmpleado() || sesion.esVendedor())) {
+            return ResponseEntity.status(403).body(Map.of(
+                    "success", false,
+                    "message", "No puedes generar recibos"));
+        }
+
+        try {
+            Usuario empresa = empresaEfectiva(sesion.idEmpresa());
+            Venta venta = ventaServicio.obtenerParaRecibo(
+                    idVenta, empresa.getIdUsuario(),
+                    idLocalDeLaSesion(), idVendedorDeLaSesion());
+
+            byte[] pdf = reciboPdfServicio.generar(venta, empresa);
+
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_TYPE,
+                            MediaType.APPLICATION_PDF_VALUE)
+                    .header(HttpHeaders.CONTENT_DISPOSITION,
+                            "attachment; filename=\"recibo-"
+                                    + idVenta + ".pdf\"")
+                    .body(pdf);
+
+        } catch (IllegalArgumentException | NoSuchElementException error) {
+            return ResponseEntity.status(404).body(Map.of(
+                    "success", false,
+                    "message", error.getMessage()));
+        }
     }
 
     /**

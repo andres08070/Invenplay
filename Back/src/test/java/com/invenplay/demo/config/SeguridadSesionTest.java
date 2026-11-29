@@ -11,6 +11,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.invenplay.demo.Servicio.ContrasenaServicio;
 import jakarta.servlet.http.Cookie;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -1052,6 +1056,20 @@ class SeguridadSesionTest {
                 .compareTo(datos.get("resumen").get("ingresosPeriodo").decimalValue()));
         assertEquals(1, datos.get("resumen").get("ventasPeriodo").asInt());
 
+        MvcResult excel = mockMvc.perform(
+                        get("/api/reportes/ventas/" + empresa + "/excel?dias=30")
+                                .session(sesion.httpSession()))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        assertEquals("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                excel.getResponse().getContentType());
+
+        byte[] excelBytes = excel.getResponse().getContentAsByteArray();
+        assertTrue(excelBytes.length > 1000);
+        assertEquals('P', (char) excelBytes[0]);
+        assertEquals('K', (char) excelBytes[1]);
+
         // El empleado ve la venta de su vendedor dentro de su local.
         Sesion sesionEmpleado = iniciarSesion(local, "Empleado");
 
@@ -1300,6 +1318,331 @@ class SeguridadSesionTest {
                 resumen.get("fisico").decimalValue()));
         assertEquals(0, java.math.BigDecimal.ZERO.compareTo(
                 resumen.get("digital").decimalValue()));
+    }
+
+    @Test
+    void elReporteDiarioSeGeneraEnPdfYExcel() throws Exception {
+        Integer empresa = crearEmpresa("DIARIO");
+        Integer local = crearEmpleado(empresa, "DIARIO");
+
+        Integer producto = jdbcTemplate.queryForObject(
+                "INSERT INTO inventario (id_usuario, id_empleado, codigo, nombre, "
+                        + "cantidad, unidad_medida, precio_compra, precio_venta, id_estado) "
+                        + "VALUES (?, ?, 'DIA-1', 'Producto diario', 10, 'Unidad', 100, 200, "
+                        + "(SELECT id_estado FROM estados WHERE nombre = 'Activo')) "
+                        + "RETURNING id_producto",
+                Integer.class, empresa, local);
+
+        Sesion sesion = iniciarSesion(local, "Empleado");
+
+        mockMvc.perform(post("/api/ventas")
+                        .session(sesion.httpSession())
+                        .cookie(sesion.csrf().cookie())
+                        .header("X-XSRF-TOKEN", sesion.csrf().token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                                "idUsuario", empresa,
+                                "metodoPago", "EFECTIVO",
+                                "items", java.util.List.of(java.util.Map.of(
+                                        "idProducto", producto,
+                                        "cantidad", 2))))))
+                .andExpect(status().isOk());
+
+        String fecha = java.time.LocalDate.now().toString();
+
+        MvcResult pdf = mockMvc.perform(
+                        get("/api/reportes/ventas/" + empresa
+                                + "/diario/pdf?fecha=" + fecha)
+                                .session(sesion.httpSession()))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        assertTrue(pdf.getResponse().getContentType()
+                .startsWith(MediaType.APPLICATION_PDF_VALUE));
+
+        byte[] bytes = pdf.getResponse().getContentAsByteArray();
+        assertTrue(bytes.length > 1000);
+
+        try (PDDocument documento = Loader.loadPDF(bytes)) {
+            String contenido = new PDFTextStripper().getText(documento);
+            assertTrue(contenido.contains("Reporte diario de ventas"));
+            assertTrue(contenido.contains("Producto diario"));
+            assertTrue(contenido.contains("Productos vendidos"));
+        }
+
+        MvcResult excel = mockMvc.perform(
+                        get("/api/reportes/ventas/" + empresa
+                                + "/diario/excel?fecha=" + fecha)
+                                .session(sesion.httpSession()))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        assertEquals("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                excel.getResponse().getContentType());
+        assertTrue(excel.getResponse().getContentAsByteArray().length > 1000);
+
+        String futuro = java.time.LocalDate.now().plusDays(1).toString();
+
+        mockMvc.perform(
+                        get("/api/reportes/ventas/" + empresa
+                                + "/diario/pdf?fecha=" + futuro)
+                                .session(sesion.httpSession()))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void elReciboDeUnaVentaSeDescargaEnPdf() throws Exception {
+        Integer empresa = crearEmpresa("RECIBO");
+        Integer local = crearEmpleado(empresa, "RECIBO");
+
+        Integer producto = jdbcTemplate.queryForObject(
+                "INSERT INTO inventario (id_usuario, id_empleado, codigo, nombre, "
+                        + "cantidad, unidad_medida, precio_compra, precio_venta, id_estado) "
+                        + "VALUES (?, ?, 'RC-1', 'Producto recibo', 10, 'Unidad', 100, 200, "
+                        + "(SELECT id_estado FROM estados WHERE nombre = 'Activo')) "
+                        + "RETURNING id_producto",
+                Integer.class, empresa, local);
+
+        Sesion sesion = iniciarSesion(local, "Empleado");
+
+        mockMvc.perform(post("/api/ventas")
+                        .session(sesion.httpSession())
+                        .cookie(sesion.csrf().cookie())
+                        .header("X-XSRF-TOKEN", sesion.csrf().token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                                "idUsuario", empresa,
+                                "metodoPago", "EFECTIVO",
+                                "items", java.util.List.of(java.util.Map.of(
+                                        "idProducto", producto,
+                                        "cantidad", 1))))))
+                .andExpect(status().isOk());
+
+        Integer idVenta = jdbcTemplate.queryForObject(
+                "SELECT id_venta FROM ventas WHERE id_usuario = ? "
+                        + "ORDER BY id_venta DESC LIMIT 1",
+                Integer.class, empresa);
+
+        MvcResult pdf = mockMvc.perform(
+                        get("/api/ventas/" + idVenta + "/recibo.pdf")
+                                .session(sesion.httpSession()))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        assertNotNull(pdf.getResponse().getContentType());
+        assertTrue(pdf.getResponse().getContentType()
+                .startsWith(MediaType.APPLICATION_PDF_VALUE));
+
+        byte[] bytes = pdf.getResponse().getContentAsByteArray();
+        assertTrue(bytes.length > 1000, "El recibo PDF no debe llegar vacío");
+        assertEquals('%', (char) bytes[0]);
+        assertEquals('P', (char) bytes[1]);
+        assertEquals('D', (char) bytes[2]);
+        assertEquals('F', (char) bytes[3]);
+
+        try (PDDocument documento = Loader.loadPDF(bytes)) {
+            assertEquals(1, documento.getNumberOfPages());
+
+            PDRectangle pagina = documento.getPage(0).getMediaBox();
+            assertTrue(Math.abs(pagina.getWidth() - 226.77f) < 1f,
+                    "El recibo debe medir 80 mm de ancho");
+            assertTrue(pagina.getHeight() > 100f);
+
+            String contenido = new PDFTextStripper().getText(documento);
+            assertTrue(contenido.contains("RECIBO DE VENTA"));
+            assertTrue(contenido.contains("Producto recibo"));
+            assertTrue(contenido.contains("TOTAL"));
+        }
+    }
+
+    @Test
+    void cerrarCajaComparaEsperadoConContado() throws Exception {
+        Integer empresa = crearEmpresa("CIERRE");
+        Integer local = crearEmpleado(empresa, "CIERRE");
+        Sesion sesion = iniciarSesion(local, "Empleado");
+
+        mockMvc.perform(post("/api/caja/abrir")
+                        .session(sesion.httpSession())
+                        .cookie(sesion.csrf().cookie())
+                        .header("X-XSRF-TOKEN", sesion.csrf().token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                                "fondoFisico", 100,
+                                "fondoDigital", 50))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/caja/movimiento")
+                        .session(sesion.httpSession())
+                        .cookie(sesion.csrf().cookie())
+                        .header("X-XSRF-TOKEN", sesion.csrf().token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                                "tipo", "INGRESO",
+                                "medio", "FISICO",
+                                "monto", 200,
+                                "descripcion", "Ingreso del día"))))
+                .andExpect(status().isOk());
+
+        MvcResult cierre = mockMvc.perform(post("/api/caja/cerrar")
+                        .session(sesion.httpSession())
+                        .cookie(sesion.csrf().cookie())
+                        .header("X-XSRF-TOKEN", sesion.csrf().token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                                "contadoFisico", 280,
+                                "contadoDigital", 50,
+                                "notas", "Faltaron 20"))))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode sesionCerrada = jsonMapper.readTree(
+                cierre.getResponse().getContentAsString()).get("sesion");
+
+        assertEquals("CERRADA", sesionCerrada.get("estado").asText());
+        assertEquals(0, new java.math.BigDecimal("300").compareTo(
+                sesionCerrada.get("esperadoFisico").decimalValue()));
+        assertEquals(0, new java.math.BigDecimal("-20").compareTo(
+                sesionCerrada.get("diferenciaFisico").decimalValue()));
+        assertEquals(0, java.math.BigDecimal.ZERO.compareTo(
+                sesionCerrada.get("diferenciaDigital").decimalValue()));
+
+        // La caja queda cerrada y no se puede volver a cerrar.
+        mockMvc.perform(post("/api/caja/cerrar")
+                        .session(sesion.httpSession())
+                        .cookie(sesion.csrf().cookie())
+                        .header("X-XSRF-TOKEN", sesion.csrf().token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                                "contadoFisico", 280,
+                                "contadoDigital", 50))))
+                .andExpect(status().isBadRequest());
+
+        MvcResult caja = mockMvc.perform(get("/api/caja/" + empresa)
+                        .session(sesion.httpSession()))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode detalle = jsonMapper.readTree(
+                caja.getResponse().getContentAsString()).get("caja");
+
+        assertEquals("CERRADA", detalle.get("sesion").get("estado").asText());
+        assertEquals(0, new java.math.BigDecimal("280").compareTo(
+                detalle.get("resumen").get("fisico").decimalValue()));
+        assertEquals(1, detalle.get("ultimosCierres").size());
+
+        MvcResult cierres = mockMvc.perform(
+                        get("/api/caja/" + empresa + "/cierres?dias=30")
+                                .session(sesion.httpSession()))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode lista = jsonMapper.readTree(
+                cierres.getResponse().getContentAsString()).get("cierres");
+
+        assertEquals(1, lista.size());
+        assertEquals("Faltaron 20", lista.get(0).get("notas").asText());
+
+        MvcResult pdf = mockMvc.perform(
+                        get("/api/caja/" + empresa + "/cierres/pdf?dias=30")
+                                .session(sesion.httpSession()))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        assertNotNull(pdf.getResponse().getContentType());
+        assertTrue(pdf.getResponse().getContentType()
+                .startsWith(MediaType.APPLICATION_PDF_VALUE));
+
+        byte[] bytes = pdf.getResponse().getContentAsByteArray();
+        assertTrue(bytes.length > 1000);
+
+        try (PDDocument documento = Loader.loadPDF(bytes)) {
+            assertEquals(1, documento.getNumberOfPages());
+            assertTrue(documento.getPage(0).getMediaBox().getWidth()
+                    > documento.getPage(0).getMediaBox().getHeight());
+
+            String contenido = new PDFTextStripper().getText(documento);
+            assertTrue(contenido.contains("Reporte de cierres de caja"));
+            assertTrue(contenido.contains("Faltaron 20"));
+        }
+
+        MvcResult excel = mockMvc.perform(
+                        get("/api/caja/" + empresa + "/cierres/excel?dias=30")
+                                .session(sesion.httpSession()))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        assertEquals("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                excel.getResponse().getContentType());
+        assertTrue(excel.getResponse().getContentAsByteArray().length > 1000);
+    }
+
+    @Test
+    void laEmpresaConsultaLosCierresDeSusLocales() throws Exception {
+        Integer empresa = crearEmpresa("CIERREEMP");
+        Integer local = crearEmpleado(empresa, "CIERREEMP");
+        Sesion empleado = iniciarSesion(local, "Empleado");
+
+        mockMvc.perform(post("/api/caja/abrir")
+                        .session(empleado.httpSession())
+                        .cookie(empleado.csrf().cookie())
+                        .header("X-XSRF-TOKEN", empleado.csrf().token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                                "fondoFisico", 100,
+                                "fondoDigital", 0))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/caja/cerrar")
+                        .session(empleado.httpSession())
+                        .cookie(empleado.csrf().cookie())
+                        .header("X-XSRF-TOKEN", empleado.csrf().token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                                "contadoFisico", 100,
+                                "contadoDigital", 0,
+                                "notas", "Cierre empresa"))))
+                .andExpect(status().isOk());
+
+        Sesion empresaSesion = iniciarSesion(empresa, "Empresa");
+
+        MvcResult lista = mockMvc.perform(
+                        get("/api/caja/" + empresa + "/cierres?dias=30")
+                                .session(empresaSesion.httpSession()))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode cierres = jsonMapper.readTree(
+                lista.getResponse().getContentAsString()).get("cierres");
+
+        assertEquals(1, cierres.size());
+        assertEquals("Cierre empresa", cierres.get(0).get("notas").asText());
+        assertEquals(local.intValue(),
+                cierres.get(0).get("idEmpleado").asInt());
+
+        MvcResult pdf = mockMvc.perform(
+                        get("/api/caja/" + empresa + "/cierres/pdf?dias=30")
+                                .session(empresaSesion.httpSession()))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        assertTrue(pdf.getResponse().getContentAsByteArray().length > 1000);
+    }
+
+    @Test
+    void noSePuedeCerrarUnaCajaSinAbrir() throws Exception {
+        Integer empresa = crearEmpresa("SINCAJA");
+        Integer local = crearEmpleado(empresa, "SINCAJA");
+        Sesion sesion = iniciarSesion(local, "Empleado");
+
+        mockMvc.perform(post("/api/caja/cerrar")
+                        .session(sesion.httpSession())
+                        .cookie(sesion.csrf().cookie())
+                        .header("X-XSRF-TOKEN", sesion.csrf().token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(java.util.Map.of(
+                                "contadoFisico", 0,
+                                "contadoDigital", 0))))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -1554,7 +1897,10 @@ class SeguridadSesionTest {
                                         "idProducto", producto,
                                         "cantidad", 1)),
                                 "fiado", java.util.Map.of(
-                                        "deudorNombre", "Cliente PDF")))))
+                                        "deudorNombre", "Cliente PDF",
+                                        "deudorDocumento", "123456789",
+                                        "deudorTelefono", "3001234567",
+                                        "nota", "Nota larga para validar el reporte")))))
                 .andExpect(status().isOk());
 
         Sesion sesionEmpresa = iniciarSesion(empresa, "Empresa");
@@ -1570,6 +1916,31 @@ class SeguridadSesionTest {
                 .startsWith(MediaType.APPLICATION_PDF_VALUE));
         assertTrue(pdf.getResponse().getContentAsByteArray().length > 1000,
                 "El PDF de fiados no debe llegar vacío");
+
+        try (PDDocument documento = Loader.loadPDF(
+                pdf.getResponse().getContentAsByteArray())) {
+            assertTrue(documento.getPage(0).getMediaBox().getWidth()
+                    > documento.getPage(0).getMediaBox().getHeight());
+
+            String contenido = new PDFTextStripper().getText(documento);
+            String plano = contenido.replaceAll("\\s+", " ");
+
+            assertTrue(plano.contains("Cliente PDF"));
+            assertTrue(plano.contains("123456789"));
+            assertTrue(plano.contains("3001234567"));
+            assertTrue(plano.contains("Nota larga para validar el reporte"));
+            assertTrue(plano.contains("Saldo"));
+        }
+
+        MvcResult excel = mockMvc.perform(
+                        get("/api/fiados/" + empresa + "/excel")
+                                .session(sesionEmpresa.httpSession()))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        assertEquals("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                excel.getResponse().getContentType());
+        assertTrue(excel.getResponse().getContentAsByteArray().length > 1000);
     }
 
     @Test
