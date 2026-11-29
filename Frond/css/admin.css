@@ -272,6 +272,12 @@
     color: var(--color-orange-dark);
 }
 
+/* El vendedor hereda del empleado la empresa, pero solo vende y reporta. */
+.role-badge.vendedor {
+    background: rgba(15, 118, 110, 0.12);
+    color: #0f766e;
+}
+
 .status-badge .status-dot {
     width: 6px;
     height: 6px;
@@ -285,8 +291,8 @@
 }
 
 .status-badge.inactive {
-    background: rgba(var(--rgb-red), 0.1);
-    color: var(--color-red);
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
 }
 
 /* Suscripción */
@@ -309,13 +315,13 @@
 }
 
 .sub-badge.warn {
-    background: rgba(var(--rgb-yellow), 0.2);
+    background: rgba(168, 106, 0, 0.14);
     color: var(--color-warning);
 }
 
 .sub-badge.danger {
-    background: rgba(var(--rgb-red), 0.1);
-    color: var(--color-red);
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
 }
 
 .sub-badge.none {
@@ -359,8 +365,8 @@
 }
 
 .action-btn.delete:hover {
-    border-color: var(--color-red);
-    background: var(--color-red);
+    border-color: var(--color-danger);
+    background: var(--color-danger);
     color: white;
 }
 

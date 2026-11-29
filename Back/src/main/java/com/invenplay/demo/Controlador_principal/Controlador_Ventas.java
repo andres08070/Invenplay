@@ -43,23 +43,28 @@ public class Controlador_Ventas {
 
     /**
      * Historial de ventas de la empresa junto con sus totales.
+     *
+     * <p>La empresa ve todo; el empleado ve las ventas de su local y las de
+     * sus vendedores; el vendedor ve solo las suyas.</p>
      */
     @GetMapping("/{idUsuario}")
     public ResponseEntity<?> listar(@PathVariable Integer idUsuario) {
 
         Integer idEmpresa = empresaEfectiva(idUsuario).getIdUsuario();
 
-        // Un empleado ve solo lo que vendió su local; la empresa ve todo.
-        Integer idLocal = localDeLaSesion();
+        Integer idLocal = idLocalDeLaSesion();
+        Integer idVendedor = idVendedorDeLaSesion();
 
-        List<VentaDto> ventas = ventaServicio.listarVentas(idEmpresa, idLocal)
+        List<VentaDto> ventas = ventaServicio
+                .listarVentas(idEmpresa, idLocal, idVendedor)
                 .stream()
                 .map(VentaDto::new)
                 .toList();
 
         Map<String, Object> respuesta = new LinkedHashMap<>();
         respuesta.put("success", true);
-        respuesta.put("resumen", ventaServicio.obtenerResumen(idEmpresa, idLocal));
+        respuesta.put("resumen",
+                ventaServicio.obtenerResumen(idEmpresa, idLocal, idVendedor));
         respuesta.put("ventas", ventas);
 
         return ResponseEntity.ok(respuesta);
@@ -84,17 +89,21 @@ public class Controlador_Ventas {
 
             Venta venta = ventaServicio.registrar(request);
 
-            // La venta pertenece a la empresa; el vendedor es el local.
-            Integer idLocal = venta.getEmpleado() != null
+            // El local dueno del inventario es el empleado; la cuenta que
+            // registró la venta puede ser ese empleado o uno de sus
+            // vendedores.
+            Integer idLocalVenta = venta.getEmpleado() != null
                     ? venta.getEmpleado().getIdUsuario()
                     : sesionActual.idUsuario();
 
-            List<VentaDto> ventas = ventaServicio.listarVentas(idEmpresa, idLocal)
+            List<VentaDto> ventas = ventaServicio
+                    .listarVentas(idEmpresa, idLocalDeLaSesion(), idVendedorDeLaSesion())
                     .stream()
                     .map(VentaDto::new)
                     .toList();
 
-            ResumenVentasDto resumen = ventaServicio.obtenerResumen(idEmpresa, idLocal);
+            ResumenVentasDto resumen = ventaServicio.obtenerResumen(
+                    idEmpresa, idLocalDeLaSesion(), idVendedorDeLaSesion());
 
             Map<String, Object> respuesta = new LinkedHashMap<>();
             respuesta.put("success", true);
@@ -103,9 +112,9 @@ public class Controlador_Ventas {
             respuesta.put("ventas", ventas);
             respuesta.put("resumen", resumen);
             respuesta.put("productos",
-                    inventarioServicio.listarPorLocal(idEmpresa, idLocal));
+                    inventarioServicio.listarPorLocal(idEmpresa, idLocalVenta));
             respuesta.put("resumenInventario",
-                    inventarioServicio.obtenerResumenLocal(idEmpresa, idLocal));
+                    inventarioServicio.obtenerResumenLocal(idEmpresa, idLocalVenta));
 
             return ResponseEntity.ok(respuesta);
 
@@ -125,11 +134,23 @@ public class Controlador_Ventas {
         return cuenta.getEmpresa() != null ? cuenta.getEmpresa() : cuenta;
     }
 
-    /** Un empleado solo ve sus ventas; la empresa ve las de toda la empresa. */
-    private Integer localDeLaSesion() {
+    /**
+     * Local que se consulta: el propio empleado. El vendedor no filtra por
+     * local, porque su alcance es su cuenta (ver {@link #idVendedorDeLaSesion()}).
+     */
+    private Integer idLocalDeLaSesion() {
         UsuarioSesion sesion = sesionActual.usuario();
 
-        return sesion != null && "Empleado".equalsIgnoreCase(sesion.rol())
+        return sesion != null && sesion.esEmpleado()
+                ? sesion.idUsuario()
+                : null;
+    }
+
+    /** Vendedor de la sesión; la empresa y el empleado no se filtran por él. */
+    private Integer idVendedorDeLaSesion() {
+        UsuarioSesion sesion = sesionActual.usuario();
+
+        return sesion != null && sesion.esVendedor()
                 ? sesion.idUsuario()
                 : null;
     }

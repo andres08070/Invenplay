@@ -12,6 +12,11 @@ public class VentaDto {
     private Integer idVenta;
     private OffsetDateTime fecha;
     private BigDecimal total;
+    private String metodoPago;
+    private String estadoPago;
+    private Integer idEmpleado;
+    private Integer idVendedor;
+    private String vendedor;
     private List<VentaDetalleDto> detalles;
 
     public VentaDto() {
@@ -21,10 +26,30 @@ public class VentaDto {
         this.idVenta = venta.getIdVenta();
         this.fecha = venta.getFecha();
         this.total = venta.getTotal();
+        this.metodoPago = venta.getMetodoPago();
+        this.estadoPago = venta.getEstadoPago();
+
+        Usuario local = venta.getEmpleado();
+        Usuario quienVendio = venta.getVendedorEfectivo();
+
+        this.idEmpleado = local != null ? local.getIdUsuario() : null;
+        this.idVendedor = quienVendio != null ? quienVendio.getIdUsuario() : null;
+        this.vendedor = nombre(quienVendio);
+
         this.detalles = venta.getDetalles()
                 .stream()
                 .map(VentaDetalleDto::new)
                 .toList();
+    }
+
+    private static String nombre(Usuario usuario) {
+        if (usuario == null) {
+            return null;
+        }
+        return usuario.getNombreEmpresa() != null
+                && !usuario.getNombreEmpresa().isBlank()
+                        ? usuario.getNombreEmpresa()
+                        : usuario.getCorreo();
     }
 
     public Integer getIdVenta() {
@@ -49,6 +74,46 @@ public class VentaDto {
 
     public void setTotal(BigDecimal total) {
         this.total = total;
+    }
+
+    public String getMetodoPago() {
+        return metodoPago;
+    }
+
+    public void setMetodoPago(String metodoPago) {
+        this.metodoPago = metodoPago;
+    }
+
+    public String getEstadoPago() {
+        return estadoPago;
+    }
+
+    public void setEstadoPago(String estadoPago) {
+        this.estadoPago = estadoPago;
+    }
+
+    public Integer getIdEmpleado() {
+        return idEmpleado;
+    }
+
+    public void setIdEmpleado(Integer idEmpleado) {
+        this.idEmpleado = idEmpleado;
+    }
+
+    public Integer getIdVendedor() {
+        return idVendedor;
+    }
+
+    public void setIdVendedor(Integer idVendedor) {
+        this.idVendedor = idVendedor;
+    }
+
+    public String getVendedor() {
+        return vendedor;
+    }
+
+    public void setVendedor(String vendedor) {
+        this.vendedor = vendedor;
     }
 
     public List<VentaDetalleDto> getDetalles() {

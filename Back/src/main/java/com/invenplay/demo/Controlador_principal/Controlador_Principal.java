@@ -319,14 +319,14 @@ public class Controlador_Principal {
     }
 
     /**
-     * Resumen que se muestra al entrar. Un empleado solo ve su local; la
-     * empresa (y el administrador) ven el consolidado de la empresa. Así el
-     * número de la cabecera coincide con la tabla de inventario.
+     * Resumen que se muestra al entrar. El empleado ve su local y el
+     * vendedor el local del empleado del que depende; la empresa y el
+     * administrador ven el consolidado de la empresa.
      */
     private ResumenInventarioDto resumenDeLaSesion(UsuarioSesion usuario) {
-        if (usuario.esEmpleado()) {
+        if (usuario.esLocal()) {
             return inventarioServicio.obtenerResumenLocal(
-                    usuario.idEmpresa(), usuario.idUsuario());
+                    usuario.idEmpresa(), usuario.idLocal());
         }
 
         return inventarioServicio.obtenerResumen(usuario.idEmpresa());
@@ -336,6 +336,7 @@ public class Controlador_Principal {
         Map<String, Object> datos = new LinkedHashMap<>();
         datos.put("idUsuario", usuario.idUsuario());
         datos.put("idEmpresa", usuario.idEmpresa());
+        datos.put("idEmpleado", usuario.idEmpleado());
         datos.put("nombre", usuario.nombre() != null ? usuario.nombre() : "");
         datos.put("nombreEmpresa", usuario.nombreEmpresa() != null
                 ? usuario.nombreEmpresa() : "");

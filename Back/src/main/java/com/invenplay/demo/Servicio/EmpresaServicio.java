@@ -1,5 +1,6 @@
 package com.invenplay.demo.Servicio;
 
+import com.invenplay.demo.BD.CajaResumenDto;
 import com.invenplay.demo.BD.EmpleadoDto;
 import com.invenplay.demo.BD.LocalInventarioDto;
 import com.invenplay.demo.BD.LocalResumenDto;
@@ -37,17 +38,20 @@ public class EmpresaServicio {
     private final RepositorioInventario repositorioInventario;
     private final RepositorioVenta repositorioVenta;
     private final InventarioServicio inventarioServicio;
+    private final CajaServicio cajaServicio;
     private final ZonaHoraria zonaNegocio;
 
     public EmpresaServicio(RepositorioUsuario repositorioUsuario,
                            RepositorioInventario repositorioInventario,
                            RepositorioVenta repositorioVenta,
                            InventarioServicio inventarioServicio,
+                           CajaServicio cajaServicio,
                            ZonaHoraria zonaNegocio) {
         this.repositorioUsuario = repositorioUsuario;
         this.repositorioInventario = repositorioInventario;
         this.repositorioVenta = repositorioVenta;
         this.inventarioServicio = inventarioServicio;
+        this.cajaServicio = cajaServicio;
         this.zonaNegocio = zonaNegocio;
     }
 
@@ -72,7 +76,8 @@ public class EmpresaServicio {
 
     /**
      * Locales de la empresa con su inventario y sus ventas de los últimos
-     * 30 días.
+     * 30 días. Un vendedor no es un local con inventario propio, así que se
+     * excluye de esta lista; sus ventas sí aparecen en el historial.
      */
     @Transactional(readOnly = true)
     public List<LocalResumenDto> listarLocales(Integer idEmpresa) {
@@ -83,13 +88,15 @@ public class EmpresaServicio {
         OffsetDateTime fin = zonaNegocio.inicioDelDia(hoy.plusDays(1));
 
         return repositorioUsuario.findEmpleadosDeEmpresa(idEmpresa).stream()
+                .filter(local -> local.getRol() != null
+                        && "Empleado".equalsIgnoreCase(local.getRol().getNombre()))
                 .map(local -> resumenDeLocal(local, idEmpresa,
                         inicioPeriodo, inicioHoy, fin))
                 .toList();
     }
 
     /**
-     * Inventario de un local. Valida que el empleado pertenezca a la empresa
+     * Inventario de un local. Valida que el local pertenezca a la empresa
      * de la sesión.
      */
     @Transactional(readOnly = true)
@@ -133,17 +140,19 @@ public class EmpresaServicio {
 
         List<VentaLocalDto> locales = repositorioUsuario
                 .findEmpleadosDeEmpresa(idEmpresa).stream()
+                .filter(local -> local.getRol() != null
+                        && "Empleado".equalsIgnoreCase(local.getRol().getNombre()))
                 .map(local -> new VentaLocalDto(
                         local.getIdUsuario(),
                         local.getNombreEmpresa() != null
                                 ? local.getNombreEmpresa()
                                 : local.getCorreo(),
                         valor(repositorioVenta.sumarTotalEntre(
-                                idEmpresa, local.getIdUsuario(), inicio, fin)),
+                                idEmpresa, local.getIdUsuario(), 0, inicio, fin)),
                         repositorioVenta
-                                .contarEntre(idEmpresa, local.getIdUsuario(), inicio, fin),
+                                .contarEntre(idEmpresa, local.getIdUsuario(), 0, inicio, fin),
                         valor(repositorioVenta.sumarGananciaEntre(
-                                idEmpresa, local.getIdUsuario(), inicio, fin))))
+                                idEmpresa, local.getIdUsuario(), 0, inicio, fin))))
                 .toList();
 
         BigDecimal total = locales.stream()
@@ -176,7 +185,9 @@ public class EmpresaServicio {
 
         if (idEmpleado != null) {
             boolean pertenece = empleados.stream()
-                    .anyMatch(local -> local.getIdUsuario().equals(idEmpleado));
+                    .anyMatch(local -> local.getIdUsuario().equals(idEmpleado)
+                            && local.getRol() != null
+                            && "Empleado".equalsIgnoreCase(local.getRol().getNombre()));
 
             if (!pertenece) {
                 throw new IllegalArgumentException(
@@ -189,13 +200,15 @@ public class EmpresaServicio {
         int filtro = idEmpleado != null ? idEmpleado : TODAS_LAS_VENTAS;
 
         List<VentaEmpresaDto> ventas = repositorioVenta
-                .buscarConDetalleEntre(idEmpresa, filtro, inicio, fin).stream()
+                .buscarConDetalleEntre(idEmpresa, filtro, 0, inicio, fin).stream()
                 .map(venta -> {
-                    Usuario vendedor = venta.getVendedor();
+                    Usuario local = venta.getEmpleado();
+                    Usuario vendedor = venta.getVendedorEfectivo();
                     return new VentaEmpresaDto(
                             venta.getIdVenta(),
                             venta.getFecha(),
-                            vendedor != null ? vendedor.getIdUsuario() : null,
+                            local != null ? local.getIdUsuario() : null,
+                            nombreLocal(local),
                             nombreLocal(vendedor),
                             venta.getTotal(),
                             gananciaDe(venta),
@@ -251,13 +264,15 @@ public class EmpresaServicio {
                         inventarioServicio.getStockBajoMinimo());
 
         BigDecimal ventasPeriodo = valor(repositorioVenta
-                .sumarTotalEntre(idEmpresa, idLocal, inicioPeriodo, fin));
+                .sumarTotalEntre(idEmpresa, idLocal, 0, inicioPeriodo, fin));
 
         long ventasCantidad = repositorioVenta
-                .contarEntre(idEmpresa, idLocal, inicioPeriodo, fin);
+                .contarEntre(idEmpresa, idLocal, 0, inicioPeriodo, fin);
 
         BigDecimal ventasHoy = valor(repositorioVenta
-                .sumarTotalEntre(idEmpresa, idLocal, inicioHoy, fin));
+                .sumarTotalEntre(idEmpresa, idLocal, 0, inicioHoy, fin));
+
+        CajaResumenDto caja = cajaServicio.obtenerResumen(idEmpresa, idLocal);
 
         return new LocalResumenDto(
                 idLocal,
@@ -269,11 +284,13 @@ public class EmpresaServicio {
                 productos,
                 stock,
                 stockBajo,
+                caja.fisico(),
+                caja.digital(),
                 ventasPeriodo,
                 ventasCantidad,
                 ventasHoy,
                 valor(repositorioVenta.sumarGananciaEntre(
-                        idEmpresa, idLocal, inicioPeriodo, fin)));
+                        idEmpresa, idLocal, 0, inicioPeriodo, fin)));
     }
 
     /** Nombre con el que se muestra el local que realizó la venta. */

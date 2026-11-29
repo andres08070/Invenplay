@@ -24,6 +24,8 @@ public class WebConfig implements WebMvcConfigurer {
                         "/api/inventario/**",
                         "/api/ventas/**",
                         "/api/reportes/**",
-                        "/api/productos/**");
+                        "/api/productos/**",
+                        "/api/caja/**",
+                        "/api/fiados/**");
     }
 }

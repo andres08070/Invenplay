@@ -134,8 +134,10 @@ public class SecurityConfig {
 
                 // Paneles privados: la autorización se hace en el servidor
                 // antes de entregar el HTML, no después con JavaScript.
+                // El administrador solo usa /administracion: no necesita
+                // ventas ni inventario.
                 .requestMatchers(HttpMethod.GET, "/dashboard")
-                        .hasAnyRole("Empleado", "Administrador")
+                        .hasAnyRole("Empleado", "Vendedor")
                 .requestMatchers(HttpMethod.GET, "/empresa")
                         .hasRole("Empresa")
                 .requestMatchers(HttpMethod.GET, "/administracion")
@@ -146,6 +148,22 @@ public class SecurityConfig {
 
                 // El panel propio de la empresa (empleados) es solo para ella.
                 .requestMatchers("/api/empresa/**").hasRole("Empresa")
+
+                // Solo el empleado (el local que administra el inventario)
+                // puede registrar, reponer, restar o eliminar productos. El
+                // vendedor recibe 403 aunque intente llamar la API a mano.
+                .requestMatchers(HttpMethod.POST, "/api/inventario/**")
+                        .hasRole("Empleado")
+
+                // Caja: la empresa consulta la de sus locales y el empleado
+                // la suya. El vendedor no tiene caja propia.
+                .requestMatchers("/api/caja/**")
+                        .hasAnyRole("Empresa", "Empleado")
+
+                // Fiados: la empresa, el empleado y el vendedor (solo los
+                // suyos). El administrador no opera ventas.
+                .requestMatchers("/api/fiados/**")
+                        .hasAnyRole("Empresa", "Empleado", "Vendedor")
 
                 // Datos operativos y de perfil: cualquier sesión válida.
                 .requestMatchers(

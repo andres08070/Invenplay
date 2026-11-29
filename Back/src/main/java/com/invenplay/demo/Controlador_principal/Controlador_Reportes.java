@@ -60,7 +60,8 @@ public class Controlador_Reportes {
             Map<String, Object> respuesta = new LinkedHashMap<>();
             respuesta.put("success", true);
             respuesta.put("reporte", reporteServicio.generar(
-                    empresa.getIdUsuario(), localDeLaSesion(), dias));
+                    empresa.getIdUsuario(), idLocalDeLaSesion(),
+                    idVendedorDeLaSesion(), dias));
             return ResponseEntity.ok(respuesta);
 
         } catch (IllegalArgumentException e) {
@@ -83,7 +84,8 @@ public class Controlador_Reportes {
 
         try {
             var reporte = reporteServicio.generar(
-                    empresa.getIdUsuario(), localDeLaSesion(), dias);
+                    empresa.getIdUsuario(), idLocalDeLaSesion(),
+                    idVendedorDeLaSesion(), dias);
             byte[] pdf = reportePdfServicio.generar(reporte, empresa);
 
             int diasPdf = reporte.getResumen() != null ? reporte.getResumen().getDias() : dias;
@@ -117,13 +119,22 @@ public class Controlador_Reportes {
     }
 
     /**
-     * Un empleado ve el reporte de su local; la empresa, el de toda la
-     * empresa. {@code null} = todas las ventas de la empresa.
+     * El empleado ve el reporte de su local, incluidas las ventas de sus
+     * vendedores. El vendedor ve solo sus propias ventas. {@code null} en
+     * ambos = todas las ventas de la empresa.
      */
-    private Integer localDeLaSesion() {
+    private Integer idLocalDeLaSesion() {
         UsuarioSesion sesion = sesionActual.usuario();
 
-        return sesion != null && "Empleado".equalsIgnoreCase(sesion.rol())
+        return sesion != null && sesion.esEmpleado()
+                ? sesion.idUsuario()
+                : null;
+    }
+
+    private Integer idVendedorDeLaSesion() {
+        UsuarioSesion sesion = sesionActual.usuario();
+
+        return sesion != null && sesion.esVendedor()
                 ? sesion.idUsuario()
                 : null;
     }

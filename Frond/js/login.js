@@ -76,11 +76,13 @@ loginForm.addEventListener('submit', async function (e) {
             'success'
         );
 
-        // La cuenta de empresa entra a su panel de gestión; el empleado y
-        // el administrador siguen usando el panel operativo.
+        // Cada rol entra a su panel: la empresa al suyo, el administrador a
+        // la administración y el empleado/vendedor al panel operativo.
         const destino = data.rol === 'Empresa'
             ? '/empresa'
-            : '/dashboard';
+            : data.rol === 'Administrador'
+                ? '/administracion'
+                : '/dashboard';
 
         window.location.href = destino;
 

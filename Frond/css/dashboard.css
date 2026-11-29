@@ -36,10 +36,22 @@
     --color-success: #1e7e34;
     --color-warning: #a86a00;
 
+    /* Colores semanticos fijos: NO cambian con el tema. Una advertencia
+       (stock bajo, agotado, error) debe seguir siendo roja y visible aunque
+       el tema sea azul, verde o lila. */
+    --color-danger: #c70039;
+    --rgb-danger: 199, 0, 57;
+    --color-danger-soft: rgba(var(--rgb-danger), 0.12);
+
     --rgb-purple: 74, 25, 66;
     --rgb-red: 199, 0, 57;
     --rgb-orange: 255, 107, 53;
     --rgb-yellow: 255, 195, 0;
+
+    --page-background: linear-gradient(135deg,
+        var(--color-bg) 0%,
+        var(--color-surface-alt) 45%,
+        var(--color-surface-soft) 100%);
 
     --gradient-sidebar: linear-gradient(180deg,
         var(--color-purple) 0%,
@@ -58,16 +70,14 @@
         var(--color-red),
         var(--color-orange),
         var(--color-yellow));
+    --gradient-surface: linear-gradient(135deg, var(--color-bg), #fff);
 
     --sidebar-width: 260px;
 }
 
 body {
     min-height: 100vh;
-    background: linear-gradient(135deg,
-        var(--color-bg) 0%,
-        var(--color-surface-alt) 45%,
-        var(--color-surface-soft) 100%);
+    background: var(--page-background);
     background-size: 300% 300%;
     animation: gradientShift 24s ease infinite;
     color: var(--color-text);
@@ -529,6 +539,8 @@ body {
 .stat-icon.orange { background: rgba(var(--rgb-orange), 0.1); color: var(--color-orange); }
 .stat-icon.yellow { background: rgba(var(--rgb-yellow), 0.15); color: var(--color-yellow-dark); }
 .stat-icon.green { background: rgba(30, 126, 52, 0.12); color: var(--color-success); }
+/* Advertencia fija: el rojo intenso no depende del tema activo. */
+.stat-icon.danger { background: rgba(var(--rgb-danger), 0.1); color: var(--color-danger); }
 
 .stat-icon svg {
     width: 24px;
@@ -540,6 +552,20 @@ body {
     font-weight: 700;
     color: var(--color-purple);
     margin-bottom: 4px;
+}
+
+/* El contador de stock bajo se pinta en el rojo fijo de advertencia. */
+.stat-value.danger {
+    color: var(--color-danger);
+}
+
+/* La tarjeta completa se marca cuando hay productos con stock bajo. */
+.stat-card.danger {
+    border-color: rgba(var(--rgb-danger), 0.35);
+}
+
+.stat-card.danger::before {
+    background: var(--color-danger);
 }
 
 .stat-label {
@@ -594,7 +620,7 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: linear-gradient(135deg, var(--color-bg), #fff);
+    background: var(--gradient-surface);
     border-radius: 24px 24px 0 0;
 }
 
@@ -937,7 +963,7 @@ body {
 }
 
 .form-message.success { color: var(--color-success); }
-.form-message.error { color: var(--color-red); }
+.form-message.error { color: var(--color-danger); }
 .form-message.info { color: var(--color-magenta); }
 .form-message.warning { color: var(--color-warning); }
 
@@ -1050,9 +1076,16 @@ body {
     color: var(--color-text-light);
 }
 
-.inventory-table td.low-stock {
-    color: var(--color-red);
+/* Cualquier texto que avise de stock bajo usa el rojo fijo. */
+.texto-peligro {
+    color: var(--color-danger) !important;
     font-weight: 700;
+}
+
+.inventory-table td.low-stock {
+    color: var(--color-danger);
+    font-weight: 800;
+    background: var(--color-danger-soft);
 }
 
 .estado-badge {
@@ -1067,7 +1100,7 @@ body {
 
 .estado-activo { background: rgba(40, 167, 69, 0.12); color: var(--color-success); }
 .estado-inactivo { background: rgba(108, 117, 125, 0.15); color: #5a6268; }
-.estado-agotado { background: rgba(var(--rgb-red), 0.12); color: var(--color-red); }
+.estado-agotado { background: var(--color-danger-soft); color: var(--color-danger); }
 .estado-descontinuado { background: rgba(var(--rgb-orange), 0.14); color: var(--color-orange-dark); }
 
 .btn-small {
@@ -1646,6 +1679,113 @@ body {
     }
 }
 
+/* Caja y fiados */
+.caja-layout {
+    display: grid;
+    grid-template-columns: minmax(300px, 380px) 1fr;
+    gap: 20px;
+    align-items: start;
+}
+
+.fiado-campos {
+    margin-top: 14px;
+    padding: 14px;
+    border: 1px dashed var(--color-border);
+    border-radius: 12px;
+    background: var(--color-surface-alt);
+}
+
+.fiado-titulo {
+    margin-bottom: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--color-red);
+}
+
+.fiado-pago-resumen {
+    margin-bottom: 18px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--color-surface-alt);
+    color: var(--color-text);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.fiado-cobro {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+}
+
+.fiado-cobro select {
+    flex: 1 1 220px;
+    min-width: 190px;
+    padding: 10px 12px;
+    border: 2px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 12.5px;
+}
+
+.badge-pago {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.badge-pago.efectivo {
+    background: rgba(30, 126, 52, 0.12);
+    color: var(--color-success);
+}
+
+.badge-pago.digital {
+    background: rgba(var(--rgb-purple), 0.1);
+    color: var(--color-purple);
+}
+
+.badge-pago.fiado {
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
+}
+
+.badge-pago.pagado {
+    background: rgba(30, 126, 52, 0.12);
+    color: var(--color-success);
+}
+
+.caja-monto.positivo {
+    color: var(--color-success);
+    font-weight: 700;
+}
+
+.caja-monto.negativo {
+    color: var(--color-danger);
+    font-weight: 700;
+}
+
+/* El reporte se actualiza con una transición suave, sin parpadeo. */
+.reportes-view {
+    transition: opacity 0.18s ease;
+}
+
+.reportes-view.reporte-cambiando {
+    opacity: 0.35;
+}
+
+@media (max-width: 900px) {
+    .caja-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
 /* Reportes */
 .reportes-view {
     animation: fadeIn 0.25s ease;
@@ -1899,7 +2039,7 @@ body {
     display: block;
     height: 100%;
     border-radius: 999px;
-    background: linear-gradient(90deg, var(--color-orange), var(--color-red));
+    background: var(--gradient-primary);
 }
 
 .product-bar-meta {
@@ -2100,7 +2240,7 @@ body {
 }
 
 .config-message.error {
-    color: var(--color-red);
+    color: var(--color-danger);
 }
 
 /* =============================================================
@@ -2301,6 +2441,153 @@ html[data-theme="lavanda"] {
     --rgb-yellow: 224, 195, 252;
 }
 
+/* =============================================================
+   Temas planos (sin degradados)
+   Para quien prefiere superficies solidas: estos temas reemplazan
+   cada degradado por un color unico y dejan el fondo liso. El rojo
+   de las advertencias sigue siendo el mismo en todos los temas.
+   ============================================================= */
+html[data-theme="claro"] {
+    --color-purple: #1e293b;
+    --color-magenta: #334155;
+    --color-red: #2563eb;
+    --color-orange: #3b82f6;
+    --color-yellow: #93c5fd;
+
+    --color-bg: #f4f6f9;
+    --color-surface: #ffffff;
+    --color-text: #1e293b;
+    --color-text-light: #64748b;
+    --color-border: #e2e8f0;
+
+    --color-surface-alt: #eef2f7;
+    --color-surface-soft: #f8fafc;
+    --color-muted: #64748b;
+    --color-border-soft: #edf1f6;
+    --color-track: #e9eef5;
+    --color-chart-grid: #e2e8f0;
+    --color-chart-label: #64748b;
+    --color-yellow-dark: #2563eb;
+    --color-orange-dark: #1d4ed8;
+    --color-accent-soft: #7aa7e8;
+    --color-success: #15803d;
+    --color-warning: #a16207;
+
+    --rgb-purple: 30, 41, 59;
+    --rgb-red: 37, 99, 235;
+    --rgb-orange: 59, 130, 246;
+    --rgb-yellow: 147, 197, 253;
+
+    --page-background: #f4f6f9;
+    --gradient-sidebar: #1e293b;
+    --gradient-accent: #1d4ed8;
+    --gradient-primary: #2563eb;
+    --gradient-hero: #1e293b;
+    --gradient-progress: #2563eb;
+}
+
+html[data-theme="grafito"] {
+    --color-purple: #1f2937;
+    --color-magenta: #374151;
+    --color-red: #475569;
+    --color-orange: #64748b;
+    --color-yellow: #cbd5e1;
+
+    --color-bg: #f3f4f6;
+    --color-surface: #ffffff;
+    --color-text: #1f2937;
+    --color-text-light: #6b7280;
+    --color-border: #dfe3e8;
+
+    --color-surface-alt: #eceff3;
+    --color-surface-soft: #f8f9fb;
+    --color-muted: #6b7280;
+    --color-border-soft: #e6e9ee;
+    --color-track: #e7eaef;
+    --color-chart-grid: #dfe3e8;
+    --color-chart-label: #6b7280;
+    --color-yellow-dark: #475569;
+    --color-orange-dark: #334155;
+    --color-accent-soft: #94a3b8;
+    --color-success: #15803d;
+    --color-warning: #a16207;
+
+    --rgb-purple: 31, 41, 55;
+    --rgb-red: 71, 85, 105;
+    --rgb-orange: 100, 116, 139;
+    --rgb-yellow: 203, 213, 225;
+
+    --page-background: #f3f4f6;
+    --gradient-sidebar: #111827;
+    --gradient-accent: #334155;
+    --gradient-primary: #475569;
+    --gradient-hero: #1f2937;
+    --gradient-progress: #475569;
+}
+
+html[data-theme="menta"] {
+    --color-purple: #134e4a;
+    --color-magenta: #115e59;
+    --color-red: #0f766e;
+    --color-orange: #14b8a6;
+    --color-yellow: #99f6e4;
+
+    --color-bg: #f2f7f6;
+    --color-surface: #ffffff;
+    --color-text: #134e4a;
+    --color-text-light: #5f7c78;
+    --color-border: #d9e6e3;
+
+    --color-surface-alt: #e9f2f0;
+    --color-surface-soft: #f6faf9;
+    --color-muted: #5f7c78;
+    --color-border-soft: #e3eeeb;
+    --color-track: #e4efec;
+    --color-chart-grid: #d9e6e3;
+    --color-chart-label: #64827d;
+    --color-yellow-dark: #0f766e;
+    --color-orange-dark: #115e59;
+    --color-accent-soft: #5fa79f;
+    --color-success: #15803d;
+    --color-warning: #a16207;
+
+    --rgb-purple: 19, 78, 74;
+    --rgb-red: 15, 118, 110;
+    --rgb-orange: 20, 184, 166;
+    --rgb-yellow: 153, 246, 228;
+
+    --page-background: #f2f7f6;
+    --gradient-sidebar: #134e4a;
+    --gradient-accent: #0f766e;
+    --gradient-primary: #0f766e;
+    --gradient-hero: #134e4a;
+    --gradient-progress: #0f766e;
+}
+
+/* Muestra de los temas planos: un solo color, sin degradado. */
+.theme-swatch-claro { background: #2563eb; }
+.theme-swatch-grafito { background: #475569; }
+.theme-swatch-menta { background: #0f766e; }
+
+/* Los temas planos tambien aplanan las superficies que usaban un
+   degradado sutil (cabecera de modales y leyendas). */
+html[data-theme="claro"],
+html[data-theme="grafito"],
+html[data-theme="menta"] {
+    --gradient-surface: var(--color-surface);
+}
+
+/* Aviso para el rol Vendedor: consulta inventario, no lo modifica. */
+.inventario-restriccion {
+    margin: -10px 0 18px;
+    padding: 10px 14px;
+    border-left: 3px solid var(--color-danger);
+    border-radius: 8px;
+    background: var(--color-danger-soft);
+    color: var(--color-text);
+    font-size: 12.5px;
+}
+
 @media (max-width: 600px) {
     .modal-body {
         padding: 22px 18px;
@@ -2368,8 +2655,8 @@ html[data-theme="lavanda"] {
 
 /* Ajuste de inventario */
 .btn-peligro {
-    background: var(--color-red);
-    border-color: var(--color-red);
+    background: var(--color-danger);
+    border-color: var(--color-danger);
     color: #fff;
 }
 

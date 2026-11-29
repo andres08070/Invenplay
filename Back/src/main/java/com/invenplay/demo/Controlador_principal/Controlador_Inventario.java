@@ -71,7 +71,10 @@ public class Controlador_Inventario {
     private EntityManager entityManager;
 
     /**
-     * Lista los productos de la empresa junto con el resumen del dashboard.
+     * Lista los productos del local junto con el resumen del dashboard.
+     *
+     * <p>El empleado ve su inventario. El vendedor ve el inventario del
+     * empleado del que depende y solo puede vender, no modificarlo.</p>
      */
     @GetMapping("/{idUsuario}")
     public ResponseEntity<?> listar(@PathVariable Integer idUsuario) {
@@ -97,6 +100,8 @@ public class Controlador_Inventario {
         Map<String, Object> respuesta = new LinkedHashMap<>();
         respuesta.put("success", true);
         respuesta.put("empresa", datosEmpresa);
+        respuesta.put("soloVentas",
+                !sesionActual.usuario().puedeGestionarInventario());
         respuesta.put("umbralStockBajo", inventarioServicio.getStockBajoMinimo());
         respuesta.put("resumen",
                 inventarioServicio.obtenerResumenLocal(idEmpresa, idLocal));
@@ -112,6 +117,10 @@ public class Controlador_Inventario {
     @PostMapping
     @Transactional
     public ResponseEntity<?> guardar(@RequestBody ProductoInventarioRequest request) {
+
+        if (!sesionActual.usuario().puedeGestionarInventario()) {
+            return sinPermisoInventario();
+        }
 
         Integer idLocal = idLocalActual();
 
@@ -321,6 +330,10 @@ public class Controlador_Inventario {
     public ResponseEntity<?> ajustar(@PathVariable Integer idProducto,
                                      @RequestBody AjusteInventarioRequest request) {
 
+        if (!sesionActual.usuario().puedeGestionarInventario()) {
+            return sinPermisoInventario();
+        }
+
         Integer idLocal = idLocalActual();
 
         if (idLocal == null) {
@@ -502,15 +515,15 @@ public class Controlador_Inventario {
         throw new IllegalStateException("No se pudo generar un SKU único");
     }
 
-    /** Local (empleado) de la sesión; null si la cuenta no es de empleado. */
+    /** Local (empleado o el empleado del vendedor) de la sesión. */
     private Integer idLocalActual() {
         UsuarioSesion sesion = sesionActual.usuario();
 
-        if (sesion == null || !"Empleado".equalsIgnoreCase(sesion.rol())) {
+        if (sesion == null || !sesion.esLocal()) {
             return null;
         }
 
-        return sesion.idUsuario();
+        return sesion.idLocal();
     }
 
     private ResponseEntity<?> inventarioSoloPorLocal() {
@@ -520,6 +533,24 @@ public class Controlador_Inventario {
                         "codigo", "INVENTARIO_POR_LOCAL",
                         "message", "El inventario se consulta por local desde el panel de empresa"
                 ));
+    }
+
+    private ResponseEntity<?> soloVentas() {
+        return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)
+                .body(Map.of(
+                        "success", false,
+                        "codigo", "SOLO_VENTAS",
+                        "message", "Tu rol solo permite registrar ventas y consultar reportes"
+                ));
+    }
+
+    /** El vendedor recibe un mensaje distinto al de la empresa. */
+    private ResponseEntity<?> sinPermisoInventario() {
+        UsuarioSesion sesion = sesionActual.usuario();
+
+        return sesion != null && sesion.esVendedor()
+                ? soloVentas()
+                : inventarioSoloPorLocal();
     }
 
     // Una cantidad tiene decimales si al quitar los ceros finales conserva escala

@@ -62,12 +62,12 @@ public class Controlador_Productos {
 
         UsuarioSesion sesion = sesionActual.usuario();
 
-        if (sesion == null || !"Empleado".equalsIgnoreCase(sesion.rol())) {
+        if (sesion == null || !sesion.esEmpleado()) {
             return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)
                     .body(Map.of(
                             "success", false,
                             "codigo", "INVENTARIO_POR_LOCAL",
-                            "message", "El inventario se consulta por local desde el panel de empresa"
+                            "message", "Solo el empleado que administra el local puede registrar productos"
                     ));
         }
 

@@ -9,6 +9,10 @@ public class VentaRequest {
     // Usuario de la sesión que registra la venta (empleado o empresa).
     private Integer idUsuarioActual;
     private java.util.List<VentaItemRequest> items;
+    // EFECTIVO, DIGITAL o FIADO.
+    private String metodoPago;
+    // Solo cuando metodoPago = FIADO.
+    private FiadoRequest fiado;
 
     public VentaRequest() {
     }
@@ -35,5 +39,21 @@ public class VentaRequest {
 
     public void setItems(java.util.List<VentaItemRequest> items) {
         this.items = items;
+    }
+
+    public String getMetodoPago() {
+        return metodoPago;
+    }
+
+    public void setMetodoPago(String metodoPago) {
+        this.metodoPago = metodoPago;
+    }
+
+    public FiadoRequest getFiado() {
+        return fiado;
+    }
+
+    public void setFiado(FiadoRequest fiado) {
+        this.fiado = fiado;
     }
 }

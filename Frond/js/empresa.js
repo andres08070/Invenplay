@@ -10,17 +10,24 @@
         dashboard: 'Dashboard',
         locales: 'Locales',
         ventas: 'Ventas',
+        fiados: 'Fiados',
         config: 'Configuración'
     };
 
     const TEMA_COOKIE = 'invenplay_tema';
-    const TEMAS_DISPONIBLES = ['clasico', 'oceano', 'bosque', 'atardecer', 'lavanda'];
+    const TEMAS_DISPONIBLES = [
+        'clasico', 'oceano', 'bosque', 'atardecer', 'lavanda',
+        'claro', 'grafito', 'menta'
+    ];
     const NOMBRES_TEMAS = {
         clasico: 'Clásico',
         oceano: 'Océano',
         bosque: 'Bosque',
         atardecer: 'Atardecer',
-        lavanda: 'Lavanda'
+        lavanda: 'Lavanda',
+        claro: 'Claro',
+        grafito: 'Grafito',
+        menta: 'Menta'
     };
 
     const MONEDA = new Intl.NumberFormat('es-CO', {
@@ -55,6 +62,10 @@
     let umbralLocal = 5;
     let busquedaLocal = '';
     let busquedaInventario = '';
+    let fiadosEmpresa = [];
+    let fiadosResumenEmpresa = null;
+    let fiadosEstado = 'PENDIENTE';
+    let fiadosLocal = '';
 
     const $ = id => document.getElementById(id);
 
@@ -96,6 +107,14 @@
         if (n >= 1000000) return '$' + (n / 1000000).toFixed(1) + 'M';
         if (n >= 1000) return '$' + (n / 1000).toFixed(1) + 'k';
         return '$' + Math.round(n);
+    }
+
+    function normalizar(valor) {
+        return String(valor || '')
+            .trim()
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
     }
 
     function cantidad(valor) {
@@ -254,6 +273,10 @@
         if (nombre === 'ventas' && !ventasEmpresa) {
             cargarVentasEmpresa().then(pintarVentas);
         }
+
+        if (nombre === 'fiados') {
+            cargarFiadosEmpresa();
+        }
     }
 
     function enlazarEventos() {
@@ -293,6 +316,53 @@
             cargarVentasEmpresa().then(pintarVentas);
         });
 
+        $('fiadosLocal').addEventListener('change', evento => {
+            fiadosLocal = evento.target.value;
+            cargarFiadosEmpresa();
+        });
+
+        $('fiadosEstadoFiltro').addEventListener('change', evento => {
+            fiadosEstado = evento.target.value;
+            pintarFiadosEmpresa();
+        });
+
+        if (fiadosBusqueda) {
+            fiadosBusqueda.addEventListener('input', () => {
+                fiadosBusquedaTexto = fiadosBusqueda.value;
+                pintarFiadosEmpresa();
+            });
+        }
+
+        if (fiadosOrden) {
+            fiadosOrden.addEventListener('change', () => {
+                fiadosOrdenActual = fiadosOrden.value;
+                pintarFiadosEmpresa();
+            });
+        }
+
+        if (fiadoPagoClose) {
+            fiadoPagoClose.addEventListener('click', cerrarFiadoPagoEmpresa);
+        }
+
+        if (fiadoPagoCancelar) {
+            fiadoPagoCancelar.addEventListener('click', cerrarFiadoPagoEmpresa);
+        }
+
+        if (fiadoPagoConfirmar) {
+            fiadoPagoConfirmar.addEventListener(
+                'click', confirmarFiadoPagoEmpresa);
+        }
+
+        if (fiadoPagoModal) {
+            fiadoPagoModal.addEventListener('click', evento => {
+                if (evento.target === fiadoPagoModal) {
+                    cerrarFiadoPagoEmpresa();
+                }
+            });
+        }
+
+        $('fiadosPdfBtn').addEventListener('click', descargarFiadosPdfEmpresa);
+
         $('empresaForm').addEventListener('submit', guardarEmpresa);
         $('contrasenaForm').addEventListener('submit', cambiarContrasena);
 
@@ -324,7 +394,7 @@
     function redirigirPorRol(rol) {
         const destino = rol === 'Administrador'
             ? '/administracion'
-            : rol === 'Empleado'
+            : rol === 'Empleado' || rol === 'Vendedor'
                 ? '/dashboard'
                 : '/';
 
@@ -410,14 +480,22 @@
             (suma, local) => suma + numero(local.productos), 0);
         const stockBajo = locales.reduce(
             (suma, local) => suma + numero(local.stockBajo), 0);
-        const ventas30 = numero(ventasPorLocal && ventasPorLocal.total);
-        const ganancia30 = numero(ventasPorLocal && ventasPorLocal.ganancia);
+
+        // Las ventas del periodo se toman del endpoint que incluye todas las
+        // cuentas de la empresa, también las ventas de los vendedores. La
+        // gráfica y la tabla por local siguen mostrando solo los locales con
+        // inventario propio.
+        const ventas30 = numero(ventasEmpresa && ventasEmpresa.total);
+        const ganancia30 = numero(ventasEmpresa && ventasEmpresa.ganancia);
 
         $('statLocales').textContent = NUMERO.format(locales.length);
         $('statProductos').textContent = NUMERO.format(totalProductos);
         $('statVentas30').textContent = dineroCorto(ventas30);
         $('statGanancia').textContent = dineroCorto(ganancia30);
         $('statStockBajo').textContent = NUMERO.format(stockBajo);
+        $('statStockBajo').classList.toggle('danger', stockBajo > 0);
+        const tarjetaStock = $('statStockBajo').closest('.stat-card');
+        if (tarjetaStock) tarjetaStock.classList.toggle('danger', stockBajo > 0);
 
         $('welcomeLocales').textContent = NUMERO.format(locales.length);
         $('welcomeProductos').textContent = NUMERO.format(totalProductos);
@@ -431,7 +509,7 @@
         if (!locales.length) {
             const fila = document.createElement('tr');
             const celda = document.createElement('td');
-            celda.colSpan = 7;
+            celda.colSpan = 9;
             celda.className = 'empty-row';
             celda.textContent = 'Aún no hay locales. El administrador debe crear empleados y asignarlos a tu empresa.';
             fila.appendChild(celda);
@@ -461,6 +539,9 @@
             badge.textContent = NUMERO.format(bajo);
             celdaBajo.appendChild(badge);
             fila.appendChild(celdaBajo);
+
+            fila.appendChild(celdaTexto(dinero(local.cajaFisica)));
+            fila.appendChild(celdaTexto(dinero(local.cajaDigital)));
 
             fila.appendChild(celdaTexto(dinero(local.ventasPeriodo)));
             fila.appendChild(celdaTexto(dinero(local.gananciaPeriodo)));
@@ -591,6 +672,10 @@
             stats.append(
                 statLocal(numero(local.productos), 'Productos'),
                 statLocal(cantidad(local.stock), 'Stock'),
+                statLocal(numero(local.stockBajo), 'Stock bajo',
+                    numero(local.stockBajo) > 0),
+                statLocal(dineroCorto(local.cajaFisica), 'Caja física'),
+                statLocal(dineroCorto(local.cajaDigital), 'Caja digital'),
                 statLocal(dineroCorto(local.ventasPeriodo), 'Ventas 30d')
             );
 
@@ -605,8 +690,9 @@
         });
     }
 
-    function statLocal(valor, etiqueta) {
+    function statLocal(valor, etiqueta, peligro = false) {
         const bloque = document.createElement('div');
+        if (peligro) bloque.className = 'danger';
         const val = document.createElement('span');
         val.className = 'val';
         val.textContent = valor;
@@ -672,7 +758,19 @@
         ventas.forEach(venta => {
             const fila = document.createElement('tr');
             fila.appendChild(celdaTexto(fechaHora(venta.fecha)));
-            fila.appendChild(celdaTexto(venta.local || '—'));
+
+            const celdaLocal = document.createElement('td');
+            const nombreLocal = document.createElement('span');
+            nombreLocal.textContent = venta.local || '—';
+            celdaLocal.appendChild(nombreLocal);
+
+            if (venta.vendedor && venta.vendedor !== venta.local) {
+                const vendedor = document.createElement('div');
+                vendedor.className = 'code-cell';
+                vendedor.textContent = 'Vendió: ' + venta.vendedor;
+                celdaLocal.appendChild(vendedor);
+            }
+            fila.appendChild(celdaLocal);
 
             const celdaProductos = document.createElement('td');
             celdaProductos.className = 'venta-detalle';
@@ -685,6 +783,397 @@
             fila.appendChild(celdaTexto(dinero(venta.ganancia)));
             cuerpo.appendChild(fila);
         });
+    }
+
+    /* ---------------------------------------------------------
+       7c. Fiados
+       --------------------------------------------------------- */
+    const fiadosBusqueda = $('fiadosBusqueda');
+    const fiadosEstadoFiltro = $('fiadosEstadoFiltro');
+    const fiadosOrden = $('fiadosOrden');
+    const fiadoPagoModal = $('fiadoPagoModal');
+    const fiadoPagoClose = $('fiadoPagoClose');
+    const fiadoPagoCancelar = $('fiadoPagoCancelar');
+    const fiadoPagoConfirmar = $('fiadoPagoConfirmar');
+    const fiadoPagoMedio = $('fiadoPagoMedio');
+    const fiadoPagoMonto = $('fiadoPagoMonto');
+    const fiadoPagoResumen = $('fiadoPagoResumen');
+    const fiadoPagoAyuda = $('fiadoPagoAyuda');
+    const fiadoPagoMensaje = $('fiadoPagoMensaje');
+
+    let fiadosBusquedaTexto = '';
+    let fiadosOrdenActual = 'fecha-desc';
+    let fiadoPagoActual = null;
+
+    function mostrarMensajeFiadoEmpresa(texto, tipo = '') {
+        mensajeConfig($('fiadoMensaje'), texto, tipo);
+    }
+
+    function mostrarMensajePagoFiadoEmpresa(texto, tipo = 'error') {
+        mensajeConfig(fiadoPagoMensaje, texto, tipo);
+    }
+
+    function pintarOpcionesFiadosLocal() {
+        const select = $('fiadosLocal');
+        if (!select) return;
+
+        const actual = select.value;
+        select.innerHTML = '';
+        select.appendChild(new Option('Todos los locales', ''));
+
+        locales.forEach(local => {
+            select.appendChild(new Option(local.nombre, local.idEmpleado));
+        });
+
+        select.value = locales.some(
+            local => String(local.idEmpleado) === actual) ? actual : '';
+        fiadosLocal = select.value;
+    }
+
+    async function cargarFiadosEmpresa() {
+        if (!usuario) return;
+
+        try {
+            const params = new URLSearchParams();
+            if (fiadosLocal) params.set('idEmpleado', fiadosLocal);
+            const consulta = params.toString() ? '?' + params.toString() : '';
+
+            const datos = await Api.json(
+                `/api/fiados/${usuario.idUsuario}${consulta}`);
+
+            fiadosResumenEmpresa = datos.resumen || {};
+            fiadosEmpresa = datos.fiados || [];
+            pintarFiadosEmpresa();
+        } catch (error) {
+            console.error('Error al cargar los fiados:', error);
+            $('fiadosBody').innerHTML =
+                '<tr><td colspan="9" class="empty-row">No se pudieron cargar los fiados.</td></tr>';
+            mostrarMensajeFiadoEmpresa(
+                error.message || 'No se pudieron cargar los fiados.', 'error');
+        }
+    }
+
+    function compararFiadosEmpresa(a, b) {
+        if (fiadosOrdenActual === 'saldo-desc') {
+            return (numero(b.saldo)) - (numero(a.saldo));
+        }
+
+        if (fiadosOrdenActual === 'vence-asc') {
+            const fa = a.fechaVencimiento
+                ? new Date(a.fechaVencimiento).getTime()
+                : Number.POSITIVE_INFINITY;
+            const fb = b.fechaVencimiento
+                ? new Date(b.fechaVencimiento).getTime()
+                : Number.POSITIVE_INFINITY;
+
+            if (fa !== fb) return fa - fb;
+        }
+
+        if (fiadosOrdenActual === 'deudor') {
+            return String(a.deudorNombre || '')
+                .localeCompare(String(b.deudorNombre || ''), 'es');
+        }
+
+        return new Date(b.fecha || 0).getTime() - new Date(a.fecha || 0).getTime();
+    }
+
+    function pintarFiadosEmpresa() {
+        const resumen = fiadosResumenEmpresa || {};
+
+        $('statFiadosPendientes').textContent =
+            NUMERO.format(numero(resumen.pendientes));
+        $('statFiadosMontoPendiente').textContent =
+            dinero(resumen.montoPendiente);
+        $('statFiadosPagados').textContent =
+            NUMERO.format(numero(resumen.pagados));
+        $('statFiadosMontoPagado').textContent =
+            dinero(resumen.montoPagado);
+
+        const consulta = normalizar(fiadosBusquedaTexto);
+
+        const visibles = fiadosEmpresa.filter(fiado => {
+            const estado = String(fiado.estado || '').toUpperCase();
+
+            if (fiadosEstado && estado !== fiadosEstado) {
+                return false;
+            }
+
+            if (!consulta) return true;
+
+            return [fiado.deudorNombre, fiado.deudorDocumento,
+                fiado.deudorTelefono, fiado.local, fiado.vendedor]
+                .some(valor => normalizar(valor).includes(consulta));
+        }).sort(compararFiadosEmpresa);
+
+        const cuerpo = $('fiadosBody');
+        cuerpo.innerHTML = '';
+
+        if (!visibles.length) {
+            const fila = document.createElement('tr');
+            const celda = document.createElement('td');
+            celda.colSpan = 9;
+            celda.className = 'empty-row';
+            celda.textContent = consulta
+                ? 'No hay fiados que coincidan con la búsqueda.'
+                : (fiadosEstado === 'PAGADO'
+                    ? 'No hay fiados pagados todavía.'
+                    : (fiadosEstado === 'PENDIENTE'
+                        ? 'No hay fiados pendientes. ¡Todo al día!'
+                        : 'Todavía no hay fiados registrados.'));
+            fila.appendChild(celda);
+            cuerpo.appendChild(fila);
+        } else {
+            visibles.forEach(fiado => {
+                const fila = document.createElement('tr');
+                const total = numero(fiado.monto);
+                const pagado = numero(fiado.montoPagado);
+                const saldo = fiado.saldo != null
+                    ? numero(fiado.saldo)
+                    : total - pagado;
+
+                const celdaDeudor = document.createElement('td');
+                const nombre = document.createElement('strong');
+                nombre.textContent = fiado.deudorNombre || '—';
+                celdaDeudor.appendChild(nombre);
+
+                if (fiado.deudorDocumento) {
+                    const documento = document.createElement('div');
+                    documento.className = 'code-cell';
+                    documento.textContent = 'Doc: ' + fiado.deudorDocumento;
+                    celdaDeudor.appendChild(documento);
+                }
+                if (fiado.nota) {
+                    const nota = document.createElement('div');
+                    nota.className = 'code-cell';
+                    nota.textContent = fiado.nota;
+                    celdaDeudor.appendChild(nota);
+                }
+                fila.appendChild(celdaDeudor);
+
+                fila.appendChild(celdaTexto(fiado.deudorTelefono || '—'));
+
+                const celdaLocal = document.createElement('td');
+                const local = document.createElement('span');
+                local.textContent = fiado.local || '—';
+                celdaLocal.appendChild(local);
+
+                if (fiado.vendedor && fiado.vendedor !== fiado.local) {
+                    const vendio = document.createElement('div');
+                    vendio.className = 'code-cell';
+                    vendio.textContent = 'Vendió: ' + fiado.vendedor;
+                    celdaLocal.appendChild(vendio);
+                }
+                fila.appendChild(celdaLocal);
+
+                fila.appendChild(celdaTexto(fecha(fiado.fecha)));
+                fila.appendChild(celdaTexto(
+                    fiado.fechaVencimiento ? fecha(fiado.fechaVencimiento) : '—'));
+
+                const celdaMonto = document.createElement('td');
+                celdaMonto.textContent = dinero(total);
+                if (pagado > 0) {
+                    const abonado = document.createElement('div');
+                    abonado.className = 'code-cell';
+                    abonado.textContent = 'Abonado: ' + dinero(pagado);
+                    celdaMonto.appendChild(abonado);
+                }
+                fila.appendChild(celdaMonto);
+
+                const celdaSaldo = document.createElement('td');
+                celdaSaldo.textContent = dinero(saldo);
+                if (saldo > 0) {
+                    celdaSaldo.classList.add('texto-peligro');
+                }
+                fila.appendChild(celdaSaldo);
+
+                const celdaEstado = document.createElement('td');
+                const badge = document.createElement('span');
+                const pagadoCompleto = String(fiado.estado || '').toUpperCase() === 'PAGADO'
+                    || saldo <= 0;
+                badge.className = 'badge-pago ' + (pagadoCompleto ? 'pagado' : 'fiado');
+                badge.textContent = pagadoCompleto
+                    ? 'Pagado'
+                    : (pagado > 0 ? 'Abonando' : 'Pendiente');
+                celdaEstado.appendChild(badge);
+
+                if (pagadoCompleto && fiado.medioPago) {
+                    const medio = document.createElement('div');
+                    medio.className = 'code-cell';
+                    medio.textContent = String(fiado.medioPago).toUpperCase() === 'FISICO'
+                        ? 'Físico'
+                        : 'Digital';
+                    celdaEstado.appendChild(medio);
+                }
+                fila.appendChild(celdaEstado);
+
+                const celdaAccion = document.createElement('td');
+                if (!pagadoCompleto) {
+                    const boton = document.createElement('button');
+                    boton.type = 'button';
+                    boton.className = 'btn btn-primary btn-sm';
+                    boton.textContent = 'Cobrar';
+                    boton.addEventListener('click', () => abrirFiadoPagoEmpresa(fiado));
+                    celdaAccion.appendChild(boton);
+                } else {
+                    celdaAccion.textContent = '—';
+                }
+                fila.appendChild(celdaAccion);
+
+                cuerpo.appendChild(fila);
+            });
+        }
+
+        $('fiadosCount').textContent = NUMERO.format(visibles.length);
+    }
+
+    function abrirFiadoPagoEmpresa(fiado) {
+        if (!fiadoPagoModal) return;
+
+        fiadoPagoActual = fiado;
+
+        const total = numero(fiado.monto);
+        const pagado = numero(fiado.montoPagado);
+        const saldo = fiado.saldo != null
+            ? numero(fiado.saldo)
+            : total - pagado;
+
+        fiadoPagoResumen.textContent = `${fiado.deudorNombre || 'Sin nombre'} · `
+            + `${fiado.local || 'Local'} · Total ${dinero(total)}`
+            + ` · Abonado ${dinero(pagado)}`;
+
+        fiadoPagoMonto.min = '0.01';
+        fiadoPagoMonto.max = String(saldo);
+        fiadoPagoMonto.step = '0.01';
+        fiadoPagoMonto.value = saldo.toFixed(2);
+
+        fiadoPagoAyuda.textContent =
+            `Saldo pendiente: ${dinero(saldo)}. Puedes cobrar todo o un abono.`;
+
+        fiadoPagoMedio.value = 'FISICO';
+        mostrarMensajePagoFiadoEmpresa('');
+
+        fiadoPagoModal.classList.add('show');
+        fiadoPagoModal.setAttribute('aria-hidden', 'false');
+        setTimeout(() => fiadoPagoMonto.focus(), 80);
+    }
+
+    function cerrarFiadoPagoEmpresa() {
+        if (!fiadoPagoModal) return;
+
+        fiadoPagoModal.classList.remove('show');
+        fiadoPagoModal.setAttribute('aria-hidden', 'true');
+        fiadoPagoActual = null;
+    }
+
+    async function confirmarFiadoPagoEmpresa() {
+        if (!fiadoPagoActual) return;
+
+        const saldo = fiadoPagoActual.saldo != null
+            ? numero(fiadoPagoActual.saldo)
+            : numero(fiadoPagoActual.monto) - numero(fiadoPagoActual.montoPagado);
+        const monto = Number(fiadoPagoMonto.value);
+
+        if (!Number.isFinite(monto) || monto <= 0) {
+            mostrarMensajePagoFiadoEmpresa(
+                'El monto debe ser mayor a cero.', 'error');
+            fiadoPagoMonto.focus();
+            return;
+        }
+
+        if (monto - saldo > 0.001) {
+            mostrarMensajePagoFiadoEmpresa(
+                `El monto supera el saldo pendiente (${dinero(saldo)}).`, 'error');
+            fiadoPagoMonto.focus();
+            return;
+        }
+
+        const texto = fiadoPagoConfirmar.textContent;
+        fiadoPagoConfirmar.disabled = true;
+        fiadoPagoConfirmar.textContent = 'Cobrando...';
+
+        try {
+            const datos = await Api.json(
+                `/api/fiados/${fiadoPagoActual.idFiado}/pagar`,
+                {
+                    method: 'POST',
+                    body: {
+                        medioPago: fiadoPagoMedio.value,
+                        monto
+                    }
+                }
+            );
+
+            mostrarMensajeFiadoEmpresa(
+                `${datos.message || 'Cobro registrado'} · `
+                + `${fiadoPagoMedio.value === 'FISICO' ? 'Físico' : 'Digital'} `
+                + dinero(monto),
+                'success');
+
+            cerrarFiadoPagoEmpresa();
+            await cargarFiadosEmpresa();
+
+            // La caja del local cambió: se refrescan locales y tarjetas.
+            await cargarLocales();
+            pintarTablaLocales();
+            pintarCardsLocales();
+            pintarOpcionesFiadosLocal();
+
+        } catch (error) {
+            console.error('Error al cobrar el fiado:', error);
+            mostrarMensajePagoFiadoEmpresa(
+                error.message || 'No se pudo registrar el cobro.', 'error');
+        } finally {
+            fiadoPagoConfirmar.disabled = false;
+            fiadoPagoConfirmar.textContent = texto;
+        }
+    }
+
+    async function descargarFiadosPdfEmpresa() {
+        if (!usuario) return;
+
+        const boton = $('fiadosPdfBtn');
+        const texto = boton.textContent;
+        boton.disabled = true;
+        boton.textContent = 'Generando...';
+
+        try {
+            const params = new URLSearchParams();
+            if (fiadosEstado) params.set('estado', fiadosEstado);
+            if (fiadosLocal) params.set('idEmpleado', fiadosLocal);
+            const consulta = params.toString() ? '?' + params.toString() : '';
+
+            const { blob, respuesta } = await Api.archivo(
+                `/api/fiados/${usuario.idUsuario}/pdf${consulta}`);
+
+            if (!blob.size) {
+                throw new Error('El PDF llegó vacío');
+            }
+
+            const disposicion = respuesta.headers.get('Content-Disposition') || '';
+            const coincidencia = disposicion.match(/filename="?([^";]+)"?/i);
+            const archivo = coincidencia
+                ? coincidencia[1]
+                : `reporte-fiados-${fiadosEstado.toLowerCase() || 'todos'}.pdf`;
+
+            const url = URL.createObjectURL(blob);
+            const enlace = document.createElement('a');
+            enlace.href = url;
+            enlace.download = archivo;
+            document.body.appendChild(enlace);
+            enlace.click();
+            enlace.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+            mostrarMensajeFiadoEmpresa(
+                'Reporte de fiados descargado.', 'success');
+        } catch (error) {
+            console.error('Error al descargar el reporte de fiados:', error);
+            mostrarMensajeFiadoEmpresa(
+                error.message || 'No se pudo descargar el reporte.', 'error');
+        } finally {
+            boton.disabled = false;
+            boton.textContent = texto;
+        }
     }
 
     /* ---------------------------------------------------------
@@ -732,12 +1221,15 @@
     }
 
     function pintarStatsModal(local) {
+        const bajo = numero(local.stockBajo);
+
         $('localModalStats').innerHTML =
             '<div class="local-modal-stat"><strong>' + NUMERO.format(numero(local.productos))
             + '</strong><span>Productos</span></div>'
             + '<div class="local-modal-stat"><strong>' + cantidad(local.stock)
             + '</strong><span>Stock total</span></div>'
-            + '<div class="local-modal-stat"><strong>' + NUMERO.format(numero(local.stockBajo))
+            + '<div class="local-modal-stat' + (bajo > 0 ? ' danger' : '') + '"><strong>'
+            + NUMERO.format(bajo)
             + '</strong><span>Stock bajo</span></div>'
             + '<div class="local-modal-stat"><strong>' + dinero(local.ventasPeriodo)
             + '</strong><span>Ventas 30 días</span></div>';
@@ -934,6 +1426,7 @@
         await Promise.allSettled([cargarLocales(), cargarVentas()]);
 
         pintarOpcionesVentasLocal();
+        pintarOpcionesFiadosLocal();
         await cargarVentasEmpresa();
 
         pintarResumen();

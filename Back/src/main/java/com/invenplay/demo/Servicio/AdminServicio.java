@@ -62,7 +62,8 @@ public class AdminServicio {
 
     /**
      * Empresas a las que se puede asociar un empleado, con cuántos
-     * empleados tiene cada una. Un empleado pertenece a una sola empresa.
+     * empleados tiene cada una (los vendedores no cuentan aquí). Un
+     * empleado pertenece a una sola empresa.
      */
     @Transactional(readOnly = true)
     public List<EmpresaAdminDto> listarEmpresas() {
@@ -80,8 +81,9 @@ public class AdminServicio {
                         usuario.getEstado() != null
                                 ? usuario.getEstado().getNombre()
                                 : null,
-                        repositorioUsuario.countByEmpresa_IdUsuario(
-                                usuario.getIdUsuario())))
+                        repositorioUsuario
+                                .countByEmpresa_IdUsuarioAndRol_NombreIgnoreCase(
+                                        usuario.getIdUsuario(), "Empleado")))
                 .toList();
     }
 
@@ -148,20 +150,27 @@ public class AdminServicio {
         usuario.setRol(rol);
         usuario.setEstado(obtenerEstadoUsuario(nombreEstado));
 
-        if (esRolEmpleado(rol)) {
-            // El empleado no tiene NIT ni suscripción propios: ambos se
-            // heredan de la empresa a la que queda asociado.
+        if (esRolEmpleado(rol) || esRolVendedor(rol)) {
+            // Ni el empleado ni el vendedor tienen NIT o suscripción propios:
+            // ambos se heredan de la empresa. El vendedor además depende de
+            // un empleado concreto, dueño del inventario que puede vender.
+            Usuario empresa = obtenerEmpresaEmpleado(solicitud.getIdEmpresa(), null);
+            usuario.setEmpresa(empresa);
             usuario.setNit(null);
-            usuario.setEmpresa(obtenerEmpresaEmpleado(solicitud.getIdEmpresa(), null));
             usuario.setFechaFinSuscripcion(null);
+            usuario.setEmpleado(esRolVendedor(rol)
+                    ? obtenerEmpleadoDelVendedor(
+                            solicitud.getIdEmpleado(), empresa, null)
+                    : null);
         } else {
+            usuario.setEmpresa(null);
+            usuario.setEmpleado(null);
             String nit = exigirTexto(solicitud.getNit(), "El NIT es obligatorio");
             if (nit.length() > 20) {
                 throw new IllegalArgumentException("El NIT no puede superar 20 caracteres");
             }
             validarNitDisponible(nit, null);
             usuario.setNit(nit);
-            usuario.setEmpresa(null);
 
             int dias = solicitud.getDiasSuscripcion() != null
                     ? solicitud.getDiasSuscripcion()
@@ -241,19 +250,35 @@ public class AdminServicio {
         validarCambioAdministrador(usuario, rolAnterior, estadoAnterior,
                 rol, estadoNuevo, idAdminActual);
         validarEmpresaConEmpleados(usuario, rolAnterior, rol);
+        validarEmpleadoConVendedores(usuario, rolAnterior, rol);
 
-        if (esRolEmpleado(rol)) {
+        if (esRolEmpleado(rol) || esRolVendedor(rol)) {
             Integer idEmpresa = solicitud.getIdEmpresa() != null
                     ? solicitud.getIdEmpresa()
                     : (usuario.getEmpresa() != null
                             ? usuario.getEmpresa().getIdUsuario()
                             : null);
 
-            usuario.setEmpresa(obtenerEmpresaEmpleado(idEmpresa, idUsuario));
+            Usuario empresa = obtenerEmpresaEmpleado(idEmpresa, idUsuario);
+            usuario.setEmpresa(empresa);
             usuario.setNit(null);
             usuario.setFechaFinSuscripcion(null);
+
+            if (esRolVendedor(rol)) {
+                Integer idJefe = solicitud.getIdEmpleado() != null
+                        ? solicitud.getIdEmpleado()
+                        : (usuario.getEmpleado() != null
+                                ? usuario.getEmpleado().getIdUsuario()
+                                : null);
+
+                usuario.setEmpleado(obtenerEmpleadoDelVendedor(
+                        idJefe, empresa, idUsuario));
+            } else {
+                usuario.setEmpleado(null);
+            }
         } else {
             usuario.setEmpresa(null);
+            usuario.setEmpleado(null);
 
             if (solicitud.getNit() != null) {
                 String nit = exigirTexto(solicitud.getNit(), "El NIT no puede estar vacío");
@@ -287,19 +312,30 @@ public class AdminServicio {
         validarCambioAdministrador(usuario, rolAnterior, estadoAnterior,
                 nuevoRol, estadoAnterior, idAdminActual);
         validarEmpresaConEmpleados(usuario, rolAnterior, nuevoRol);
+        validarEmpleadoConVendedores(usuario, rolAnterior, nuevoRol);
 
-        if (esRolEmpleado(nuevoRol)) {
+        if (esRolEmpleado(nuevoRol) || esRolVendedor(nuevoRol)) {
             if (usuario.getEmpresa() == null) {
                 throw new IllegalArgumentException(
-                        "Asigna la empresa del empleado desde la edición del usuario");
+                        "Asigna la empresa del local desde la edición del usuario");
             }
             usuario.setNit(null);
+
+            if (esRolVendedor(nuevoRol)) {
+                if (usuario.getEmpleado() == null) {
+                    throw new IllegalArgumentException(
+                            "Edita el usuario para asignar el empleado del que depende el vendedor");
+                }
+            } else {
+                usuario.setEmpleado(null);
+            }
         } else {
             if (usuario.getNit() == null) {
                 throw new IllegalArgumentException(
                         "La cuenta necesita un NIT. Edita el usuario para asignarlo");
             }
             usuario.setEmpresa(null);
+            usuario.setEmpleado(null);
         }
 
         usuario.setRol(nuevoRol);
@@ -347,7 +383,7 @@ public class AdminServicio {
 
         if (usuario.getEmpresa() != null) {
             throw new IllegalArgumentException(
-                    "La suscripción del empleado se gestiona desde su empresa");
+                    "La suscripción del local se gestiona desde su empresa");
         }
 
         OffsetDateTime ahora = OffsetDateTime.now();
@@ -382,6 +418,11 @@ public class AdminServicio {
                 && contarAdministradoresActivos() <= 1) {
             throw new IllegalArgumentException(
                     "Debe quedar al menos un administrador activo");
+        }
+
+        if (repositorioUsuario.countByEmpleado_IdUsuario(idUsuario) > 0) {
+            throw new IllegalArgumentException(
+                    "El empleado tiene vendedores asociados. Reasígnalos o elimínalos antes de borrarlo");
         }
 
         if (repositorioUsuario.countByEmpresa_IdUsuario(idUsuario) > 0) {
@@ -422,8 +463,17 @@ public class AdminServicio {
                 .orElseThrow(() -> new IllegalArgumentException("El rol indicado no existe"));
     }
 
+    /**
+     * Empleado y vendedor son cuentas de local: viven dentro de una empresa y
+     * cuelgan de la misma columna {@code usuarios.id_empresa}. El vendedor
+     * además depende de un empleado.
+     */
     private boolean esRolEmpleado(Rol rol) {
         return rol != null && "Empleado".equalsIgnoreCase(rol.getNombre());
+    }
+
+    private boolean esRolVendedor(Rol rol) {
+        return rol != null && "Vendedor".equalsIgnoreCase(rol.getNombre());
     }
 
     private boolean esRolAdministrador(Rol rol) {
@@ -510,13 +560,14 @@ public class AdminServicio {
     }
 
     /**
-     * Valida y devuelve la empresa a la que se asociará un empleado. Solo se
-     * permiten cuentas con rol Empresa para evitar cadenas de empleados.
+     * Valida y devuelve la empresa a la que se asociará un empleado o un
+     * vendedor. Solo se permiten cuentas con rol Empresa para evitar cadenas
+     * de locales.
      */
     private Usuario obtenerEmpresaEmpleado(Integer idEmpresa, Integer idUsuarioActual) {
         if (idEmpresa == null) {
             throw new IllegalArgumentException(
-                    "Selecciona la empresa a la que pertenece el empleado");
+                    "Selecciona la empresa a la que pertenece el empleado o vendedor");
         }
         if (idUsuarioActual != null && idEmpresa.equals(idUsuarioActual)) {
             throw new IllegalArgumentException("Un usuario no puede ser su propia empresa");
@@ -529,7 +580,7 @@ public class AdminServicio {
         if (empresa.getRol() == null
                 || !"Empresa".equalsIgnoreCase(empresa.getRol().getNombre())) {
             throw new IllegalArgumentException(
-                    "Solo se puede asociar el empleado a una cuenta con rol Empresa");
+                    "Solo se puede asociar el empleado o vendedor a una cuenta con rol Empresa");
         }
         if (empresa.getEmpresa() != null) {
             throw new IllegalArgumentException(
@@ -595,5 +646,60 @@ public class AdminServicio {
             return null;
         }
         return valor.trim();
+    }
+
+    /**
+     * Un empleado que tiene vendedores no puede cambiar de rol sin
+     * reasignarlos o eliminarlos antes. La jerarquía es
+     * Empresa -> Empleado -> Vendedor.
+     */
+    private void validarEmpleadoConVendedores(Usuario usuario,
+                                              Rol rolAnterior,
+                                              Rol rolNuevo) {
+
+        if (esRolEmpleado(rolAnterior)
+                && !esRolEmpleado(rolNuevo)
+                && repositorioUsuario.countByEmpleado_IdUsuario(
+                        usuario.getIdUsuario()) > 0) {
+            throw new IllegalArgumentException(
+                    "El empleado tiene vendedores asociados. Reasígnalos o elimínalos antes de cambiar su rol");
+        }
+    }
+
+    /**
+     * Valida y devuelve el empleado del que dependerá un vendedor. Debe ser
+     * un empleado de la misma empresa.
+     */
+    private Usuario obtenerEmpleadoDelVendedor(Integer idEmpleado,
+                                               Usuario empresa,
+                                               Integer idUsuarioActual) {
+
+        if (idEmpleado == null) {
+            throw new IllegalArgumentException(
+                    "Selecciona el empleado del que depende el vendedor");
+        }
+        if (idUsuarioActual != null && idEmpleado.equals(idUsuarioActual)) {
+            throw new IllegalArgumentException(
+                    "Un vendedor no puede depender de sí mismo");
+        }
+
+        Usuario empleado = repositorioUsuario.findByIdUsuario(idEmpleado)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "El empleado seleccionado no existe"));
+
+        if (empleado.getRol() == null
+                || !"Empleado".equalsIgnoreCase(empleado.getRol().getNombre())) {
+            throw new IllegalArgumentException(
+                    "Solo se puede asociar un vendedor a una cuenta con rol Empleado");
+        }
+
+        if (empleado.getEmpresa() == null
+                || !empleado.getEmpresa().getIdUsuario()
+                        .equals(empresa.getIdUsuario())) {
+            throw new IllegalArgumentException(
+                    "El empleado seleccionado no pertenece a la empresa indicada");
+        }
+
+        return empleado;
     }
 }

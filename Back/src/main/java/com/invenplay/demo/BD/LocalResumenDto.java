@@ -14,6 +14,8 @@ public record LocalResumenDto(
         long productos,
         BigDecimal stock,
         long stockBajo,
+        BigDecimal cajaFisica,
+        BigDecimal cajaDigital,
         BigDecimal ventasPeriodo,
         long ventasCantidad,
         BigDecimal ventasHoy,

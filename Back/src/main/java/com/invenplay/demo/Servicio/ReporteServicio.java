@@ -54,9 +54,20 @@ public class ReporteServicio {
      */
     @Transactional(readOnly = true)
     public ReporteVentasDto generar(Integer idEmpresa, Integer idLocal, Integer diasSolicitados) {
+        return generar(idEmpresa, idLocal, null, diasSolicitados);
+    }
+
+    /**
+     * Reporte acotado a un local o a un vendedor concreto. El local incluye
+     * las ventas de todos sus vendedores; el vendedor solo las suyas.
+     */
+    @Transactional(readOnly = true)
+    public ReporteVentasDto generar(Integer idEmpresa, Integer idLocal,
+                                    Integer idVendedor, Integer diasSolicitados) {
 
         int dias = normalizarDias(diasSolicitados);
         int local = idLocal != null ? idLocal : TODAS_LAS_VENTAS;
+        int vendedor = idVendedor != null ? idVendedor : TODAS_LAS_VENTAS;
 
         ZoneId zona = zonaNegocio.zona();
         LocalDate hoy = zonaNegocio.hoy();
@@ -66,7 +77,7 @@ public class ReporteServicio {
         OffsetDateTime fin = zonaNegocio.inicioDelDia(hoy.plusDays(1));
 
         List<Venta> ventas = repositorioVenta
-                .buscarEntre(idEmpresa, local, inicio, fin);
+                .buscarEntre(idEmpresa, local, vendedor, inicio, fin);
 
         // Serie diaria completa, incluidos los días sin movimiento.
         Map<LocalDate, VentaDiaDto> porDia = new LinkedHashMap<>();
@@ -99,7 +110,7 @@ public class ReporteServicio {
         }
 
         List<VentaDetalle> detalles = repositorioVenta
-                .buscarDetallesEntre(idEmpresa, local, inicio, fin);
+                .buscarDetallesEntre(idEmpresa, local, vendedor, inicio, fin);
 
         BigDecimal unidadesPeriodo = BigDecimal.ZERO;
         BigDecimal costoPeriodo = BigDecimal.ZERO;
@@ -178,9 +189,11 @@ public class ReporteServicio {
         resumen.setIngresosHoy(diaHoy != null
                 ? diaHoy.getIngresos().setScale(2, RoundingMode.HALF_UP)
                 : BigDecimal.ZERO);
-        resumen.setVentasTotales(repositorioVenta.contarTotal(idEmpresa, local));
+        resumen.setVentasTotales(
+                repositorioVenta.contarTotal(idEmpresa, local, vendedor));
         resumen.setIngresosTotales(
-                repositorioVenta.sumarTotal(idEmpresa, local).setScale(2, RoundingMode.HALF_UP));
+                repositorioVenta.sumarTotal(idEmpresa, local, vendedor)
+                        .setScale(2, RoundingMode.HALF_UP));
 
         return new ReporteVentasDto(
                 resumen,

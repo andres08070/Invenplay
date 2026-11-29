@@ -15,7 +15,8 @@ public class Usuario {
     @Column(name = "nombre_empresa", nullable = false, length = 120)
     private String nombreEmpresa;
 
-    // Las cuentas de empleado no tienen NIT propio: usan el de su empresa.
+    // Las cuentas de empleado y vendedor no tienen NIT propio: usan el de
+    // su empresa.
     @Column(name = "nit", unique = true, length = 20)
     private String nit;
 
@@ -39,11 +40,17 @@ public class Usuario {
     @JoinColumn(name = "id_estado", nullable = false)
     private Estado estado;
 
-    // Empresa a la que pertenece un empleado. Es NULL para empresas,
-    // administradores y para cualquier cuenta sin empresa asociada.
+    // Empresa a la que pertenece un empleado o vendedor. Es NULL para
+    // empresas, administradores y para cualquier cuenta sin empresa asociada.
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_empresa")
     private Usuario empresa;
+
+    // Empleado (local) del que depende un vendedor. Es NULL para el resto de
+    // cuentas. La jerarquia es Empresa -> Empleado -> Vendedor.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_empleado")
+    private Usuario empleado;
 
     // La BD la llena con DEFAULT NOW()
     @Column(name = "fecha_registro", insertable = false, updatable = false)
@@ -133,6 +140,14 @@ public class Usuario {
 
     public void setEmpresa(Usuario empresa) {
         this.empresa = empresa;
+    }
+
+    public Usuario getEmpleado() {
+        return empleado;
+    }
+
+    public void setEmpleado(Usuario empleado) {
+        this.empleado = empleado;
     }
 
     public OffsetDateTime getFechaRegistro() {

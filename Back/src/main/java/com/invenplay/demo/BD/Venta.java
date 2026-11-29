@@ -33,16 +33,34 @@ public class Venta {
     private Usuario usuario;
 
     /**
-     * Local (empleado) que registró la venta. Es NULL en las ventas
-     * históricas anteriores a esta separación: en esas ventas el vendedor
-     * quedó guardado en {@link #usuario} y se sigue leyendo de ahí.
+     * Local (empleado) dueño del inventario del que salió la venta. Es NULL
+     * en las ventas históricas anteriores a esta separación: en esas ventas
+     * el vendedor quedó guardado en {@link #usuario} y se sigue leyendo de
+     * ahí. Para una venta hecha por un vendedor, este campo es el empleado
+     * del que depende.
      */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_empleado")
     private Usuario empleado;
 
+    /**
+     * Cuenta que registró la venta: el propio empleado o uno de sus
+     * vendedores. NULL en las ventas históricas.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_vendedor")
+    private Usuario vendedor;
+
     @Column(name = "total", nullable = false, precision = 14, scale = 2)
     private BigDecimal total = BigDecimal.ZERO;
+
+    /** EFECTIVO, DIGITAL o FIADO. NULL en ventas históricas. */
+    @Column(name = "metodo_pago", length = 10)
+    private String metodoPago;
+
+    /** PAGADA o PENDIENTE (fiado). */
+    @Column(name = "estado_pago", nullable = false, length = 12)
+    private String estadoPago = "PAGADA";
 
     @Column(name = "fecha", nullable = false)
     private OffsetDateTime fecha;
@@ -78,13 +96,24 @@ public class Venta {
         this.empleado = empleado;
     }
 
-    /**
-     * Local que realizó la venta. En las ventas históricas, anteriores a la
-     * separación empresa/empleado, el vendedor se guardó como dueño
-     * ({@link #usuario}); por eso se devuelve ese usuario cuando no hay
-     * empleado. Devuelve {@code null} si no se puede identificar.
-     */
     public Usuario getVendedor() {
+        return vendedor;
+    }
+
+    public void setVendedor(Usuario vendedor) {
+        this.vendedor = vendedor;
+    }
+
+    /**
+     * Cuenta que se muestra como vendedora de la venta. Para las ventas
+     * nuevas es {@link #vendedor} (el empleado o su vendedor); en las
+     * históricas sin ese dato se usa el local y, si tampoco hay, el dueño
+     * antiguo guardado en {@link #usuario}.
+     */
+    public Usuario getVendedorEfectivo() {
+        if (vendedor != null) {
+            return vendedor;
+        }
         if (empleado != null) {
             return empleado;
         }
@@ -97,6 +126,22 @@ public class Venta {
 
     public void setTotal(BigDecimal total) {
         this.total = total;
+    }
+
+    public String getMetodoPago() {
+        return metodoPago;
+    }
+
+    public void setMetodoPago(String metodoPago) {
+        this.metodoPago = metodoPago;
+    }
+
+    public String getEstadoPago() {
+        return estadoPago;
+    }
+
+    public void setEstadoPago(String estadoPago) {
+        this.estadoPago = estadoPago;
     }
 
     public OffsetDateTime getFecha() {

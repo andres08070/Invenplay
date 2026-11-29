@@ -12,6 +12,7 @@ public record VentaEmpresaDto(
         OffsetDateTime fecha,
         Integer idEmpleado,
         String local,
+        String vendedor,
         BigDecimal total,
         BigDecimal ganancia,
         List<VentaDetalleDto> detalles

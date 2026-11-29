@@ -45,7 +45,7 @@ Las páginas **no se publican como archivos sueltos**. El build de `Back/` copia
 |---|---|
 | `/` | Público (login). Si ya hay sesión, redirige al panel |
 | `/contacto`, `/terminos`, `/privacidad`, `/cookies` | Público |
-| `/dashboard` | Sesión con rol `Empleado` o `Administrador` |
+| `/dashboard` | Sesión con rol `Empleado` o `Vendedor` |
 | `/empresa` | Sesión con rol `Empresa` |
 | `/administracion` | Sesión con rol `Administrador` |
 
@@ -69,7 +69,72 @@ Un empleado es una cuenta con rol `Empleado` asociada a **una sola** empresa (co
 - En el panel operativo, el empleado ve en la cabecera el nombre de la empresa a la que pertenece (además de los ajustes).
 - El inventario del panel operativo es el de **su local**: puede buscarlo por nombre, código o categoría, ordenarlo por mayor o menor stock y filtrar stock bajo, agotados o disponibles.
 - Cada producto tiene botones **Restar** y **Eliminar**. Antes de ejecutar el cambio se pide el **motivo** (mínimo 5 caracteres) y queda registrado en `movimientos_inventario` con fecha, local, producto, tipo y cantidad.
+- Un empleado puede tener **varios vendedores**. El empleado ve en su historial y reportes las ventas de todos ellos; un vendedor solo ve las suyas.
+- El empleado maneja la **caja física y digital** de su local y puede cobrar los fiados. Sus vendedores venden contra esa misma caja.
+- Un empleado con vendedores asociados no puede cambiar de rol ni eliminarse hasta reasignarlos o eliminarlos.
 - La cuenta de empresa ya **no vende ni guarda productos**: solo consulta el panel de locales.
+
+## Vendedores
+
+La jerarquía de cuentas es **Empresa → Empleado (local) → Vendedor**:
+
+- Una empresa puede tener **varios empleados**.
+- Un empleado pertenece a **una sola empresa** (`usuarios.id_empresa`).
+- Un empleado puede tener **varios vendedores**.
+- Un vendedor pertenece a **un solo empleado** (`usuarios.id_empleado`) y hereda de él la empresa, el NIT y la suscripción.
+
+Un vendedor se crea y edita desde `Dashboard-admin.html` eligiendo **Empresa** y **Empleado** (el formulario muestra los dos campos y oculta el NIT). No puede quedar sin empleado.
+
+Qué puede hacer un vendedor:
+
+- **Vender** los productos del inventario de **su empleado** (no los de otro local de la empresa).
+- Consultar **sus propios reportes** y su historial de ventas.
+- **No puede** crear productos, reponer stock, restar unidades ni eliminar productos. El servidor rechaza `POST /api/inventario/**` con `403` (código `ACCESO_DENEGADO`); el controlador devuelve además `SOLO_VENTAS` como segunda barrera.
+
+Cómo se registran los datos:
+
+- `inventario.id_empleado` sigue siendo el **local dueño del inventario** (el empleado).
+- `ventas.id_empleado` es el **local** (empleado) dentro del cual cuenta la venta.
+- `ventas.id_vendedor` es la **cuenta que vendió**: el empleado o uno de sus vendedores.
+- Así, el empleado ve en su historial y reportes **sus ventas y las de sus vendedores**, el vendedor solo las suyas y la empresa todas. En el panel de empresa las ventas de los vendedores se suman al local de su empleado.
+- Las ventas y los fiados de los vendedores entran a la **caja del empleado** del que dependen. El vendedor ve sus propios fiados pero **no puede cobrarlos** ni mover la caja.
+
+El rol se agrega con `deploy/migraciones-produccion/07-rol-vendedor.sql` y la jerarquía con `deploy/migraciones-produccion/08-jerarquia-vendedor.sql` (ambos idempotentes). Sin el segundo script los vendedores no tienen empleado asignado y no pueden iniciar sesión.
+
+## Administrador
+
+La cuenta de administrador **no usa el dashboard operativo**: no tiene ventas ni inventario. Al iniciar sesión entra directamente a `/administracion`, donde gestiona usuarios, empresas, roles, estados y suscripciones. `GET /dashboard` responde con una redirección a `/administracion` y el enlace “Volver al dashboard” ya no existe en su panel.
+
+## Caja de los locales
+
+Cada local (empleado) tiene una **caja separada en dinero físico y digital**:
+
+- Al registrar una venta se elige la forma de pago: **Efectivo** (entra a la caja física), **Digital** (caja digital) o **Fiar**.
+- El pago de un fiado entra a la caja física o digital según cómo se cobre.
+- El empleado puede registrar **ingresos** o **retiros** manuales con una descripción; el saldo es la suma de los movimientos.
+- Un **retiro nunca puede superar el saldo disponible del medio elegido** (físico o digital). La caja no puede quedar en negativo; el formulario muestra el disponible y el servidor rechaza el retiro aunque se intente por API.
+- El vendedor no tiene caja propia: sus ventas entran a la caja del empleado del que depende. Solo el empleado puede mover la caja de su local.
+- La empresa ve la **caja física y digital de cada local** en el resumen por local y en sus tarjetas.
+
+Endpoints: `GET /api/caja/{empresa}` (empleado: la suya; empresa: `?idEmpleado=`) y `POST /api/caja/movimiento` (solo empleado).
+
+## Fiados
+
+En **Ventas** se puede elegir **Fiar**: la venta descuenta el inventario pero no entra a la caja. Se piden los datos de quien pide el fiado:
+
+- Nombre del deudor (obligatorio), documento, teléfono, nota y fecha límite de pago.
+- La venta queda en estado `PENDIENTE` y se crea una deuda en `fiados`.
+- El **empleado** ve los fiados de su local (incluidos los de sus vendedores); el **vendedor** solo los que él registró.
+- La **empresa** tiene su propio apartado de **Fiados** con búsqueda, filtros por local/estado y orden, y puede **cobrar** la deuda desde el botón de cada fila.
+- El cobro abre una ventana donde se elige **por dónde paga** (físico o digital) y **cuánto paga**. Se puede cobrar todo o un **abono parcial**; el fiado muestra el abonado y el saldo pendiente.
+- Al completar el saldo, el fiado pasa a `PAGADO`, la venta a `PAGADA` y cada abono entra a la caja del local en el medio elegido.
+- La empresa puede descargar un **reporte PDF de fiados** (`GET /api/fiados/{empresa}/pdf`) filtrado por local y estado. El empleado también puede generarlo desde su panel.
+
+El rol `Vendedor` no puede cobrar fiados: solo vender y consultar los suyos.
+
+## Reporte de ventas
+
+Al cambiar entre 7, 30 y 90 días el reporte se actualiza con una transición corta en lugar de repintar todo de golpe. Así se evita el “pantallazo” que mostraba el cambio de cifras y gráficas frente al cliente.
 
 ## Inicio de sesión
 
@@ -79,7 +144,7 @@ Una cuenta puede tener **varias sesiones abiertas a la vez** (varios dispositivo
 
 **Volver atrás cierra la sesión:** si en una página privada se usa el botón “atrás” del navegador, la aplicación cierra la sesión en el servidor y vuelve al login. Lo mismo ocurre si el navegador restaura la página desde su caché (atrás/adelante).
 
-**Cierre por inactividad del dashboard:** mientras una página privada está visible envía un latido cada 10 segundos (`POST /api/auth/latido`). Si el dashboard deja de estar activo (pestaña cerrada, en segundo plano o fuera de la aplicación) durante **30 segundos**, la sesión se cierra y hay que volver a entrar. Mientras el dashboard está abierto y visible, el latido mantiene la sesión viva; el servidor tiene **5 minutos** de respaldo.
+**Cierre por inactividad del dashboard:** mientras una página privada está visible envía un latido cada 10 segundos (`POST /api/auth/latido`). Si el dashboard deja de estar activo (pestaña cerrada, en segundo plano o fuera de la aplicación) durante **5 minutos**, la sesión se cierra y hay que volver a entrar. Mientras el dashboard está abierto y visible, el latido mantiene la sesión viva; el servidor también tiene **5 minutos** de respaldo.
 
 El registro se apoya en el `SessionRegistry` de Spring Security y se limpia al cerrar sesión o al caducar.
 
@@ -96,10 +161,11 @@ El registro se apoya en el `SessionRegistry` de Spring Security y se limpia al c
 Es un panel **solo de consulta**: la empresa no vende, no registra productos y no ve un inventario mezclado. Trabaja por **locales** (sus empleados):
 
 - **Dashboard**: número de locales, productos y stock bajo en total, ventas de los últimos 30 días, **ganancia neta** y una **gráfica de ventas por local** para ver cuál vendió más. La cabecera muestra el **tiempo restante de la suscripción**.
-- **Resumen por local**: una fila por local con productos, stock, stock bajo, ventas de 30 días y **ganancia de 30 días**; el botón **Ver inventario** abre el inventario de ese local.
+- **Resumen por local**: una fila por local con productos, stock, stock bajo, **caja física**, **caja digital**, ventas de 30 días y **ganancia de 30 días**; el botón **Ver inventario** abre el inventario de ese local.
+- **Fiados**: deudas de todos los locales, con filtros por local y estado, cobro en físico/digital y **reporte PDF** aparte.
 - **Locales**: tarjetas por empleado con su inventario y sus ventas; el inventario de cada local se consulta en un modal con búsqueda.
-- **Ventas**: todas las ventas de los locales (o de uno concreto), con filtros de 7/30/90 días y por local, total vendido, **ganancia neta**, cantidad de ventas, ticket promedio y la ganancia de cada venta. Endpoint `GET /api/empresa/ventas`.
-- **Configuración**: nombre y correo (se guardan en `/api/auth/perfil`), cambio de contraseña, estado de la suscripción y **temas de color** (clásico, océano, bosque, atardecer y lavanda).
+- **Ventas**: todas las ventas de los locales (o de uno concreto), con filtros de 7/30/90 días y por local, total vendido, **ganancia neta**, cantidad de ventas, ticket promedio y la ganancia de cada venta. Endpoint `GET /api/empresa/ventas`. Si la venta la hizo un vendedor, la fila muestra el local y “Vendió: …”.
+- **Configuración**: nombre y correo (se guardan en `/api/auth/perfil`), cambio de contraseña, estado de la suscripción y **temas de color**: clásico, océano, bosque, atardecer, lavanda y los temas planos **Claro**, **Grafito** y **Menta** (sin degradados).
 
 Endpoints nuevos, siempre acotados a la empresa de la sesión:
 
@@ -168,6 +234,16 @@ Importante:
 - Si la base es anterior al inventario por local, aplica `deploy/migracion-inventario-locales.sql`: agrega `inventario.id_empleado`, cambia las restricciones de unicidad a `(empresa, local, código)` y asigna los productos existentes al primer empleado de cada empresa.
 - Si la base es anterior a los ajustes de inventario, aplica `deploy/migracion-inventario-movimientos.sql` para crear `movimientos_inventario` (motivo, tipo, cantidad y fecha de cada resta o eliminación).
 - Si la base del servidor no coincide con la de desarrollo (le falta `ventas.id_empleado`, `movimientos_inventario` o las FK están en `RESTRICT`), aplica `deploy/migraciones-produccion/06-alinear-esquema-local.sql`. Agrega la columna del local en `ventas` y deja el esquema idéntico al que usan las entidades.
+- Para habilitar el rol `Vendedor`, aplica `deploy/migraciones-produccion/07-rol-vendedor.sql`. Es idempotente y solo agrega la fila del rol al catálogo; no modifica usuarios existentes.
+- Para la jerarquía Empresa → Empleado → Vendedor, aplica `deploy/migraciones-produccion/08-jerarquia-vendedor.sql`. Agrega `usuarios.id_empleado` y `ventas.id_vendedor`, asigna un empleado a los vendedores existentes y reubica sus ventas dentro de ese local. Es idempotente.
+- Para la caja y los fiados, aplica `deploy/migraciones-produccion/09-caja-fiados.sql`. Agrega `ventas.metodo_pago`, `ventas.estado_pago`, la tabla `caja_movimientos` y la tabla `fiados`. Es idempotente.
+- Para permitir abonos parciales en los fiados, aplica `deploy/migraciones-produccion/10-fiados-abonos.sql`. Agrega `fiados.monto_pagado` y completa los fiados que ya estaban pagados. Es idempotente.
+
+## Temas y advertencias
+
+- Los temas se guardan en la cookie `invenplay_tema` y los aplica un script en el `<head>` antes de pintar, para evitar el destello. Están disponibles en los tres paneles.
+- Los temas **Claro**, **Grafito** y **Menta** son planos: el sidebar, los botones, el welcome y las gráficas usan un color sólido, sin degradados, y el fondo del panel es liso.
+- El **stock bajo** se marca en rojo intenso fijo (`--color-danger`, `#c70039`) en **todo** lo relacionado: celda de stock de la tabla, badge **Agotado**, tarjeta e icono de *Stock bajo* (que se enciende cuando el contador es mayor a 0), datos de stock bajo por local, modal del local y mensajes de error. Ese rojo **no cambia con el tema**.
 
 ## Antes de publicar en producción
 

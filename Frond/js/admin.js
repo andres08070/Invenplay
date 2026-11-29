@@ -48,6 +48,8 @@ const userNit = document.getElementById('userNit');
 const userNitField = document.getElementById('userNitField');
 const userEmpresaField = document.getElementById('userEmpresaField');
 const userEmpresa = document.getElementById('userEmpresa');
+const userEmpleadoField = document.getElementById('userEmpleadoField');
+const userEmpleado = document.getElementById('userEmpleado');
 const userCorreo = document.getElementById('userCorreo');
 const userContrasena = document.getElementById('userContrasena');
 const userTelefono = document.getElementById('userTelefono');
@@ -97,13 +99,19 @@ let usuarioEditando = null;
 let usuarioSuscripcion = null;
 
 const TEMA_COOKIE = 'invenplay_tema';
-const TEMAS_DISPONIBLES = ['clasico', 'oceano', 'bosque', 'atardecer', 'lavanda'];
+const TEMAS_DISPONIBLES = [
+    'clasico', 'oceano', 'bosque', 'atardecer', 'lavanda',
+    'claro', 'grafito', 'menta'
+];
 const NOMBRES_TEMAS = {
     clasico: 'Clásico',
     oceano: 'Océano',
     bosque: 'Bosque',
     atardecer: 'Atardecer',
-    lavanda: 'Lavanda'
+    lavanda: 'Lavanda',
+    claro: 'Claro',
+    grafito: 'Grafito',
+    menta: 'Menta'
 };
 
 /* -------------------------------------------------------------
@@ -201,8 +209,15 @@ function claseRol(rol) {
     switch (normalizar(rol)) {
         case 'administrador': return 'admin';
         case 'empleado': return 'empleado';
+        case 'vendedor': return 'vendedor';
         default: return 'empresa';
     }
+}
+
+// Empleado y vendedor son cuentas de local: se asocian a una empresa y
+// heredan de ella el NIT y la suscripción.
+function esRolLocal(rol) {
+    return rol === 'Empleado' || rol === 'Vendedor';
 }
 
 async function peticion(ruta, opciones = {}) {
@@ -435,6 +450,10 @@ function iconoRol(rol) {
         return '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>';
     }
 
+    if (rol === 'Vendedor') {
+        return '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>';
+    }
+
     return '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>';
 }
 
@@ -502,6 +521,13 @@ function crearFilaUsuario(usuario) {
         empresa.className = 'ucompany';
         empresa.textContent = `Empresa: ${usuario.empresaNombre}`;
         info.appendChild(empresa);
+    }
+
+    if (usuario.empleadoNombre) {
+        const empleado = document.createElement('div');
+        empleado.className = 'ucompany';
+        empleado.textContent = `Empleado: ${usuario.empleadoNombre}`;
+        info.appendChild(empleado);
     }
 
     if (usuario.sesionActiva) {
@@ -669,12 +695,12 @@ function mostrarMensajeUsuario(mensaje, tipo = 'error') {
 
 function actualizarDiasCreacion() {
     const esAdmin = userRol.value === 'Administrador';
-    const esEmpleado = userRol.value === 'Empleado';
+    const esLocal = esRolLocal(userRol.value);
 
-    if (esEmpleado) {
+    if (esLocal) {
         userDias.disabled = true;
         userDias.value = 0;
-        userDiasHelp.textContent = 'El empleado hereda la suscripción de su empresa.';
+        userDiasHelp.textContent = 'El local hereda la suscripción de su empresa.';
         return;
     }
 
@@ -693,24 +719,37 @@ function actualizarDiasCreacion() {
 }
 
 // Muestra u oculta los campos que dependen del rol seleccionado. Un
-// empleado siempre va asociado a una empresa: por eso el campo "Empresa"
-// es obligatorio y el NIT deja de pedirse (lo hereda de la empresa).
+// empleado o un vendedor siempre va asociado a una empresa y, el vendedor,
+// además a un empleado concreto (jerarquía Empresa -> Empleado -> Vendedor).
 function actualizarCamposRol() {
-    const esEmpleado = userRol.value === 'Empleado';
+    const esLocal = esRolLocal(userRol.value);
+    const esVendedor = userRol.value === 'Vendedor';
 
-    userNitField.hidden = esEmpleado;
-    userNit.required = !esEmpleado;
-    userEmpresaField.hidden = !esEmpleado;
-    userEmpresa.required = esEmpleado;
+    userNitField.hidden = esLocal;
+    userNit.required = !esLocal;
+    userEmpresaField.hidden = !esLocal;
+    userEmpresa.required = esLocal;
+    userEmpleadoField.hidden = !esVendedor;
+    userEmpleado.required = esVendedor;
 
     if (userNombreLabel) {
-        userNombreLabel.textContent = esEmpleado
-            ? 'Nombre del empleado *'
-            : 'Nombre / empresa *';
+        userNombreLabel.textContent = esVendedor
+            ? 'Nombre del vendedor *'
+            : esLocal
+                ? 'Nombre del empleado *'
+                : 'Nombre / empresa *';
     }
 
-    if (esEmpleado) {
+    if (esLocal) {
         pintarEmpresas(userEmpresa.value);
+
+        if (esVendedor) {
+            pintarEmpleadosDeEmpresa(userEmpleado.value);
+        } else {
+            userEmpleado.innerHTML = '';
+        }
+    } else {
+        userEmpleado.innerHTML = '';
     }
 
     actualizarDiasCreacion();
@@ -766,6 +805,54 @@ function pintarEmpresas(valorSeleccionado = '') {
         empresa => String(empresa.idUsuario) === actual
     );
     userEmpresa.value = existe ? actual : '';
+
+    if (esRolLocal(userRol.value)) {
+        pintarEmpleadosDeEmpresa(userEmpleado.value);
+    }
+}
+
+// Empleados de la empresa seleccionada: son los únicos a los que se puede
+// asociar un vendedor.
+function pintarEmpleadosDeEmpresa(valorSeleccionado = '') {
+    const idEmpresa = userEmpresa.value;
+    const actual = String(valorSeleccionado || '');
+
+    userEmpleado.innerHTML = '';
+
+    if (!idEmpresa) {
+        userEmpleado.appendChild(new Option('Selecciona primero la empresa', ''));
+        return;
+    }
+
+    const empleados = usuarios
+        .filter(usuario => usuario.rol === 'Empleado'
+            && String(usuario.idEmpresa) === String(idEmpresa))
+        .sort((a, b) => String(a.nombreEmpresa || '')
+            .localeCompare(String(b.nombreEmpresa || ''), 'es'));
+
+    if (!empleados.length) {
+        userEmpleado.appendChild(
+            new Option('Esa empresa no tiene empleados. Crea uno primero.', '')
+        );
+        return;
+    }
+
+    userEmpleado.appendChild(new Option('Selecciona un empleado', ''));
+
+    empleados.forEach(empleado => {
+        const etiqueta = empleado.nombreEmpresa || empleado.correo;
+        const estado = empleado.estado && empleado.estado !== 'Activo'
+            ? ` · ${empleado.estado}`
+            : '';
+
+        userEmpleado.appendChild(
+            new Option(etiqueta + estado, empleado.idUsuario)
+        );
+    });
+
+    userEmpleado.value = empleados.some(
+        empleado => String(empleado.idUsuario) === actual
+    ) ? actual : '';
 }
 
 function abrirModalUsuario(usuario = null) {
@@ -809,6 +896,9 @@ function abrirModalUsuario(usuario = null) {
     }
 
     pintarEmpresas(usuario ? usuario.idEmpresa : '');
+    userEmpleado.value = usuario && usuario.idEmpleado
+        ? String(usuario.idEmpleado)
+        : '';
 
     userRol.disabled = esPropio;
     userEstado.disabled = esPropio;
@@ -845,18 +935,25 @@ async function guardarUsuario(evento) {
     const rol = userRol.value;
     const estado = userEstado.value;
     const dias = Number(userDias.value);
-    const esEmpleado = rol === 'Empleado';
+    const esLocal = esRolLocal(rol);
+    const esVendedor = rol === 'Vendedor';
     const idEmpresa = Number(userEmpresa.value) || null;
+    const idEmpleado = Number(userEmpleado.value) || null;
 
-    if (!nombre || !correo || (!esEmpleado && !nit)) {
-        mostrarMensajeUsuario(esEmpleado
-            ? 'Completa el nombre y el correo del empleado.'
+    if (!nombre || !correo || (!esLocal && !nit)) {
+        mostrarMensajeUsuario(esLocal
+            ? 'Completa el nombre y el correo del local.'
             : 'Completa el nombre, el NIT y el correo.');
         return;
     }
 
-    if (esEmpleado && !idEmpresa) {
-        mostrarMensajeUsuario('Selecciona la empresa a la que pertenece el empleado.');
+    if (esLocal && !idEmpresa) {
+        mostrarMensajeUsuario('Selecciona la empresa a la que pertenece el local.');
+        return;
+    }
+
+    if (esVendedor && !idEmpleado) {
+        mostrarMensajeUsuario('Selecciona el empleado del que depende el vendedor.');
         return;
     }
 
@@ -889,14 +986,18 @@ async function guardarUsuario(evento) {
         estado
     };
 
-    if (esEmpleado) {
+    if (esLocal) {
         cuerpo.idEmpresa = idEmpresa;
+
+        if (esVendedor) {
+            cuerpo.idEmpleado = idEmpleado;
+        }
     } else {
         cuerpo.nit = nit;
     }
 
     if (contrasena) cuerpo.contrasena = contrasena;
-    if (!id) cuerpo.diasSuscripcion = esEmpleado ? 0 : dias;
+    if (!id) cuerpo.diasSuscripcion = esLocal ? 0 : dias;
 
     saveUserBtn.disabled = true;
     saveUserBtn.textContent = id ? 'Guardando...' : 'Creando...';
@@ -912,14 +1013,22 @@ async function guardarUsuario(evento) {
 
         cerrarModalUsuario();
 
-        if (!id && esEmpleado) {
+        if (!id && esLocal) {
             const empresa = empresas.find(
                 item => Number(item.idUsuario) === idEmpresa
             );
+            const empleado = usuarios.find(
+                item => Number(item.idUsuario) === idEmpleado
+            );
+
+            const destino = esVendedor && empleado
+                ? `${empleado.nombreEmpresa || empleado.correo}`
+                : (empresa ? empresa.nombre : '');
+
             mostrarToast(
-                empresa
-                    ? `Empleado creado y asociado a ${empresa.nombre}`
-                    : (datos.message || 'Empleado creado correctamente'),
+                destino
+                    ? `${rol} creado y asociado a ${destino}`
+                    : (datos.message || `${rol} creado correctamente`),
                 'success'
             );
         } else {
@@ -1140,6 +1249,9 @@ function registrarEventos() {
     cancelUserBtn.addEventListener('click', cerrarModalUsuario);
     userForm.addEventListener('submit', guardarUsuario);
     userRol.addEventListener('change', actualizarCamposRol);
+    userEmpresa.addEventListener('change', () => {
+        pintarEmpleadosDeEmpresa('');
+    });
 
     userModal.addEventListener('click', (evento) => {
         if (evento.target === userModal) cerrarModalUsuario();

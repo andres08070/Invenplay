@@ -9,13 +9,13 @@ import org.springframework.stereotype.Service;
 
 /**
  * Latido del dashboard. Mientras el dashboard está abierto y visible envía
- * un latido cada pocos segundos; si deja de llegar durante 30 segundos, la
+ * un latido cada pocos segundos; si deja de llegar durante 5 minutos, la
  * sesión se considera abandonada y se cierra.
  */
 @Service
 public class SesionActividadServicio {
 
-    private static final Duration LIMITE = Duration.ofSeconds(30);
+    private static final Duration LIMITE = Duration.ofMinutes(5);
 
     private final Map<String, Instant> latidos = new ConcurrentHashMap<>();
 
@@ -31,7 +31,7 @@ public class SesionActividadServicio {
         }
     }
 
-    /** Indica si la sesión dejó de latir por más de 30 segundos. */
+    /** Indica si la sesión dejó de latir por más de 5 minutos. */
     public boolean vencida(String idSesion) {
         if (idSesion == null) {
             return false;

@@ -49,7 +49,8 @@ public class SesionServicio {
 
     /**
      * Convierte una cuenta ya cargada en la identidad efectiva de sesión.
-     * Un empleado hereda empresa, NIT y suscripción de su empresa.
+     * Un empleado hereda empresa, NIT y suscripción de su empresa; un
+     * vendedor hereda lo mismo y además el empleado del que depende.
      */
     public Optional<UsuarioSesion> construir(Usuario cuenta) {
         if (cuenta == null
@@ -64,7 +65,8 @@ public class SesionServicio {
         if (rol == null
                 || (!UsuarioSesion.ROL_ADMINISTRADOR.equalsIgnoreCase(rol)
                 && !UsuarioSesion.ROL_EMPRESA.equalsIgnoreCase(rol)
-                && !UsuarioSesion.ROL_EMPLEADO.equalsIgnoreCase(rol))) {
+                && !UsuarioSesion.ROL_EMPLEADO.equalsIgnoreCase(rol)
+                && !UsuarioSesion.ROL_VENDEDOR.equalsIgnoreCase(rol))) {
             return Optional.empty();
         }
 
@@ -73,9 +75,11 @@ public class SesionServicio {
         }
 
         Usuario empresa = cuenta.getEmpresa();
+        Usuario empleado = null;
 
-        if (UsuarioSesion.ROL_EMPLEADO.equalsIgnoreCase(rol)) {
-            // Un empleado sin empresa no tiene datos que operar y no debe
+        if (UsuarioSesion.ROL_EMPLEADO.equalsIgnoreCase(rol)
+                || UsuarioSesion.ROL_VENDEDOR.equalsIgnoreCase(rol)) {
+            // Un local sin empresa no tiene datos que operar y no debe
             // poder iniciar sesión.
             if (empresa == null
                     || empresa.getIdUsuario() == null
@@ -85,6 +89,29 @@ public class SesionServicio {
                     || !"Activo".equalsIgnoreCase(empresa.getEstado().getNombre())) {
                 return Optional.empty();
             }
+
+            if (UsuarioSesion.ROL_EMPLEADO.equalsIgnoreCase(rol)) {
+                empleado = cuenta;
+            } else {
+                // El vendedor depende de un empleado activo de la misma
+                // empresa. Sin ese empleado no tiene inventario que vender.
+                Usuario jefe = cuenta.getEmpleado();
+
+                if (jefe == null
+                        || jefe.getIdUsuario() == null
+                        || jefe.getRol() == null
+                        || !UsuarioSesion.ROL_EMPLEADO.equalsIgnoreCase(
+                                jefe.getRol().getNombre())
+                        || jefe.getEstado() == null
+                        || !"Activo".equalsIgnoreCase(jefe.getEstado().getNombre())
+                        || jefe.getEmpresa() == null
+                        || !empresa.getIdUsuario().equals(
+                                jefe.getEmpresa().getIdUsuario())) {
+                    return Optional.empty();
+                }
+
+                empleado = jefe;
+            }
         } else {
             // Para empresa y administrador la empresa efectiva es la propia
             // cuenta, aunque por datos heredados tuviera una asociada.
@@ -92,10 +119,12 @@ public class SesionServicio {
         }
 
         Usuario efectiva = empresa != null ? empresa : cuenta;
+        Integer idEmpleado = empleado != null ? empleado.getIdUsuario() : null;
 
         return Optional.of(new UsuarioSesion(
                 cuenta.getIdUsuario(),
                 efectiva.getIdUsuario(),
+                idEmpleado,
                 cuenta.getNombreEmpresa(),
                 efectiva.getNombreEmpresa(),
                 efectiva.getNit(),

@@ -55,6 +55,12 @@ public class VentaServicio {
     @Autowired
     private RepositorioUnidadMedida repositorioUnidadMedida;
 
+    @Autowired
+    private CajaServicio cajaServicio;
+
+    @Autowired
+    private FiadoServicio fiadoServicio;
+
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -65,8 +71,19 @@ public class VentaServicio {
      */
     @Transactional(readOnly = true)
     public List<Venta> listarVentas(Integer idEmpresa, Integer idLocal) {
+        return listarVentas(idEmpresa, idLocal, null);
+    }
+
+    /**
+     * Igual que {@link #listarVentas(Integer, Integer)}, pero además puede
+     * limitarse a las ventas de un vendedor concreto.
+     */
+    @Transactional(readOnly = true)
+    public List<Venta> listarVentas(Integer idEmpresa, Integer idLocal,
+                                    Integer idVendedor) {
         return repositorioVenta.buscarRecientes(
-                idEmpresa, filtroLocal(idLocal), PageRequest.of(0, VENTAS_RECIENTES));
+                idEmpresa, filtroLocal(idLocal), filtroVendedor(idVendedor),
+                PageRequest.of(0, VENTAS_RECIENTES));
     }
 
     /** Zona del negocio: el día cambia a las 00:00 de Colombia, no en la del servidor. */
@@ -77,20 +94,28 @@ public class VentaServicio {
      * Totales del día y acumulados históricos de la empresa, o de un local.
      */
     public ResumenVentasDto obtenerResumen(Integer idEmpresa, Integer idLocal) {
+        return obtenerResumen(idEmpresa, idLocal, null);
+    }
+
+    /** Totales de la empresa, del local o de un vendedor concreto. */
+    public ResumenVentasDto obtenerResumen(Integer idEmpresa, Integer idLocal,
+                                           Integer idVendedor) {
 
         int local = filtroLocal(idLocal);
+        int vendedor = filtroVendedor(idVendedor);
 
         LocalDate hoy = zonaNegocio.hoy();
         OffsetDateTime inicioDia = zonaNegocio.inicioDelDia(hoy);
         OffsetDateTime finDia = zonaNegocio.inicioDelDia(hoy.plusDays(1));
 
         long ventasHoy = repositorioVenta
-                .contarEntre(idEmpresa, local, inicioDia, finDia);
+                .contarEntre(idEmpresa, local, vendedor, inicioDia, finDia);
 
         BigDecimal ingresosHoy = repositorioVenta
-                .sumarTotalEntre(idEmpresa, local, inicioDia, finDia);
+                .sumarTotalEntre(idEmpresa, local, vendedor, inicioDia, finDia);
 
-        BigDecimal ingresosTotales = repositorioVenta.sumarTotal(idEmpresa, local);
+        BigDecimal ingresosTotales = repositorioVenta
+                .sumarTotal(idEmpresa, local, vendedor);
 
         return new ResumenVentasDto(ventasHoy, ingresosHoy, ingresosTotales);
     }
@@ -98,6 +123,11 @@ public class VentaServicio {
     /** 0 indica "todas las ventas de la empresa". */
     private int filtroLocal(Integer idLocal) {
         return idLocal != null ? idLocal : TODAS_LAS_VENTAS;
+    }
+
+    /** 0 indica "sin filtrar por vendedor". */
+    private int filtroVendedor(Integer idVendedor) {
+        return idVendedor != null ? idVendedor : TODAS_LAS_VENTAS;
     }
 
     /**
@@ -128,24 +158,62 @@ public class VentaServicio {
 
         String rol = usuario.getRol() != null ? usuario.getRol().getNombre() : "";
 
-        // Cada venta la registra un local (empleado). La cuenta de empresa
-        // solo consulta el panel, no vende.
-        if (!"Empleado".equalsIgnoreCase(rol) || usuario.getEmpresa() == null) {
+        boolean esEmpleado = "Empleado".equalsIgnoreCase(rol);
+        boolean esVendedor = "Vendedor".equalsIgnoreCase(rol);
+
+        // Cada venta la registra un local (empleado o vendedor). La cuenta de
+        // empresa y el administrador solo consultan; no venden.
+        if ((!esEmpleado && !esVendedor) || usuario.getEmpresa() == null) {
             throw new IllegalArgumentException(
                     "Solo los locales registran ventas; el panel de empresa no vende");
         }
 
         Integer idEmpresa = usuario.getEmpresa().getIdUsuario();
 
+        // El empleado vende su propio local; el vendedor vende el local del
+        // empleado del que depende.
+        Usuario local = usuario;
+
+        if (esVendedor) {
+            local = usuario.getEmpleado();
+
+            if (local == null
+                    || local.getRol() == null
+                    || !"Empleado".equalsIgnoreCase(local.getRol().getNombre())
+                    || local.getEmpresa() == null
+                    || !local.getEmpresa().getIdUsuario().equals(idEmpresa)) {
+                throw new IllegalArgumentException(
+                        "Tu cuenta de vendedor no tiene un empleado válido asignado");
+            }
+        }
+
+        Integer idLocal = local.getIdUsuario();
+
+        // Forma de pago: efectivo, digital o fiado. Si el cliente pide que
+        // le fíen, la venta queda PENDIENTE y no entra a la caja hasta que
+        // se cobre.
+        String metodoPago = normalizarMetodoPago(request.getMetodoPago());
+
+        if ("FIADO".equals(metodoPago)
+                && (request.getFiado() == null
+                || request.getFiado().getDeudorNombre() == null
+                || request.getFiado().getDeudorNombre().isBlank())) {
+            throw new IllegalArgumentException(
+                    "Escribe el nombre de quien pide el fiado");
+        }
+
         // Los productos se cargan dentro de la misma transacción para que dos
         // líneas del mismo producto compartan el stock ya descontado.
-        Integer idUsuario = usuario.getIdUsuario();
         Venta venta = new Venta();
-        // La empresa es la dueña de la venta; el local que la registra queda
-        // como vendedor. Así la venta no se pierde si se elimina al empleado
-        // y las consultas de la empresa no dependen de quién vendió.
+        // La empresa es la dueña de la venta; el local es el empleado dueño
+        // del inventario y la cuenta que la registró queda como vendedor. Así
+        // las ventas de los vendedores cuentan en el local de su empleado y
+        // la venta no se pierde si se elimina al vendedor.
         venta.setUsuario(usuario.getEmpresa());
-        venta.setEmpleado(usuario);
+        venta.setEmpleado(local);
+        venta.setVendedor(usuario);
+        venta.setMetodoPago(metodoPago);
+        venta.setEstadoPago("FIADO".equals(metodoPago) ? "PENDIENTE" : "PAGADA");
         venta.setFecha(OffsetDateTime.now(zonaNegocio.zona()));
         BigDecimal total = BigDecimal.ZERO;
 
@@ -159,11 +227,17 @@ public class VentaServicio {
                     .orElseThrow(() -> new IllegalArgumentException(
                             "Uno de los productos ya no existe en el inventario"));
 
-            if (!producto.getUsuario().getIdUsuario().equals(idEmpresa)
-                    || producto.getEmpleado() == null
-                    || !producto.getEmpleado().getIdUsuario().equals(idUsuario)) {
-                throw new IllegalArgumentException("El producto \""
-                        + producto.getNombre() + "\" no pertenece a tu local");
+            // Tanto el empleado como su vendedor solo pueden vender los
+            // productos del local (empleado) sobre el que operan.
+            boolean productoPermitido = producto.getUsuario().getIdUsuario().equals(idEmpresa)
+                    && producto.getEmpleado() != null
+                    && producto.getEmpleado().getIdUsuario().equals(idLocal);
+
+            if (!productoPermitido) {
+                throw new IllegalArgumentException("El producto \"" + producto.getNombre()
+                        + "\" no pertenece " + (esVendedor
+                                ? "al local del que dependes"
+                                : "a tu local"));
             }
 
             String estado = producto.getEstado() != null
@@ -268,7 +342,33 @@ public class VentaServicio {
                         resolverUsuarioAuditoria(idEmpresa, request.getIdUsuarioActual())))
                 .getSingleResult();
 
-        return repositorioVenta.saveAndFlush(venta);
+        Venta guardada = repositorioVenta.saveAndFlush(venta);
+
+        if ("FIADO".equals(metodoPago)) {
+            fiadoServicio.registrar(guardada, request.getFiado(), usuario);
+        } else {
+            cajaServicio.registrarVenta(guardada, metodoPago);
+        }
+
+        return guardada;
+    }
+
+    /** EFECTIVO, DIGITAL o FIADO; por compatibilidad, sin dato = EFECTIVO. */
+    private String normalizarMetodoPago(String metodoPago) {
+        if (metodoPago == null || metodoPago.isBlank()) {
+            return "EFECTIVO";
+        }
+
+        String valor = metodoPago.trim().toUpperCase();
+
+        if (!"EFECTIVO".equals(valor)
+                && !"DIGITAL".equals(valor)
+                && !"FIADO".equals(valor)) {
+            throw new IllegalArgumentException(
+                    "La forma de pago debe ser efectivo, digital o fiado");
+        }
+
+        return valor;
     }
 
     /**

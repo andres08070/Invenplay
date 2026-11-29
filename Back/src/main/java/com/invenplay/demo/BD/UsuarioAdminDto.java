@@ -20,10 +20,13 @@ public class UsuarioAdminDto {
     private final String fechaFinSuscripcion;
     private final Integer idEmpresa;
     private final String empresaNombre;
+    private final Integer idEmpleado;
+    private final String empleadoNombre;
     private boolean sesionActiva;
 
     public UsuarioAdminDto(Usuario usuario) {
         Usuario empresa = usuario.getEmpresa();
+        Usuario empleado = usuario.getEmpleado();
 
         this.idUsuario = usuario.getIdUsuario();
         this.nombreEmpresa = usuario.getNombreEmpresa();
@@ -49,6 +52,8 @@ public class UsuarioAdminDto {
 
         this.idEmpresa = empresa != null ? empresa.getIdUsuario() : null;
         this.empresaNombre = empresa != null ? empresa.getNombreEmpresa() : null;
+        this.idEmpleado = empleado != null ? empleado.getIdUsuario() : null;
+        this.empleadoNombre = empleado != null ? empleado.getNombreEmpresa() : null;
     }
 
     public Integer getIdUsuario() {
@@ -97,6 +102,14 @@ public class UsuarioAdminDto {
 
     public String getEmpresaNombre() {
         return empresaNombre;
+    }
+
+    public Integer getIdEmpleado() {
+        return idEmpleado;
+    }
+
+    public String getEmpleadoNombre() {
+        return empleadoNombre;
     }
 
     /** Un empleado hereda la suscripción de su empresa. */

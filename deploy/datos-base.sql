@@ -1,4 +1,4 @@
-﻿-- ============================================================
+-- ============================================================
 -- InvenPlay - Datos base (catalogos)
 -- ------------------------------------------------------------
 -- Carga los catalogos que la aplicacion necesita para funcionar:
@@ -16,6 +16,7 @@ BEGIN;
 INSERT INTO public.roles (id_rol, nombre, descripcion) VALUES (1, 'Administrador', 'Control total del sistema') ON CONFLICT (nombre) DO NOTHING;
 INSERT INTO public.roles (id_rol, nombre, descripcion) VALUES (2, 'Empresa', 'Gestiona su propio inventario') ON CONFLICT (nombre) DO NOTHING;
 INSERT INTO public.roles (id_rol, nombre, descripcion) VALUES (3, 'Empleado', 'Consulta y edita inventario con permisos limitados') ON CONFLICT (nombre) DO NOTHING;
+INSERT INTO public.roles (id_rol, nombre, descripcion) VALUES (4, 'Vendedor', 'Registra ventas y consulta reportes; no gestiona inventario') ON CONFLICT (nombre) DO NOTHING;
 INSERT INTO public.estados (id_estado, nombre, descripcion) VALUES (1, 'Activo', 'Registro activo y disponible') ON CONFLICT (nombre) DO NOTHING;
 INSERT INTO public.estados (id_estado, nombre, descripcion) VALUES (2, 'Inactivo', 'Registro deshabilitado') ON CONFLICT (nombre) DO NOTHING;
 INSERT INTO public.estados (id_estado, nombre, descripcion) VALUES (3, 'Agotado', 'Producto sin existencias') ON CONFLICT (nombre) DO NOTHING;

@@ -13,16 +13,20 @@ idempotentes: se pueden volver a ejecutar sin efecto.
 |---|---|
 | Empresa | fila de `usuarios` con rol `Empresa` |
 | Local | fila de `usuarios` con rol `Empleado` y `id_empresa` apuntando a la empresa |
+| Vendedor | fila de `usuarios` con rol `Vendedor`, `id_empresa` = empresa e `id_empleado` = empleado del que depende |
 | Producto | fila de `inventario` con `id_usuario` = empresa y `id_empleado` = local |
-| Venta | fila de `ventas` con `id_usuario` = empresa dueña e `id_empleado` = local que vendió |
+| Venta | fila de `ventas` con `id_usuario` = empresa dueña, `id_empleado` = local e `id_vendedor` = cuenta que vendió |
 
 - Un empleado **es** un local: no existe una tabla `locales` separada.
+- Un vendedor **no** es un local con inventario: depende de un empleado y vende el inventario de ese empleado. Varios vendedores pueden depender del mismo empleado, pero un vendedor solo de uno.
 - `inventario.id_empleado` puede ser `NULL`. Ese es el estado de los productos
   creados antes del cambio; el código actual **no los muestra en ningún panel**
   hasta que se les asigne un local.
-- `ventas.id_usuario` es la empresa dueña del historial. El local que vendió está
-  en `ventas.id_empleado`; en las ventas históricas esa columna queda `NULL` y el
-  código sigue leyendo al vendedor desde `id_usuario`.
+- `ventas.id_usuario` es la empresa dueña del historial. El local dentro del
+  cual cuenta la venta está en `ventas.id_empleado` y la cuenta que la registró
+  (empleado o vendedor) en `ventas.id_vendedor`. En las ventas históricas
+  `id_empleado`/`id_vendedor` pueden quedar `NULL` y el código sigue leyendo al
+  vendedor desde `id_usuario`.
 
 ## Orden de ejecución
 
@@ -51,6 +55,18 @@ psql -U invenplay -d invenplay -f 05-verificacion.sql
 
 # Opcional, al final: deja el esquema igual al de desarrollo.
 psql -U invenplay -d invenplay -f 06-alinear-esquema-local.sql
+
+# Rol Vendedor (ventas y reportes, sin gestion de inventario).
+psql -U invenplay -d invenplay -f 07-rol-vendedor.sql
+
+# Jerarquia Empresa -> Empleado -> Vendedor (vendedor ligado a un empleado).
+psql -U invenplay -d invenplay -f 08-jerarquia-vendedor.sql
+
+# Caja fisica/digital por local y fiados.
+psql -U invenplay -d invenplay -f 09-caja-fiados.sql
+
+# Abonos parciales de fiados.
+psql -U invenplay -d invenplay -f 10-fiados-abonos.sql
 ```
 
 ## Qué hace cada archivo
@@ -65,6 +81,10 @@ psql -U invenplay -d invenplay -f 06-alinear-esquema-local.sql
 | `04-movimientos-inventario.sql` | Crea/ completa `movimientos_inventario` (motivo de restar/eliminar). |
 | `05-verificacion.sql` | Solo lectura. Lista OK/FALTA y el inventario visible/invisible por empresa. |
 | `06-alinear-esquema-local.sql` | Deja el esquema igual al de desarrollo: crea `movimientos_inventario` y `aceptaciones_legales`, cambia las FK a `ON DELETE CASCADE`, unifica la unicidad del inventario y **agrega `ventas.id_empleado`** (el local que vendió, nullable para conservar las ventas históricas). No borra registros. |
+| `07-rol-vendedor.sql` | Agrega el rol `Vendedor` al catálogo `roles`. El vendedor se asocia a una empresa igual que un empleado, pero solo registra ventas y consulta reportes: no crea, repone, resta ni elimina productos. No modifica usuarios existentes. |
+| `08-jerarquia-vendedor.sql` | Agrega `usuarios.id_empleado` (el vendedor depende de un empleado) y `ventas.id_vendedor` (la cuenta que registró la venta). Asigna un empleado a los vendedores existentes y reubica sus ventas dentro de ese local. Índices, FK y CHECK de no depender de sí mismo. No borra registros. |
+| `09-caja-fiados.sql` | Agrega `ventas.metodo_pago`/`estado_pago`, la tabla `caja_movimientos` (caja física/digital del local) y la tabla `fiados` (ventas a crédito con datos del deudor). Índices, CHECK y FK. No borra registros. |
+| `10-fiados-abonos.sql` | Agrega `fiados.monto_pagado` para registrar abonos parciales; los fiados ya pagados se completan con su monto. CHECK de saldo y backfill. Es idempotente. |
 | `99-revertir-asignacion.sql` | Deshace la asignación de 03/03b usando la tabla de respaldo. |
 
 ## Detalles importantes

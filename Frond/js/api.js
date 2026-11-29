@@ -236,8 +236,8 @@
 
     /**
      * Latido del dashboard: mientras la página privada está visible se envía
-     * un latido cada 10 segundos. Si el dashboard deja de estar activo 30
-     * segundos, el servidor cierra la sesión.
+     * un latido cada 10 segundos. Si el dashboard deja de estar activo 5
+     * minutos, el servidor cierra la sesión.
      */
     function esPaginaPrivada() {
         const ruta = (window.location.pathname || '').toLowerCase();

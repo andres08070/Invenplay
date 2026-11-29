@@ -167,6 +167,9 @@ public class Controlador_Paginas {
         if (UsuarioSesion.ROL_EMPRESA.equalsIgnoreCase(usuario.rol())) {
             return "/empresa";
         }
+        if (UsuarioSesion.ROL_ADMINISTRADOR.equalsIgnoreCase(usuario.rol())) {
+            return "/administracion";
+        }
         return "/dashboard";
     }
 }
