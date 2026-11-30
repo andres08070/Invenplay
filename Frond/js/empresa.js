@@ -63,6 +63,8 @@
     let umbralLocal = 5;
     let busquedaLocal = '';
     let busquedaInventario = '';
+    let ordenInventarioLocal = 'reciente';
+    let filtroStockLocal = 'todos';
     let fiadosEmpresa = [];
     let fiadosResumenEmpresa = null;
     let fiadosEstado = 'PENDIENTE';
@@ -408,6 +410,14 @@
         });
         $('localInvSearch').addEventListener('input', evento => {
             busquedaInventario = evento.target.value;
+            pintarInventarioLocal();
+        });
+        $('localInvOrden').addEventListener('change', evento => {
+            ordenInventarioLocal = evento.target.value;
+            pintarInventarioLocal();
+        });
+        $('localInvStock').addEventListener('change', evento => {
+            filtroStockLocal = evento.target.value;
             pintarInventarioLocal();
         });
         document.addEventListener('keydown', evento => {
@@ -1483,6 +1493,8 @@
         localActual = local;
         inventarioLocal = [];
         busquedaInventario = '';
+        ordenInventarioLocal = 'reciente';
+        filtroStockLocal = 'todos';
         umbralLocal = 5;
 
         $('localModalTitle').textContent = local.nombre;
@@ -1490,6 +1502,8 @@
             (local.correo || '') + ' · ' + (local.estado || 'Sin estado');
         $('localModalStats').innerHTML = '';
         $('localInvSearch').value = '';
+        $('localInvOrden').value = 'reciente';
+        $('localInvStock').value = 'todos';
         $('localInvBody').innerHTML =
             '<tr><td colspan="6" class="empty-row">Cargando inventario...</td></tr>';
 
@@ -1541,23 +1555,51 @@
 
         const busqueda = busquedaInventario.trim().toLowerCase();
         const productos = inventarioLocal.filter(producto => {
-            if (!busqueda) return true;
-            const texto = [
-                producto.nombre,
-                producto.codigo,
-                producto.codigoBarras,
-                producto.categoria
-            ].filter(Boolean).join(' ').toLowerCase();
-            return texto.includes(busqueda);
+            if (busqueda) {
+                const texto = [
+                    producto.nombre,
+                    producto.codigo,
+                    producto.codigoBarras,
+                    producto.categoria
+                ].filter(Boolean).join(' ').toLowerCase();
+
+                if (!texto.includes(busqueda)) {
+                    return false;
+                }
+            }
+
+            const stock = numero(producto.cantidad);
+
+            if (filtroStockLocal === 'bajo') {
+                return stock > 0 && stock <= umbralLocal;
+            }
+            if (filtroStockLocal === 'agotado') {
+                return stock === 0;
+            }
+            if (filtroStockLocal === 'disponible') {
+                return stock > 0;
+            }
+
+            return true;
         });
+
+        if (ordenInventarioLocal === 'stock-desc') {
+            productos.sort((a, b) => numero(b.cantidad) - numero(a.cantidad));
+        } else if (ordenInventarioLocal === 'stock-asc') {
+            productos.sort((a, b) => numero(a.cantidad) - numero(b.cantidad));
+        } else if (ordenInventarioLocal === 'nombre') {
+            productos.sort((a, b) =>
+                String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es'));
+        }
 
         if (!productos.length) {
             const fila = document.createElement('tr');
             const celda = document.createElement('td');
             celda.colSpan = 6;
             celda.className = 'empty-row';
-            celda.textContent = inventarioLocal.length
-                ? 'No hay productos que coincidan con la búsqueda.'
+            const hayFiltros = Boolean(busqueda) || filtroStockLocal !== 'todos';
+            celda.textContent = hayFiltros
+                ? 'No hay productos que coincidan con la búsqueda o el filtro.'
                 : 'Este local todavía no tiene productos registrados.';
             fila.appendChild(celda);
             cuerpo.appendChild(fila);
