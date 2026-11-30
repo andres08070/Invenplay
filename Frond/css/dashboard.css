@@ -91,10 +91,12 @@ body {
     top: 0;
     width: var(--sidebar-width);
     height: 100vh;
+    height: 100dvh;
     background: var(--gradient-sidebar);
     padding: 25px 20px;
     display: flex;
     flex-direction: column;
+    overflow: hidden;
     z-index: 100;
     box-shadow: 4px 0 20px rgba(var(--rgb-purple), 0.2);
     transition: transform 0.3s ease;
@@ -107,6 +109,7 @@ body {
     padding-bottom: 25px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.15);
     margin-bottom: 25px;
+    flex-shrink: 0;
 }
 
 .sidebar-logo-icon {
@@ -149,7 +152,26 @@ body {
 
 .sidebar-menu {
     list-style: none;
-    flex: 1;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+}
+
+.sidebar-menu::-webkit-scrollbar {
+    width: 6px;
+}
+
+.sidebar-menu::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.sidebar-menu::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.3);
+    border-radius: 999px;
 }
 
 .sidebar-menu li {
@@ -194,6 +216,7 @@ body {
 .sidebar-footer {
     padding-top: 20px;
     border-top: 1px solid rgba(255, 255, 255, 0.15);
+    flex-shrink: 0;
 }
 
 .sidebar-footer a {
@@ -3020,6 +3043,35 @@ html[data-theme="menta"] {
     }
 }
 
+@media (max-height: 720px) {
+    .sidebar {
+        padding: 16px 16px 12px;
+    }
+
+    .sidebar-logo {
+        padding-bottom: 14px;
+        margin-bottom: 14px;
+    }
+
+    .sidebar-menu li {
+        margin-bottom: 4px;
+    }
+
+    .sidebar-menu a,
+    .sidebar-footer a {
+        padding: 9px 12px;
+        font-size: 13px;
+    }
+
+    .sidebar-footer {
+        padding-top: 12px;
+    }
+
+    .sidebar .sidebar-legal {
+        padding: 6px 12px 8px;
+    }
+}
+
 /* Fin de los estilos del dashboard */
 
 
@@ -3033,6 +3085,7 @@ html[data-theme="menta"] {
     padding: 10px 18px 14px;
     font-size: 10.5px;
     line-height: 1.5;
+    flex-shrink: 0;
 }
 
 .sidebar-legal a {
