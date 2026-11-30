@@ -105,13 +105,7 @@ WHERE ve.id_empleado = u.id_usuario
   AND u.id_empleado <> ve.id_empleado;
 
 -- ------------------------------------------------------------
--- 5. Completar id_vendedor en las ventas historicas que si tienen
---    local identificado.
--- ------------------------------------------------------------
-UPDATE public.ventas
-SET id_vendedor = id_empleado
-WHERE id_vendedor IS NULL
-  AND id_empleado IS NOT NULL;
+-- Se conservan las ventas historicas con id_vendedor NULL.
 
 COMMIT;
 

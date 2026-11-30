@@ -138,7 +138,7 @@ BEGIN
         ALTER TABLE public.caja_movimientos
             ADD CONSTRAINT caja_movimientos_id_usuario_fkey
             FOREIGN KEY (id_usuario) REFERENCES public.usuarios(id_usuario)
-            ON DELETE CASCADE;
+            ON DELETE RESTRICT;
     END IF;
 
     IF NOT EXISTS (
@@ -149,7 +149,7 @@ BEGIN
         ALTER TABLE public.caja_movimientos
             ADD CONSTRAINT caja_movimientos_id_empleado_fkey
             FOREIGN KEY (id_empleado) REFERENCES public.usuarios(id_usuario)
-            ON DELETE CASCADE;
+            ON DELETE RESTRICT;
     END IF;
 
     IF NOT EXISTS (
@@ -260,7 +260,7 @@ BEGIN
         ALTER TABLE public.fiados
             ADD CONSTRAINT fiados_id_usuario_fkey
             FOREIGN KEY (id_usuario) REFERENCES public.usuarios(id_usuario)
-            ON DELETE CASCADE;
+            ON DELETE RESTRICT;
     END IF;
 
     IF NOT EXISTS (
@@ -271,7 +271,7 @@ BEGIN
         ALTER TABLE public.fiados
             ADD CONSTRAINT fiados_id_empleado_fkey
             FOREIGN KEY (id_empleado) REFERENCES public.usuarios(id_usuario)
-            ON DELETE CASCADE;
+            ON DELETE RESTRICT;
     END IF;
 
     IF NOT EXISTS (
@@ -282,7 +282,7 @@ BEGIN
         ALTER TABLE public.fiados
             ADD CONSTRAINT fiados_id_venta_fkey
             FOREIGN KEY (id_venta) REFERENCES public.ventas(id_venta)
-            ON DELETE CASCADE;
+            ON DELETE RESTRICT;
     END IF;
 
     IF NOT EXISTS (

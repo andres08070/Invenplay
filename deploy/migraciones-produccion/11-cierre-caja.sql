@@ -72,7 +72,7 @@ BEGIN
         ALTER TABLE public.caja_sesiones
             ADD CONSTRAINT caja_sesiones_id_usuario_fkey
             FOREIGN KEY (id_usuario) REFERENCES public.usuarios(id_usuario)
-            ON DELETE CASCADE;
+            ON DELETE RESTRICT;
     END IF;
 
     IF NOT EXISTS (
@@ -83,7 +83,7 @@ BEGIN
         ALTER TABLE public.caja_sesiones
             ADD CONSTRAINT caja_sesiones_id_empleado_fkey
             FOREIGN KEY (id_empleado) REFERENCES public.usuarios(id_usuario)
-            ON DELETE CASCADE;
+            ON DELETE RESTRICT;
     END IF;
 
     IF NOT EXISTS (
