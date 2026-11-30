@@ -2312,6 +2312,13 @@ function etiquetaPago(venta) {
     return { texto: '—', clase: '' };
 }
 
+function textoReembolso(metodo) {
+    const valor = String(metodo || '').toUpperCase();
+    if (valor === 'FISICO') return 'Efectivo';
+    if (valor === 'DIGITAL') return 'Transferencia';
+    return 'Sin reembolso';
+}
+
 function pintarVentas(ventas) {
     ventasActuales = ventas || [];
     ventasBody.innerHTML = '';
@@ -2361,7 +2368,12 @@ function pintarVentas(ventas) {
         pagoBadge.textContent = pago.texto;
         celdaPago.appendChild(pagoBadge);
 
-        if (String(venta.estadoPago || '').toUpperCase() === 'PENDIENTE') {
+        if (venta.devuelta) {
+            const devuelta = document.createElement('div');
+            devuelta.className = 'cell-sub devuelta';
+            devuelta.textContent = 'Devuelta';
+            celdaPago.appendChild(devuelta);
+        } else if (String(venta.estadoPago || '').toUpperCase() === 'PENDIENTE') {
             const pendiente = document.createElement('div');
             pendiente.className = 'cell-sub';
             pendiente.textContent = 'Pendiente de pago';
@@ -2417,8 +2429,23 @@ const reciboContenido = document.getElementById('reciboContenido');
 const reciboMensaje = document.getElementById('reciboMensaje');
 const reciboPdfBtn = document.getElementById('reciboPdfBtn');
 const reciboImprimirBtn = document.getElementById('reciboImprimirBtn');
+const reciboDevolucionBtn = document.getElementById('reciboDevolucionBtn');
+
+const devolucionModal = document.getElementById('devolucionModal');
+const devolucionClose = document.getElementById('devolucionClose');
+const devolucionCancelar = document.getElementById('devolucionCancelar');
+const devolucionConfirmar = document.getElementById('devolucionConfirmar');
+const devolucionResumen = document.getElementById('devolucionResumen');
+const devolucionAviso = document.getElementById('devolucionAviso');
+const devolucionPersona = document.getElementById('devolucionPersona');
+const devolucionDocumento = document.getElementById('devolucionDocumento');
+const devolucionMotivo = document.getElementById('devolucionMotivo');
+const devolucionMetodo = document.getElementById('devolucionMetodo');
+const devolucionMetodoCampo = document.getElementById('devolucionMetodoCampo');
+const devolucionMensaje = document.getElementById('devolucionMensaje');
 
 let reciboActual = null;
+let devolucionVentaActual = null;
 
 function mostrarMensajeRecibo(texto, tipo = '') {
     if (!reciboMensaje) return;
@@ -2454,6 +2481,22 @@ function construirRecibo(venta) {
     const vendio = venta.vendedor || nombreActual || '—';
     const pago = etiquetaPago(venta);
     const pendiente = String(venta.estadoPago || '').toUpperCase() === 'PENDIENTE';
+    const devuelta = Boolean(venta.devuelta);
+    const devolucion = venta.devolucion || null;
+    const estado = devuelta
+        ? 'Devuelta'
+        : pendiente ? 'Pendiente de pago' : 'Pagada';
+
+    const bloqueDevolucion = devolucion
+        ? `<div class="recibo-devolucion">
+            <strong>Venta devuelta</strong><br>
+            Devuelve: ${escaparHtml(devolucion.devueltoPor || '—')}<br>
+            Motivo: ${escaparHtml(devolucion.motivo || '—')}<br>
+            Reembolso: ${escaparHtml(textoReembolso(devolucion.metodoReembolso))}
+            ${formatearMoneda(devolucion.monto)}<br>
+            Fecha: ${escaparHtml(formatearFechaRecibo(devolucion.fecha))}
+        </div>`
+        : '';
 
     const filas = detalles.length
         ? detalles.map(detalle => `
@@ -2504,7 +2547,7 @@ function construirRecibo(venta) {
             </div>
             <div class="recibo-dato">
                 <span>Estado</span>
-                <strong>${pendiente ? 'Pendiente de pago' : 'Pagada'}</strong>
+                <strong>${escaparHtml(estado)}</strong>
             </div>
         </div>
 
@@ -2519,6 +2562,8 @@ function construirRecibo(venta) {
             </thead>
             <tbody>${filas}</tbody>
         </table>
+
+        ${bloqueDevolucion}
 
         <div class="recibo-total">
             <span>Total</span>
@@ -2537,6 +2582,9 @@ function abrirRecibo(venta) {
 
     reciboActual = venta;
     reciboContenido.innerHTML = construirRecibo(venta);
+    if (reciboDevolucionBtn) {
+        reciboDevolucionBtn.hidden = Boolean(venta.devuelta);
+    }
     mostrarMensajeRecibo('');
     reciboModal.classList.add('show');
     reciboModal.setAttribute('aria-hidden', 'false');
@@ -2597,10 +2645,159 @@ function imprimirRecibo() {
     window.print();
 }
 
+function mostrarMensajeDevolucion(texto, tipo = '') {
+    if (!devolucionMensaje) return;
+    devolucionMensaje.textContent = texto || '';
+    devolucionMensaje.className = 'form-message' + (tipo ? ' ' + tipo : '');
+}
+
+function avisoDevolucion(venta) {
+    const metodo = String(venta.metodoPago || '').toUpperCase();
+    const pendiente = String(venta.estadoPago || '').toUpperCase() === 'PENDIENTE';
+
+    if (metodo === 'EFECTIVO' || metodo === 'DIGITAL') {
+        return 'Se repondrá todo el stock. Indica si la devolución se le dio en efectivo o por transferencia.';
+    }
+    if (metodo === 'FIADO' && pendiente) {
+        return 'Se repondrá todo el stock. Si el fiado no tenía abonos, solo se cancela la deuda; si ya tenía abonos, se devuelve lo abonado por el medio que elijas.';
+    }
+    if (metodo === 'FIADO') {
+        return 'Se repondrá todo el stock y se devolverá lo que ya se había abonado. Indica si se le dio en efectivo o por transferencia.';
+    }
+    return 'Se repondrá todo el stock. No se moverá dinero de la caja.';
+}
+
+function abrirDevolucion() {
+    if (!devolucionModal || !reciboActual || reciboActual.devuelta) {
+        return;
+    }
+
+    devolucionVentaActual = reciboActual;
+
+    const total = formatearMoneda(reciboActual.total);
+    const pago = etiquetaPago(reciboActual);
+    const metodoPago = String(reciboActual.metodoPago || '').toUpperCase();
+    const pendiente = String(reciboActual.estadoPago || '').toUpperCase() === 'PENDIENTE';
+    const tieneReembolso = metodoPago === 'EFECTIVO'
+        || metodoPago === 'DIGITAL'
+        || metodoPago === 'FIADO';
+
+    devolucionResumen.innerHTML = `
+        <div><span>Venta</span><strong>#${escaparHtml(reciboActual.idVenta)}</strong></div>
+        <div><span>Total</span><strong>${escaparHtml(total)}</strong></div>
+        <div><span>Forma de pago</span><strong>${escaparHtml(pago.texto)}</strong></div>
+        <div><span>Local</span><strong>${escaparHtml(reciboActual.local || '—')}</strong></div>
+    `;
+    devolucionAviso.textContent = avisoDevolucion(reciboActual);
+
+    if (devolucionMetodoCampo) {
+        devolucionMetodoCampo.hidden = !tieneReembolso;
+    }
+    if (devolucionMetodo) {
+        devolucionMetodo.disabled = !tieneReembolso;
+        devolucionMetodo.value = metodoPago === 'DIGITAL'
+            ? 'DIGITAL'
+            : 'FISICO';
+    }
+
+    devolucionPersona.value = '';
+    devolucionDocumento.value = '';
+    devolucionMotivo.value = '';
+    mostrarMensajeDevolucion('');
+
+    devolucionModal.classList.add('show');
+    devolucionModal.setAttribute('aria-hidden', 'false');
+    setTimeout(() => devolucionPersona.focus(), 50);
+}
+
+function cerrarDevolucion() {
+    if (!devolucionModal) return;
+    devolucionModal.classList.remove('show');
+    devolucionModal.setAttribute('aria-hidden', 'true');
+    devolucionVentaActual = null;
+}
+
+async function registrarDevolucion() {
+    if (!devolucionVentaActual || !devolucionConfirmar) {
+        return;
+    }
+
+    const devueltoPor = devolucionPersona.value.trim();
+    const motivo = devolucionMotivo.value.trim();
+    const metodoReembolso = devolucionMetodoCampo
+            && !devolucionMetodoCampo.hidden
+            && devolucionMetodo
+        ? devolucionMetodo.value
+        : 'SIN_REEMBOLSO';
+
+    if (devueltoPor.length < 3) {
+        mostrarMensajeDevolucion(
+            'Escribe quién devuelve el producto (mínimo 3 caracteres).', 'error');
+        devolucionPersona.focus();
+        return;
+    }
+    if (motivo.length < 5) {
+        mostrarMensajeDevolucion(
+            'Escribe el motivo de la devolución (mínimo 5 caracteres).', 'error');
+        devolucionMotivo.focus();
+        return;
+    }
+
+    const idVenta = devolucionVentaActual.idVenta;
+    const textoBoton = devolucionConfirmar.textContent;
+    devolucionConfirmar.disabled = true;
+    devolucionConfirmar.textContent = 'Registrando...';
+    mostrarMensajeDevolucion('');
+
+    try {
+        await Api.json(`/api/ventas/${idVenta}/devolucion`, {
+            method: 'POST',
+            body: {
+                devueltoPor,
+                documento: devolucionDocumento.value.trim(),
+                motivo,
+                metodoReembolso
+            }
+        });
+
+        cerrarDevolucion();
+        cerrarRecibo();
+        mostrarMensajeVenta('Devolución registrada. Stock y caja actualizados.', 'success');
+
+        await Promise.all([
+            cargarVentas(),
+            cargarInventario(),
+            cargarCaja()
+        ]);
+    } catch (error) {
+        console.error('Error al registrar la devolución:', error);
+        mostrarMensajeDevolucion(
+            error.message || 'No se pudo registrar la devolución.', 'error');
+    } finally {
+        devolucionConfirmar.disabled = false;
+        devolucionConfirmar.textContent = textoBoton;
+    }
+}
+
 if (reciboClose) reciboClose.addEventListener('click', cerrarRecibo);
 if (reciboCerrar) reciboCerrar.addEventListener('click', cerrarRecibo);
 if (reciboPdfBtn) reciboPdfBtn.addEventListener('click', descargarReciboPdf);
 if (reciboImprimirBtn) reciboImprimirBtn.addEventListener('click', imprimirRecibo);
+if (reciboDevolucionBtn) {
+    reciboDevolucionBtn.addEventListener('click', abrirDevolucion);
+}
+
+if (devolucionClose) devolucionClose.addEventListener('click', cerrarDevolucion);
+if (devolucionCancelar) devolucionCancelar.addEventListener('click', cerrarDevolucion);
+if (devolucionConfirmar) devolucionConfirmar.addEventListener('click', registrarDevolucion);
+if (devolucionModal) {
+    devolucionModal.addEventListener('click', evento => {
+        if (evento.target === devolucionModal) cerrarDevolucion();
+    });
+}
+document.addEventListener('keydown', evento => {
+    if (evento.key === 'Escape') cerrarDevolucion();
+});
 
 if (reciboModal) {
     reciboModal.addEventListener('click', evento => {

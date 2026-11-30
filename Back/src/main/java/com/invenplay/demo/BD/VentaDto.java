@@ -14,6 +14,8 @@ public class VentaDto {
     private BigDecimal total;
     private String metodoPago;
     private String estadoPago;
+    private boolean devuelta;
+    private DevolucionDto devolucion;
     private Integer idEmpleado;
     private Integer idVendedor;
     private String local;
@@ -29,6 +31,10 @@ public class VentaDto {
         this.total = venta.getTotal();
         this.metodoPago = venta.getMetodoPago();
         this.estadoPago = venta.getEstadoPago();
+        this.devuelta = venta.isDevuelta();
+        this.devolucion = venta.getDevolucion() != null
+                ? new DevolucionDto(venta.getDevolucion())
+                : null;
 
         Usuario local = venta.getEmpleado();
         Usuario quienVendio = venta.getVendedorEfectivo();
@@ -92,6 +98,22 @@ public class VentaDto {
 
     public void setEstadoPago(String estadoPago) {
         this.estadoPago = estadoPago;
+    }
+
+    public boolean isDevuelta() {
+        return devuelta;
+    }
+
+    public void setDevuelta(boolean devuelta) {
+        this.devuelta = devuelta;
+    }
+
+    public DevolucionDto getDevolucion() {
+        return devolucion;
+    }
+
+    public void setDevolucion(DevolucionDto devolucion) {
+        this.devolucion = devolucion;
     }
 
     public Integer getIdEmpleado() {

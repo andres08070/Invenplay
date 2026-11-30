@@ -212,21 +212,26 @@ public class EmpresaServicio {
                             nombreLocal(vendedor),
                             venta.getTotal(),
                             gananciaDe(venta),
+                            venta.isDevuelta(),
                             venta.getDetalles().stream()
                                     .map(VentaDetalleDto::new)
                                     .toList());
                 })
                 .toList();
 
-        BigDecimal total = ventas.stream()
+        List<VentaEmpresaDto> validas = ventas.stream()
+                .filter(venta -> !venta.devuelta())
+                .toList();
+
+        BigDecimal total = validas.stream()
                 .map(VentaEmpresaDto::total)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        BigDecimal ganancia = ventas.stream()
+        BigDecimal ganancia = validas.stream()
                 .map(VentaEmpresaDto::ganancia)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        long cantidad = ventas.size();
+        long cantidad = validas.size();
 
         BigDecimal ticketPromedio = cantidad > 0
                 ? total.divide(BigDecimal.valueOf(cantidad), 2, RoundingMode.HALF_UP)

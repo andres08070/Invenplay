@@ -15,6 +15,7 @@ public record VentaEmpresaDto(
         String vendedor,
         BigDecimal total,
         BigDecimal ganancia,
+        boolean devuelta,
         List<VentaDetalleDto> detalles
 ) {
 }

@@ -111,7 +111,29 @@ public class ReciboPdfServicio {
         texto(lineas, "Local: " + valor(dto.getLocal()), normal, 8.5f, TEXTO);
         texto(lineas, "Vendió: " + valor(dto.getVendedor()), normal, 8.5f, TEXTO);
         texto(lineas, "Pago: " + pago(dto.getMetodoPago()), normal, 8.5f, TEXTO);
-        texto(lineas, "Estado: " + estado(dto.getEstadoPago()), normal, 8.5f, TEXTO);
+        texto(lineas, "Estado: " + (dto.isDevuelta()
+                ? "Devuelta"
+                : estado(dto.getEstadoPago())), normal, 8.5f, TEXTO);
+
+        if (dto.isDevuelta() && dto.getDevolucion() != null) {
+            separador(lineas);
+            centrar(lineas, "DEVOLUCIÓN", negrita, 8, TEXTO, 0, 3);
+            texto(lineas, "Devuelve: " + valor(dto.getDevolucion().devueltoPor()),
+                    normal, 8, TEXTO);
+            if (dto.getDevolucion().documento() != null
+                    && !dto.getDevolucion().documento().isBlank()) {
+                texto(lineas, "Documento: " + dto.getDevolucion().documento(),
+                        normal, 8, GRIS);
+            }
+            texto(lineas, "Motivo: " + valor(dto.getDevolucion().motivo()),
+                    normal, 8, TEXTO);
+            texto(lineas, "Reembolso: " + reembolso(
+                    dto.getDevolucion().metodoReembolso())
+                    + " " + moneda(dto.getDevolucion().monto()),
+                    normal, 8, TEXTO);
+            texto(lineas, "Fecha devolución: " + fecha(dto.getDevolucion().fecha()),
+                    normal, 8, GRIS);
+        }
 
         separador(lineas);
 
@@ -307,6 +329,15 @@ public class ReciboPdfServicio {
             case "DIGITAL" -> "Digital";
             case "FIADO" -> "Fiado";
             default -> metodo;
+        };
+    }
+
+    private String reembolso(String metodo) {
+        if (metodo == null) return "Sin reembolso";
+        return switch (metodo.toUpperCase(Locale.ROOT)) {
+            case "FISICO" -> "Efectivo";
+            case "DIGITAL" -> "Transferencia";
+            default -> "Sin reembolso";
         };
     }
 

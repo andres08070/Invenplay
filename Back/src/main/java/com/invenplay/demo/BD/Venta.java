@@ -62,6 +62,13 @@ public class Venta {
     @Column(name = "estado_pago", nullable = false, length = 12)
     private String estadoPago = "PAGADA";
 
+    /** Una venta devuelta no vuelve a contar como ingreso. */
+    @Column(name = "devuelta", nullable = false)
+    private boolean devuelta = false;
+
+    @OneToOne(mappedBy = "venta", fetch = FetchType.LAZY)
+    private DevolucionVenta devolucion;
+
     @Column(name = "fecha", nullable = false)
     private OffsetDateTime fecha;
 
@@ -142,6 +149,22 @@ public class Venta {
 
     public void setEstadoPago(String estadoPago) {
         this.estadoPago = estadoPago;
+    }
+
+    public boolean isDevuelta() {
+        return devuelta;
+    }
+
+    public void setDevuelta(boolean devuelta) {
+        this.devuelta = devuelta;
+    }
+
+    public DevolucionVenta getDevolucion() {
+        return devolucion;
+    }
+
+    public void setDevolucion(DevolucionVenta devolucion) {
+        this.devolucion = devolucion;
     }
 
     public OffsetDateTime getFecha() {

@@ -63,7 +63,7 @@ public interface RepositorioVenta extends JpaRepository<Venta, Integer> {
      */
     @EntityGraph(attributePaths = {
             "detalles", "detalles.producto", "empleado", "vendedor",
-            "usuario", "usuario.empresa"})
+            "usuario", "usuario.empresa", "devolucion"})
     @Query("SELECT v FROM Venta v "
             + "LEFT JOIN v.usuario u "
             + "LEFT JOIN u.empresa e "
@@ -82,7 +82,7 @@ public interface RepositorioVenta extends JpaRepository<Venta, Integer> {
      */
     @EntityGraph(attributePaths = {
             "detalles", "detalles.producto", "empleado", "vendedor",
-            "usuario", "usuario.empresa"})
+            "usuario", "usuario.empresa", "devolucion"})
     @Query("SELECT v FROM Venta v "
             + "LEFT JOIN v.usuario u "
             + "LEFT JOIN u.empresa e "
@@ -105,6 +105,7 @@ public interface RepositorioVenta extends JpaRepository<Venta, Integer> {
             + "LEFT JOIN v.empleado emp "
             + "LEFT JOIN v.vendedor vend "
             + "WHERE " + DE_LA_EMPRESA + " AND " + DEL_LOCAL + " AND " + DEL_VENDEDOR + " "
+            + "AND v.devuelta = false "
             + "AND v.fecha >= :inicio AND v.fecha < :fin "
             + "ORDER BY v.fecha ASC")
     List<Venta> buscarEntre(@Param("idEmpresa") Integer idEmpresa,
@@ -139,6 +140,7 @@ public interface RepositorioVenta extends JpaRepository<Venta, Integer> {
             + "LEFT JOIN v.empleado emp "
             + "LEFT JOIN v.vendedor vend "
             + "WHERE " + DE_LA_EMPRESA + " AND " + DEL_LOCAL + " AND " + DEL_VENDEDOR + " "
+            + "AND v.devuelta = false "
             + "AND v.fecha >= :inicio AND v.fecha < :fin")
     long contarEntre(@Param("idEmpresa") Integer idEmpresa,
                      @Param("idEmpleado") int idEmpleado,
@@ -153,6 +155,7 @@ public interface RepositorioVenta extends JpaRepository<Venta, Integer> {
             + "LEFT JOIN v.empleado emp "
             + "LEFT JOIN v.vendedor vend "
             + "WHERE " + DE_LA_EMPRESA + " AND " + DEL_LOCAL + " AND " + DEL_VENDEDOR + " "
+            + "AND v.devuelta = false "
             + "AND v.fecha >= :inicio AND v.fecha < :fin")
     BigDecimal sumarTotalEntre(@Param("idEmpresa") Integer idEmpresa,
                                @Param("idEmpleado") int idEmpleado,
@@ -166,7 +169,8 @@ public interface RepositorioVenta extends JpaRepository<Venta, Integer> {
             + "LEFT JOIN u.empresa e "
             + "LEFT JOIN v.empleado emp "
             + "LEFT JOIN v.vendedor vend "
-            + "WHERE " + DE_LA_EMPRESA + " AND " + DEL_LOCAL + " AND " + DEL_VENDEDOR)
+            + "WHERE " + DE_LA_EMPRESA + " AND " + DEL_LOCAL + " AND " + DEL_VENDEDOR
+            + " AND v.devuelta = false")
     long contarTotal(@Param("idEmpresa") Integer idEmpresa,
                      @Param("idEmpleado") int idEmpleado,
                      @Param("idVendedor") int idVendedor);
@@ -177,7 +181,8 @@ public interface RepositorioVenta extends JpaRepository<Venta, Integer> {
             + "LEFT JOIN u.empresa e "
             + "LEFT JOIN v.empleado emp "
             + "LEFT JOIN v.vendedor vend "
-            + "WHERE " + DE_LA_EMPRESA + " AND " + DEL_LOCAL + " AND " + DEL_VENDEDOR)
+            + "WHERE " + DE_LA_EMPRESA + " AND " + DEL_LOCAL + " AND " + DEL_VENDEDOR
+            + " AND v.devuelta = false")
     BigDecimal sumarTotal(@Param("idEmpresa") Integer idEmpresa,
                           @Param("idEmpleado") int idEmpleado,
                           @Param("idVendedor") int idVendedor);
@@ -194,6 +199,7 @@ public interface RepositorioVenta extends JpaRepository<Venta, Integer> {
             + "LEFT JOIN v.vendedor vend "
             + "LEFT JOIN FETCH d.producto "
             + "WHERE " + DE_LA_EMPRESA + " AND " + DEL_LOCAL + " AND " + DEL_VENDEDOR + " "
+            + "AND v.devuelta = false "
             + "AND v.fecha >= :inicio AND v.fecha < :fin")
     List<VentaDetalle> buscarDetallesEntre(@Param("idEmpresa") Integer idEmpresa,
                                            @Param("idEmpleado") int idEmpleado,
@@ -210,6 +216,7 @@ public interface RepositorioVenta extends JpaRepository<Venta, Integer> {
             + "LEFT JOIN v.empleado emp "
             + "LEFT JOIN v.vendedor vend "
             + "WHERE " + DE_LA_EMPRESA + " AND " + DEL_LOCAL + " AND " + DEL_VENDEDOR + " "
+            + "AND v.devuelta = false "
             + "AND v.fecha >= :inicio AND v.fecha < :fin")
     BigDecimal sumarGananciaEntre(@Param("idEmpresa") Integer idEmpresa,
                                   @Param("idEmpleado") int idEmpleado,

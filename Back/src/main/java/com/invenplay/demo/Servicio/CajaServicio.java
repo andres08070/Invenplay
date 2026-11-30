@@ -44,6 +44,7 @@ public class CajaServicio {
     public static final String TIPO_PAGO_FIADO = "PAGO_FIADO";
     public static final String TIPO_INGRESO = "INGRESO";
     public static final String TIPO_RETIRO = "RETIRO";
+    public static final String TIPO_DEVOLUCION = "DEVOLUCION";
 
     private static final int MAX_MOVIMIENTOS = 100;
     private static final BigDecimal MONTO_MAXIMO = new BigDecimal("999999999.99");
@@ -271,6 +272,27 @@ public class CajaServicio {
         registrar(venta.getUsuario(), venta.getEmpleado(), venta,
                 TIPO_VENTA, medio, venta.getTotal(),
                 "Venta #" + venta.getIdVenta(), venta.getFecha());
+    }
+
+    /** Registra la salida de dinero de una devolución total. */
+    @Transactional
+    public void registrarDevolucion(Venta venta, String medio, BigDecimal monto,
+                                    String descripcion) {
+        if (venta == null || venta.getEmpleado() == null
+                || venta.getUsuario() == null) {
+            return;
+        }
+        if (monto == null || monto.compareTo(BigDecimal.ZERO) <= 0) {
+            return;
+        }
+        if (!MEDIO_FISICO.equals(medio) && !MEDIO_DIGITAL.equals(medio)) {
+            throw new IllegalArgumentException(
+                    "El reembolso debe ser FISICO o DIGITAL");
+        }
+
+        registrar(venta.getUsuario(), venta.getEmpleado(), venta,
+                TIPO_DEVOLUCION, medio, monto.negate(),
+                descripcion, OffsetDateTime.now(zonaNegocio.zona()));
     }
 
     /** Registra el cobro (total o abono) de un fiado en el medio elegido. */

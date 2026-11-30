@@ -25,6 +25,7 @@ public class FiadoServicio {
 
     public static final String ESTADO_PENDIENTE = "PENDIENTE";
     public static final String ESTADO_PAGADO = "PAGADO";
+    public static final String ESTADO_DEVUELTO = "DEVUELTO";
 
     public static final String MEDIO_FISICO = CajaServicio.MEDIO_FISICO;
     public static final String MEDIO_DIGITAL = CajaServicio.MEDIO_DIGITAL;
@@ -216,6 +217,10 @@ public class FiadoServicio {
         BigDecimal montoCobrado = BigDecimal.ZERO;
 
         for (Fiado fiado : fiados) {
+            if (ESTADO_DEVUELTO.equalsIgnoreCase(fiado.getEstado())) {
+                continue;
+            }
+
             BigDecimal total = fiado.getMonto() != null
                     ? fiado.getMonto()
                     : BigDecimal.ZERO;
@@ -281,9 +286,11 @@ public class FiadoServicio {
 
         String valor = estado.trim().toUpperCase();
 
-        if (!ESTADO_PENDIENTE.equals(valor) && !ESTADO_PAGADO.equals(valor)) {
+        if (!ESTADO_PENDIENTE.equals(valor)
+                && !ESTADO_PAGADO.equals(valor)
+                && !ESTADO_DEVUELTO.equals(valor)) {
             throw new IllegalArgumentException(
-                    "El estado debe ser PENDIENTE o PAGADO");
+                    "El estado debe ser PENDIENTE, PAGADO o DEVUELTO");
         }
 
         return valor;

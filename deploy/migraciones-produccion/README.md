@@ -70,6 +70,9 @@ psql -U invenplay -d invenplay -f 10-fiados-abonos.sql
 
 # Cierre de caja por sesiones.
 psql -U invenplay -d invenplay -f 11-cierre-caja.sql
+
+# Devoluciones totales de ventas (stock, caja y motivo).
+psql -U invenplay -d invenplay -f 12-devoluciones.sql
 ```
 
 ## Qué hace cada archivo
@@ -89,6 +92,7 @@ psql -U invenplay -d invenplay -f 11-cierre-caja.sql
 | `09-caja-fiados.sql` | Agrega `ventas.metodo_pago`/`estado_pago`, la tabla `caja_movimientos` (caja física/digital del local) y la tabla `fiados` (ventas a crédito con datos del deudor). Índices, CHECK y FK. No borra registros. |
 | `10-fiados-abonos.sql` | Agrega `fiados.monto_pagado` para registrar abonos parciales; los fiados ya pagados se completan con su monto. CHECK de saldo y backfill. Es idempotente. |
 | `11-cierre-caja.sql` | Crea `caja_sesiones` y agrega `caja_movimientos.id_sesion`. Asocia los movimientos existentes a una sesión abierta, agrega FK, índice único de caja abierta por local e índices de consulta. Es idempotente. |
+| `12-devoluciones.sql` | Agrega `ventas.devuelta`, crea `devoluciones` y permite el tipo `DEVOLUCION` en caja y el estado `DEVUELTO` en fiados. No borra información. |
 | `99-revertir-asignacion.sql` | Deshace la asignación de 03/03b usando la tabla de respaldo. |
 
 ## Detalles importantes

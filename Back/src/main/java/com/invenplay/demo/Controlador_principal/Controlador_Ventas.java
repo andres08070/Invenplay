@@ -1,12 +1,16 @@
 package com.invenplay.demo.Controlador_principal;
 
 
+import com.invenplay.demo.BD.DevolucionDto;
+import com.invenplay.demo.BD.DevolucionRequest;
+import com.invenplay.demo.BD.DevolucionVenta;
 import com.invenplay.demo.BD.ResumenVentasDto;
 import com.invenplay.demo.BD.Usuario;
 import com.invenplay.demo.BD.Venta;
 import com.invenplay.demo.BD.VentaDto;
 import com.invenplay.demo.BD.VentaRequest;
 import com.invenplay.demo.Repositorio.RepositorioUsuario;
+import com.invenplay.demo.Servicio.DevolucionServicio;
 import com.invenplay.demo.Servicio.InventarioServicio;
 import com.invenplay.demo.Servicio.ReciboPdfServicio;
 import com.invenplay.demo.Servicio.VentaServicio;
@@ -46,6 +50,9 @@ public class Controlador_Ventas {
 
     @Autowired
     private ReciboPdfServicio reciboPdfServicio;
+
+    @Autowired
+    private DevolucionServicio devolucionServicio;
 
     /**
      * Historial de ventas de la empresa junto con sus totales.
@@ -107,6 +114,70 @@ public class Controlador_Ventas {
                     .body(pdf);
 
         } catch (IllegalArgumentException | NoSuchElementException error) {
+            return ResponseEntity.status(404).body(Map.of(
+                    "success", false,
+                    "message", error.getMessage()));
+        }
+    }
+
+    /**
+     * Registra la devolución total de un recibo. Repone el stock, mueve la
+     * caja y deja el motivo y la persona que devuelve.
+     */
+    @PostMapping("/{idVenta}/devolucion")
+    public ResponseEntity<?> devolver(
+            @PathVariable Integer idVenta,
+            @RequestBody DevolucionRequest solicitud) {
+
+        UsuarioSesion sesion = sesionActual.usuario();
+
+        if (!(sesion.esEmpresa() || sesion.esEmpleado() || sesion.esVendedor())) {
+            return ResponseEntity.status(403).body(Map.of(
+                    "success", false,
+                    "message", "No puedes registrar devoluciones"));
+        }
+
+        try {
+            Usuario empresa = empresaEfectiva(sesion.idEmpresa());
+            Integer idEmpresa = empresa.getIdUsuario();
+
+            Venta venta = ventaServicio.obtenerParaRecibo(
+                    idVenta, idEmpresa,
+                    idLocalDeLaSesion(), idVendedorDeLaSesion());
+
+            DevolucionVenta devolucion = devolucionServicio.registrar(
+                    venta, solicitud, sesion);
+
+            List<VentaDto> ventas = ventaServicio
+                    .listarVentas(idEmpresa, idLocalDeLaSesion(), idVendedorDeLaSesion())
+                    .stream()
+                    .map(VentaDto::new)
+                    .toList();
+
+            Map<String, Object> respuesta = new LinkedHashMap<>();
+            respuesta.put("success", true);
+            respuesta.put("message", "Devolución registrada correctamente");
+            respuesta.put("devolucion", new DevolucionDto(devolucion));
+            respuesta.put("venta", new VentaDto(venta));
+            respuesta.put("ventas", ventas);
+            respuesta.put("resumen", ventaServicio.obtenerResumen(
+                    idEmpresa, idLocalDeLaSesion(), idVendedorDeLaSesion()));
+
+            if (venta.getEmpleado() != null) {
+                Integer idLocalVenta = venta.getEmpleado().getIdUsuario();
+                respuesta.put("productos",
+                        inventarioServicio.listarPorLocal(idEmpresa, idLocalVenta));
+                respuesta.put("resumenInventario",
+                        inventarioServicio.obtenerResumenLocal(idEmpresa, idLocalVenta));
+            }
+
+            return ResponseEntity.ok(respuesta);
+
+        } catch (IllegalArgumentException error) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "success", false,
+                    "message", error.getMessage()));
+        } catch (NoSuchElementException error) {
             return ResponseEntity.status(404).body(Map.of(
                     "success", false,
                     "message", error.getMessage()));
