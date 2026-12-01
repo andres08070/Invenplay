@@ -35,6 +35,8 @@ Antes de publicar o vender la aplicación:
 
 - Frontend: abre `Frond/Index.html` con Live Server (`http://127.0.0.1:5500`). El backend también entrega las páginas en `http://localhost:8080`, pero en desarrollo los estilos y scripts se sirven con Live Server.
 
+Los tres paneles comparten `Frond/css/shell.css` y `Frond/js/shell.js`. En escritorio el menú lateral queda como una barra de iconos de 84 px y se expande al pasar el cursor o al enfocar con el teclado; en móvil (≤900 px) funciona como panel deslizante con fondo oscuro, cierre con Escape o botón, bloqueo del scroll y foco atrapado. Si se agrega o cambia un enlace del menú, hay que replicarlo en `Dashboar-inicio.html`, `Dashboar-empresa.html` y `Dashboard-admin.html`.
+
 `Frond/js/config.js` arma la URL de la API con el **mismo hostname** de la página. No mezcles `localhost` en la página con `127.0.0.1` en la API (o al revés): el navegador los trata como sitios distintos, no envía la cookie `XSRF-TOKEN` y el login falla con "Token CSRF inválido o ausente". Si la página ya viene del backend (puerto 8080 o el dominio de producción), se usan rutas relativas y no hay CORS de por medio. Los orígenes permitidos por defecto están en `app.cors.allowed-origins` (`application.properties`).
 
 ## Rutas y protección de páginas
@@ -237,6 +239,76 @@ La atención es por **WhatsApp: +57 324 310 0882**.
 - El enlace está en el inicio de sesión (“¿Olvidaste tu contraseña o necesitas ayuda?”) y en el menú lateral de los paneles (“Soporte”).
 - La aplicación **no envía correos**: no hay SMTP, ni recuperación por correo, ni formulario de contacto por correo. Si un usuario olvida su contraseña, escribe por WhatsApp y el administrador la restablece desde el panel de usuarios.
 
+## Suscripciones y pagos con Wompi
+
+La empresa renueva su suscripción sola: elige un paquete de días en la pestaña **Suscripción** de su panel y paga en Wompi con **PSE**, Nequi o tarjeta. Los días se suman en el momento en que la pasarela aprueba el pago.
+
+Cómo funciona:
+
+1. `GET /api/pagos/planes` devuelve los paquetes activos.
+2. `POST /api/pagos/orden` recibe **solo el id del plan**. El servidor toma los días y el precio de `planes_suscripcion`, crea la orden con una referencia única y devuelve la URL del Web Checkout **firmada** con el secreto de integridad. El navegador nunca decide el monto.
+3. Wompi cobra y envía el evento `transaction.updated` a `POST /api/pagos/wompi/eventos`. El servidor valida la firma SHA-256, bloquea la fila del pago y suma los días **una sola vez** (los reintentos de Wompi son idempotentes).
+4. Al volver, el panel consulta `GET /api/pagos/estado/{referencia}`. Si el evento no ha llegado y hay llave privada configurada, se concilia contra la API de Wompi.
+
+Reglas:
+
+- Si la suscripción sigue vigente, los días se suman al final; si venció, se cuentan desde el momento del pago (igual que el ajuste manual del administrador).
+- La compra está disponible **aunque la suscripción esté vencida**: `/api/pagos/**` no pasa por el interceptor de suscripción.
+- Solo la cuenta `Empresa` compra. Empleados y vendedores heredan la suscripción y no pueden pagar.
+- PSE es un débito puntual: no hay cobro automático ni tokenización. Cada renovación es una compra nueva.
+
+Los precios se editan en **Administración → Planes y pagos** (`/api/admin/planes`), sin volver a compilar. El campo "IVA incluido (%)" es informativo: el precio del plan **ya incluye** ese IVA; no se suma al total. Los pagos ya hechos conservan sus días y su valor.
+
+Configuración (variables de entorno; ver `deploy/invenplay.env.example`):
+
+| Variable | Para qué |
+|---|---|
+| `WOMPI_PUBLIC_KEY` | llave pública del comercio |
+| `WOMPI_INTEGRITY_SECRET` | firma la URL del checkout |
+| `WOMPI_EVENTS_SECRET` | valida los eventos del webhook |
+| `WOMPI_PRIVATE_KEY` | conciliar transacciones por API (opcional) |
+| `WOMPI_API_URL` | `https://sandbox.wompi.co/v1` o `https://production.wompi.co/v1` |
+| `PAGOS_URL_RETORNO` | a dónde vuelve el cliente (`https://invenplay.com/empresa`) |
+
+### Panel de administración
+
+La administración tiene cuatro vistas (menú lateral): **Usuarios**, **Membresías**, **Pagos** y **Llaves Wompi**.
+
+- **Membresías**: tarjetas con los planes activos e inactivos, con "Nuevo plan" y atajos de 1 mes / 3 meses / 6 meses / 1 año. Mientras se escribe el precio muestra el valor por día y cuánto ahorra frente al plan mensual. IVA y orden quedan en "Opciones avanzadas" para no estorbar.
+- **Pagos**: filtros por estado, por empresa (nombre, correo, NIT o referencia) y por periodo (7/30/90 días, un año o todo), con resumen de lo cobrado y lo pendiente.
+- **Llaves Wompi**: ambiente, llave pública, secreto de integridad, secreto de eventos, llave privada, URL de retorno y vigencia del checkout.
+
+Las llaves se pueden cargar desde ese panel, sin editar archivos en el servidor:
+
+- Se guardan **cifradas** (AES-GCM) con una clave derivada de `DB_PASSWORD`, así que un respaldo de la base por sí solo no las expone.
+- Al navegador solo llegan enmascaradas (`pub_test_…4f2a`); los secretos nunca se devuelven completos.
+- Lo guardado en el panel tiene prioridad; si un campo está vacío ahí, se usa la variable de entorno. "Quitar y usar variables de entorno" borra la fila y vuelve al `.env`.
+- El cambio aplica al instante, sin reiniciar.
+- Si cambias `DB_PASSWORD`, las llaves guardadas dejan de poder descifrarse: el panel lo avisa y hay que volver a guardarlas.
+
+En el dashboard de comercios de Wompi se registra la URL de eventos:
+
+- Pruebas: `https://tu-dominio-de-pruebas/api/pagos/wompi/eventos`
+- Producción: `https://invenplay.com/api/pagos/wompi/eventos`
+
+Sin llaves la aplicación arranca igual: los paquetes aparecen deshabilitados y el panel avisa que el pago en línea no está habilitado.
+
+Requisitos de la cuenta Wompi (persona natural): RUT en PDF original de la DIAN y cuenta Bancolombia o Nequi a tu nombre; no piden cámara de comercio. La comisión del plan Agregador es **2,65% + $700 + IVA** por transacción aprobada y el dinero llega el siguiente día hábil.
+
+Pendientes legales y contables (no los resuelve el código):
+
+- **Facturación electrónica DIAN**: obligatoria si eres responsable de IVA o si superas 3.500 UVT al año. Wompi factura su comisión, no tu venta.
+- **IVA**: confirmar con el contador si los precios van con IVA incluido y a qué tarifa.
+- **Ley 1480 de 2011**: precio total visible, derecho de retracto y reversión del pago (5 días hábiles). Falta publicar la política de pagos, devoluciones y retracto.
+- **Ley 1581 de 2012**: autorización de tratamiento de datos (ya existe `Privacidad.html`); hay que mencionar que los datos se comparten con Wompi.
+
+Prueba de la criptografía de la integración:
+
+```powershell
+cd Back
+.\mvnw.cmd test -Dtest=WompiServicioTest
+```
+
 ## Base de datos
 
 El respaldo completo de PostgreSQL está en `Invenplay.sql` (esquema, funciones, triggers, índices y datos). Es el mismo esquema que usan las entidades JPA, con el respaldo de la base actual.
@@ -276,6 +348,8 @@ Importante:
 - Para la caja y los fiados, aplica `deploy/migraciones-produccion/09-caja-fiados.sql`. Agrega `ventas.metodo_pago`, `ventas.estado_pago`, la tabla `caja_movimientos` y la tabla `fiados`. Es idempotente.
 - Para permitir abonos parciales en los fiados, aplica `deploy/migraciones-produccion/10-fiados-abonos.sql`. Agrega `fiados.monto_pagado` y completa los fiados que ya estaban pagados. Es idempotente.
 - Para el cierre de caja por sesiones, aplica `deploy/migraciones-produccion/11-cierre-caja.sql`. Crea `caja_sesiones`, asocia los movimientos existentes a una sesión abierta y agrega el índice de una sola caja abierta por local. Es idempotente.
+- Para los pagos de suscripción con Wompi, aplica `deploy/migraciones-produccion/13-pagos-wompi.sql`. Crea `planes_suscripcion` y `pagos_suscripcion` y carga los paquetes de arranque (30/90/180/365 días con 50.000 y 500.000 de referencia). Ajusta los precios desde el panel de administración. Es idempotente.
+- Para cargar las llaves de Wompi desde el panel, aplica `deploy/migraciones-produccion/14-configuracion-pagos.sql`. Crea `configuracion_pagos`; sin fila, la aplicación sigue usando las variables de entorno. Es idempotente.
 
 ## Temas y advertencias
 

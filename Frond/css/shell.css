@@ -1,0 +1,430 @@
+/* ============================================================
+   InvenPlay - Shell compartido de los paneles
+   Se carga DESPUÉS del CSS de cada panel para poder ajustar
+   el menú lateral y el comportamiento en pantallas pequeñas.
+
+   1. Escritorio: el menú se recoge a una barra de iconos y se
+      expande al pasar el cursor o al enfocar con el teclado.
+   2. Móvil: menú deslizante con fondo oscuro y botón de cierre.
+   3. Ajustes base: inputs sin zoom en iOS, modales, movimiento.
+   ============================================================ */
+
+/* ------------------------------------------------------------
+   1. ESCRITORIO: barra de iconos + expansión al pasar el cursor
+   ------------------------------------------------------------ */
+@media (min-width: 901px) and (hover: hover) and (pointer: fine) {
+    :root {
+        --sidebar-width: 84px;
+    }
+
+    .sidebar {
+        width: 84px;
+        padding-left: 12px;
+        padding-right: 12px;
+        transition: width 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+                    padding 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+                    box-shadow 0.28s ease;
+        /* Pequeña espera antes de recogerse: evita parpadeos al
+           cruzar el borde con el cursor. */
+        transition-delay: 0.12s;
+    }
+
+    :is(.sidebar:hover, .sidebar:focus-within:has(:focus-visible), .sidebar.is-expanded) {
+        width: 260px;
+        padding-left: 20px;
+        padding-right: 20px;
+        box-shadow: 8px 0 32px rgba(0, 0, 0, 0.3);
+        transition-delay: 0s;
+    }
+
+    .sidebar-logo {
+        justify-content: center;
+    }
+
+    .sidebar-logo-text {
+        display: none;
+    }
+
+    :is(.sidebar:hover, .sidebar:focus-within:has(:focus-visible), .sidebar.is-expanded) .sidebar-logo-text {
+        display: block;
+    }
+
+    /* Con el menú recogido solo se ve el icono; la etiqueta sigue
+       en el DOM (lectores de pantalla) y aparece al expandir. */
+    .sidebar-menu a,
+    .sidebar-footer a {
+        justify-content: center;
+        gap: 0;
+        padding-left: 0;
+        padding-right: 0;
+        font-size: 0;
+        transition: background-color 0.2s ease, color 0.2s ease,
+                    padding 0.2s ease, transform 0.2s ease;
+    }
+
+    :is(.sidebar:hover, .sidebar:focus-within:has(:focus-visible), .sidebar.is-expanded) .sidebar-menu a,
+    :is(.sidebar:hover, .sidebar:focus-within:has(:focus-visible), .sidebar.is-expanded) .sidebar-footer a {
+        justify-content: flex-start;
+        gap: 12px;
+        padding-left: 15px;
+        padding-right: 15px;
+        font-size: 14px;
+    }
+
+    .sidebar-legal {
+        display: none;
+    }
+
+    :is(.sidebar:hover, .sidebar:focus-within:has(:focus-visible), .sidebar.is-expanded) .sidebar-legal {
+        display: flex;
+    }
+
+    .main-content {
+        margin-left: var(--sidebar-width);
+    }
+}
+
+/* ------------------------------------------------------------
+   2. MÓVIL / TABLET: menú deslizante
+   ------------------------------------------------------------ */
+.sidebar-menu a,
+.sidebar-footer a {
+    white-space: nowrap;
+}
+
+.sidebar-close {
+    display: none;
+    position: absolute;
+    top: max(14px, env(safe-area-inset-top));
+    right: 14px;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 2;
+}
+
+.sidebar-close svg {
+    width: 20px;
+    height: 20px;
+}
+
+.sidebar-close:hover {
+    background: rgba(255, 255, 255, 0.26);
+}
+
+.sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 99;
+    background: rgba(24, 6, 22, 0.55);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+
+.sidebar-backdrop.show {
+    opacity: 1;
+    visibility: visible;
+}
+
+@media (max-width: 900px) {
+    body.menu-open {
+        overflow: hidden;
+    }
+
+    /* Barra superior fija: evita que el botón hamburguesa quede
+       flotando encima de los campos al hacer scroll. */
+    body::before {
+        content: '';
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: calc(64px + env(safe-area-inset-top));
+        background: var(--color-bg);
+        border-bottom: 1px solid var(--color-border-soft);
+        box-shadow: 0 4px 14px rgba(var(--rgb-purple), 0.06);
+        z-index: 99;
+    }
+
+    .sidebar {
+        width: min(86vw, 300px);
+        padding-top: max(22px, env(safe-area-inset-top));
+        padding-bottom: max(18px, env(safe-area-inset-bottom));
+        transform: translateX(-100%);
+        visibility: hidden;
+        /* Al cerrar, la visibilidad se mantiene hasta que termina el
+           deslizamiento. Al abrir se vuelve visible de inmediato para
+           que el foco pueda entrar al menú. */
+        transition: transform 0.28s ease, visibility 0s linear 0.28s;
+        box-shadow: 12px 0 40px rgba(0, 0, 0, 0.35);
+    }
+
+    .sidebar.open {
+        transform: translateX(0);
+        visibility: visible;
+        transition: transform 0.28s ease, visibility 0s;
+    }
+
+    .sidebar-close {
+        display: inline-flex;
+    }
+
+    /* El botón hamburguesa deja de estorbar cuando el menú está abierto. */
+    body.menu-open .menu-toggle {
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .menu-toggle {
+        top: max(16px, env(safe-area-inset-top));
+        left: max(16px, env(safe-area-inset-left));
+        width: 44px;
+        height: 44px;
+    }
+
+    .main-content {
+        margin-left: 0;
+        padding: calc(76px + env(safe-area-inset-top)) 16px 32px;
+    }
+
+    .modal-overlay {
+        padding: 12px;
+    }
+
+    .modal {
+        max-height: 90dvh;
+    }
+}
+
+@media (min-width: 901px) {
+    .sidebar-backdrop {
+        display: none;
+    }
+}
+
+/* Foco visible en el menú (teclado) */
+.sidebar-menu a:focus-visible,
+.sidebar-footer a:focus-visible,
+.sidebar-close:focus-visible,
+.menu-toggle:focus-visible {
+    outline: 3px solid #ffc300;
+    outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------
+   3. AJUSTES BASE
+   ------------------------------------------------------------ */
+
+/* iOS hace zoom automático al enfocar un campo con letra < 16px.
+   Aplica también en horizontal y en tablet. */
+@media (max-width: 900px) {
+    .form-field input,
+    .form-field select,
+    .form-field textarea,
+    .search-box input,
+    .filter-select,
+    input[type="text"],
+    input[type="email"],
+    input[type="password"],
+    input[type="number"],
+    input[type="search"],
+    input[type="tel"],
+    input[type="date"],
+    select,
+    textarea {
+        font-size: 16px;
+    }
+
+    .btn {
+        min-height: 44px;
+    }
+}
+
+@media (max-width: 640px) {
+    .panel {
+        padding: 16px;
+    }
+
+    .header-left h1 {
+        font-size: 20px;
+    }
+
+    .modal {
+        width: calc(100vw - 24px);
+        padding-bottom: calc(16px + env(safe-area-inset-bottom));
+    }
+
+    /* Tarjetas de resumen compactas: en una sola columna ocupaban
+       casi toda la pantalla antes de llegar al formulario. */
+    .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .stat-card {
+        padding: 14px;
+    }
+
+    .stat-icon {
+        width: 34px;
+        height: 34px;
+    }
+
+    .stat-value {
+        font-size: 22px;
+    }
+
+    .stat-label {
+        font-size: 11px;
+    }
+
+    /* Si el número de tarjetas es impar, la última ocupa el ancho
+       completo en lugar de dejar un hueco. */
+    .stats-grid > .stat-card:nth-child(odd):last-child {
+        grid-column: 1 / -1;
+    }
+}
+
+/* Barra de cobro fija al vender desde el celular */
+@media (max-width: 700px) {
+    .cart-checkout {
+        position: sticky;
+        bottom: calc(10px + env(safe-area-inset-bottom));
+        z-index: 6;
+        margin-top: 10px;
+        padding: 12px;
+        border: 1px solid var(--color-border-soft);
+        border-radius: 16px;
+        background: var(--color-surface);
+        box-shadow: 0 12px 30px rgba(var(--rgb-purple), 0.18);
+    }
+
+    .cart-checkout .cart-total {
+        margin-top: 0;
+        padding-top: 0;
+        border-top: 0;
+    }
+
+    .cart-checkout .form-actions {
+        margin-top: 10px;
+    }
+
+    .cart-checkout .form-actions .btn {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+}
+
+/* Tablas de empresa como tarjetas en pantallas pequeñas */
+@media (max-width: 700px) {
+    .table-wrapper {
+        overflow: visible;
+    }
+
+    .data-table {
+        display: block;
+    }
+
+    .data-table thead {
+        display: none;
+    }
+
+    .data-table tbody {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .data-table tbody tr {
+        display: block;
+        padding: 12px 14px;
+        border: 1px solid var(--color-border-soft);
+        border-radius: 14px;
+        background: var(--color-surface);
+    }
+
+    .data-table tbody tr:hover {
+        background: var(--color-surface);
+    }
+
+    .data-table td {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 5px 0;
+        border: 0;
+        font-size: 12.5px;
+    }
+
+    .data-table td::before {
+        content: attr(data-label);
+        flex: 0 0 auto;
+        max-width: 48%;
+        font-size: 9.5px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--color-text-light);
+    }
+
+    .data-table td:not([data-label])::before,
+    .data-table td[data-label=""]::before {
+        display: none;
+    }
+
+    .data-table td:first-child {
+        font-weight: 600;
+        color: var(--color-purple);
+    }
+}
+
+/* En pantallas táctiles no tiene sentido el desplazamiento por hover. */
+@media (hover: none) {
+    .sidebar-menu a:hover {
+        transform: none;
+    }
+}
+
+/* Respeta la preferencia de menos movimiento */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+@supports (height: 100dvh) {
+    body {
+        min-height: 100dvh;
+    }
+}
+
+/* overflow-x: hidden en el body crea un contenedor de scroll y puede
+   romper position: sticky (barra de cobro). clip recorta igual pero
+   sin crear ese contenedor. */
+@supports (overflow: clip) {
+    body {
+        overflow-x: clip;
+    }
+}
+
+@media print {
+    body::before {
+        display: none;
+    }
+}

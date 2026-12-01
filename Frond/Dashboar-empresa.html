@@ -21,12 +21,13 @@
     </script>
     <link rel="icon" type="image/png" href="/logo-invenplay.png?v=2">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/poppins@5.0.0/index.min.css">
-    <link rel="stylesheet" href="css/empresa.css?v=20261129-16">
+    <link rel="stylesheet" href="css/empresa.css?v=20261202-1">
+    <link rel="stylesheet" href="css/shell.css?v=20261201-3">
 </head>
 <body>
     <!-- Mobile menu toggle -->
-    <button class="menu-toggle" id="menuToggle">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+    <button class="menu-toggle" id="menuToggle" aria-label="Abrir menú" aria-controls="sidebar" aria-expanded="false">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
         </svg>
     </button>
@@ -93,6 +94,14 @@
                 </a>
             </li>
             <li>
+                <a href="#" data-section="suscripcion">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m4 0h1M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                    </svg>
+                    Suscripción
+                </a>
+            </li>
+            <li>
                 <a href="#" id="openConfig" data-section="config">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
@@ -148,7 +157,14 @@
         <section class="section active" id="section-dashboard">
             <div class="alert" id="suscripcionAviso" hidden>
                 <strong>La suscripción de la empresa venció.</strong>
-                <span>Puedes consultar el panel de locales, pero la operación queda bloqueada hasta que el administrador la renueve.</span>
+                <span>Puedes comprar días con PSE o Nequi y la operación se reactiva en el momento.</span>
+                <button class="btn btn-primary btn-sm" type="button" id="renovarBtn">Renovar ahora</button>
+            </div>
+
+            <div class="alert alert-warn" id="suscripcionPorVencer" hidden>
+                <strong>Tu suscripción vence pronto.</strong>
+                <span id="suscripcionPorVencerTexto"></span>
+                <button class="btn btn-secondary btn-sm" type="button" id="renovarBtn2">Comprar días</button>
             </div>
 
             <div class="welcome-card">
@@ -563,6 +579,74 @@
             </div>
         </section>
 
+        <!-- SUSCRIPCIÓN -->
+        <section class="section" id="section-suscripcion">
+            <div class="section-card">
+                <div class="section-header">
+                    <h3>Mi suscripción</h3>
+                    <span class="estado-suscripcion" id="planBadge">—</span>
+                </div>
+
+                <div class="suscripcion-resumen">
+                    <div class="suscripcion-dato">
+                        <span class="etiqueta">Estado</span>
+                        <strong id="planEstado">—</strong>
+                    </div>
+                    <div class="suscripcion-dato">
+                        <span class="etiqueta">Vence</span>
+                        <strong id="planVence">—</strong>
+                    </div>
+                    <div class="suscripcion-dato">
+                        <span class="etiqueta">Días restantes</span>
+                        <strong id="planRestantes">—</strong>
+                    </div>
+                </div>
+
+                <p class="suscripcion-ayuda">
+                    Elige cuántos días quieres pagar. El pago se hace en Wompi con
+                    <strong>PSE</strong>, Nequi o tarjeta, y los días se suman a tu cuenta
+                    en cuanto el banco aprueba la transacción.
+                </p>
+
+                <div class="planes-grid" id="planesGrid">
+                    <p class="empty-row">Cargando planes...</p>
+                </div>
+
+                <div class="config-message" id="pagoMensaje" role="status"></div>
+
+                <p class="suscripcion-nota">
+                    El pago lo procesa Wompi (Bancolombia). InvenPlay no recibe ni guarda
+                    los datos de tu cuenta bancaria. Al pagar aceptas los
+                    <a href="/terminos" target="_blank" rel="noopener">términos y condiciones</a>
+                    y la <a href="/privacidad" target="_blank" rel="noopener">política de privacidad</a>.
+                </p>
+            </div>
+
+            <div class="section-card">
+                <div class="section-header">
+                    <h3>Historial de pagos</h3>
+                </div>
+
+                <div class="table-wrapper">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Referencia</th>
+                                <th>Días</th>
+                                <th>Valor</th>
+                                <th>Medio</th>
+                                <th>Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pagosBody">
+                            <tr><td colspan="6" class="empty-row">Sin pagos registrados.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
         <!-- CONFIG -->
         <section class="section" id="section-config">
             <div class="section-card">
@@ -663,6 +747,15 @@
                             <div class="label">Vence</div>
                             <div class="desc" id="suscripcionFecha">—</div>
                         </div>
+                    </div>
+                    <div class="config-item">
+                        <div class="config-item-info">
+                            <div class="label">Renovar</div>
+                            <div class="desc">Compra días con PSE, Nequi o tarjeta.</div>
+                        </div>
+                        <button class="btn btn-primary btn-sm" type="button" id="irARenovar">
+                            Comprar días
+                        </button>
                     </div>
                 </div>
 
@@ -801,8 +894,9 @@
         </div>
     </div>
 
+    <script src="js/shell.js?v=20261201-2"></script>
     <script src="js/config.js?v=20261103-1"></script>
     <script src="js/api.js?v=20261104-4"></script>
-    <script src="js/empresa.js?v=20261129-16"></script>
+    <script src="js/empresa.js?v=20261202-1"></script>
 </body>
 </html>

@@ -73,6 +73,12 @@ psql -U invenplay -d invenplay -f 11-cierre-caja.sql
 
 # Devoluciones totales de ventas (stock, caja y motivo).
 psql -U invenplay -d invenplay -f 12-devoluciones.sql
+
+# Planes de suscripción y pagos con Wompi.
+psql -U invenplay -d invenplay -f 13-pagos-wompi.sql
+
+# Configuración de pagos (llaves de Wompi desde el panel).
+psql -U invenplay -d invenplay -f 14-configuracion-pagos.sql
 ```
 
 ## Qué hace cada archivo
@@ -93,6 +99,8 @@ psql -U invenplay -d invenplay -f 12-devoluciones.sql
 | `10-fiados-abonos.sql` | Agrega `fiados.monto_pagado` para registrar abonos parciales; los fiados ya pagados se completan con su monto. CHECK de saldo y backfill. Es idempotente. |
 | `11-cierre-caja.sql` | Crea `caja_sesiones` y agrega `caja_movimientos.id_sesion`. Asocia los movimientos existentes a una sesión abierta, agrega FK, índice único de caja abierta por local e índices de consulta. Es idempotente. |
 | `12-devoluciones.sql` | Agrega `ventas.devuelta`, crea `devoluciones` y permite el tipo `DEVOLUCION` en caja y el estado `DEVUELTO` en fiados. No borra información. |
+| `13-pagos-wompi.sql` | Crea `planes_suscripcion` (días + precio, editable desde el panel admin) y `pagos_suscripcion` (orden, referencia única, estado, transacción de Wompi e idempotencia). Carga los cuatro paquetes de arranque. No toca usuarios ni suscripciones existentes. |
+| `14-configuracion-pagos.sql` | Crea `configuracion_pagos` (una fila): ambiente, llaves de Wompi cifradas, URL de retorno y vigencia del checkout. Si la tabla está vacía, la aplicación usa las variables de entorno. No guarda ningún secreto en claro. |
 | `99-revertir-asignacion.sql` | Deshace la asignación de 03/03b usando la tabla de respaldo. |
 
 ## Detalles importantes

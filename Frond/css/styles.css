@@ -524,3 +524,38 @@
     color: #888;
     line-height: 1.5;
 }
+
+/* ============================================================
+   Ajustes de móvil
+   ============================================================ */
+
+/* Evita el zoom automático de iOS al enfocar los campos. */
+@media (max-width: 900px) {
+    .form-control {
+        font-size: 16px;
+    }
+}
+
+/* La altura real del navegador móvil cambia con la barra de
+   direcciones; dvh evita que el formulario quede cortado. */
+@supports (height: 100dvh) {
+    body {
+        min-height: 100dvh;
+    }
+
+    .login-container {
+        max-height: 96dvh;
+    }
+}
+
+/* Respeta la preferencia de menos movimiento. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

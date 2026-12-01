@@ -84,7 +84,10 @@ public class SecurityConfig {
 
             .csrf(csrf -> csrf
                 .csrfTokenRepository(repositorioCsrf)
-                .csrfTokenRequestHandler(new ManejadorTokenCsrfSpa()))
+                .csrfTokenRequestHandler(new ManejadorTokenCsrfSpa())
+                // El webhook de Wompi no trae sesión ni token: se autentica
+                // con la firma SHA-256 del evento (ver WompiServicio).
+                .ignoringRequestMatchers("/api/pagos/wompi/eventos"))
 
             // La sesión se guarda explícitamente al iniciar sesión y cuando
             // el filtro detecta un cambio de rol/empresa/estado.
@@ -145,6 +148,17 @@ public class SecurityConfig {
 
                 // Solo el administrador puede gestionar usuarios.
                 .requestMatchers("/api/admin/**").hasRole("Administrador")
+
+                // El aviso de pago de Wompi llega sin sesión: lo autentica la
+                // firma del evento, no una cookie.
+                .requestMatchers(HttpMethod.POST, "/api/pagos/wompi/eventos")
+                        .permitAll()
+
+                // Comprar días es exclusivo de la cuenta de empresa. Un
+                // empleado o vendedor hereda la suscripción, no la paga.
+                // Esta ruta NO pasa por el interceptor de suscripción: una
+                // empresa vencida tiene que poder renovar.
+                .requestMatchers("/api/pagos/**").hasRole("Empresa")
 
                 // El panel propio de la empresa (empleados) es solo para ella.
                 .requestMatchers("/api/empresa/**").hasRole("Empresa")

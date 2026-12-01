@@ -843,3 +843,456 @@
 .legal-links a:hover {
     text-decoration: underline;
 }
+
+
+/* ============================================================
+   Planes y pagos (Wompi)
+   ============================================================ */
+
+.planes-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+}
+
+.planes-head .config-hint {
+    margin: 0;
+    max-width: 520px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--color-text-light);
+}
+
+.planes-table-wrapper {
+    overflow-x: auto;
+    border: 1px solid var(--color-border-soft);
+    border-radius: 14px;
+    margin-bottom: 18px;
+}
+
+.planes-table {
+    width: 100%;
+    min-width: 640px;
+    border-collapse: collapse;
+}
+
+.planes-table th {
+    padding: 10px 12px;
+    background: var(--color-surface-alt);
+    color: var(--color-text-light);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.planes-table td {
+    padding: 11px 12px;
+    border-top: 1px solid var(--color-border-soft);
+    font-size: 12.5px;
+    vertical-align: middle;
+}
+
+.planes-table tbody tr:hover {
+    background: var(--color-surface-soft);
+}
+
+.planes-table .empty-row {
+    padding: 24px 12px;
+    text-align: center;
+    color: var(--color-text-light);
+}
+
+.planes-subtitulo {
+    margin: 22px 0 12px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--color-purple);
+}
+
+.plan-activo {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 12px 0 4px;
+    font-size: 12.5px;
+    color: var(--color-text);
+    cursor: pointer;
+}
+
+.plan-estado {
+    display: inline-flex;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--color-surface-alt);
+    color: var(--color-muted);
+}
+
+.plan-estado.activo,
+.plan-estado.aprobado {
+    background: rgba(30, 126, 52, 0.12);
+    color: #1e7e34;
+}
+
+.plan-estado.pendiente {
+    background: rgba(168, 106, 0, 0.12);
+    color: #a86a00;
+}
+
+.plan-estado.inactivo,
+.plan-estado.rechazado,
+.plan-estado.anulado,
+.plan-estado.error {
+    background: rgba(199, 0, 57, 0.12);
+    color: #c70039;
+}
+
+/* ============================================================
+   Vistas del panel (usuarios, membresías, pagos, llaves)
+   ============================================================ */
+
+.admin-vista {
+    display: none;
+}
+
+.admin-vista.active {
+    display: block;
+}
+
+/* ------------------------------------------------------------
+   Membresías
+   ------------------------------------------------------------ */
+
+.planes-lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 16px;
+}
+
+.plan-admin {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 18px;
+    border: 2px solid var(--color-border);
+    border-radius: 16px;
+    background: var(--color-surface);
+}
+
+.plan-admin.inactivo {
+    opacity: 0.65;
+    border-style: dashed;
+}
+
+.plan-admin-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.plan-admin-titulo {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--color-purple);
+}
+
+.plan-admin-precio {
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--color-red);
+}
+
+.plan-admin-detalle {
+    font-size: 12px;
+    color: var(--color-text-light);
+}
+
+.plan-admin-etiqueta {
+    align-self: flex-start;
+    padding: 3px 10px;
+    border-radius: 20px;
+    background: var(--gradient-accent);
+    color: var(--color-purple);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.plan-admin-iva {
+    font-size: 11.5px;
+    color: var(--color-muted);
+}
+
+.plan-admin-acciones {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.plan-admin-empresa {
+    font-weight: 600;
+}
+
+.plan-admin-ref {
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    font-size: 11.5px;
+    color: var(--color-text-light);
+}
+
+.plan-paso {
+    margin: 14px 0 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+}
+
+.plan-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.plan-presets button {
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1.5px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.plan-presets button:hover {
+    border-color: var(--color-orange);
+}
+
+.plan-presets button.activo {
+    background: var(--gradient-accent);
+    border-color: transparent;
+    color: var(--color-purple);
+}
+
+.plan-resumen {
+    margin: 12px 0 4px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--color-surface-alt);
+    color: var(--color-text-light);
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+
+.plan-resumen.valido {
+    color: var(--color-text);
+}
+
+.plan-avanzado {
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--color-border-soft);
+}
+
+.plan-avanzado summary {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--color-muted);
+    cursor: pointer;
+}
+
+.plan-avanzado .form-grid {
+    margin-top: 10px;
+}
+
+/* ------------------------------------------------------------
+   Pagos
+   ------------------------------------------------------------ */
+
+.pagos-resumen {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+}
+
+.pago-resumen-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 16px 18px;
+    border-radius: 16px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-soft);
+}
+
+.pago-resumen-card .etiqueta {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+}
+
+.pago-resumen-card .valor {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--color-purple);
+}
+
+.pago-resumen-card .nota {
+    font-size: 11.5px;
+    color: var(--color-text-light);
+}
+
+.pago-resumen-card.ok .valor {
+    color: #1e7e34;
+}
+
+.pago-resumen-card.warn .valor {
+    color: #a86a00;
+}
+
+.pagos-filtros {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.pagos-filtros input[type="search"] {
+    flex: 1 1 240px;
+    min-width: 0;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1.5px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: 13px;
+}
+
+.pagos-filtros select {
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1.5px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: 13px;
+}
+
+.pagos-filtros input:focus,
+.pagos-filtros select:focus {
+    outline: none;
+    border-color: var(--color-orange);
+}
+
+/* ------------------------------------------------------------
+   Llaves de Wompi
+   ------------------------------------------------------------ */
+
+.llaves-estado {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 16px 20px;
+    margin-bottom: 18px;
+    border: 2px solid var(--color-border);
+    border-radius: 16px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: 13px;
+}
+
+.llaves-estado.ok {
+    border-color: rgba(30, 126, 52, 0.35);
+    background: rgba(30, 126, 52, 0.06);
+}
+
+.llaves-estado.warn {
+    border-color: rgba(168, 106, 0, 0.35);
+    background: rgba(168, 106, 0, 0.06);
+}
+
+.llaves-estado strong {
+    font-size: 15px;
+}
+
+.llaves-estado small {
+    font-size: 11.5px;
+    color: var(--color-text-light);
+}
+
+.llaves-alerta {
+    color: #a86a00;
+    font-weight: 600;
+}
+
+.llaves-form {
+    max-width: 780px;
+}
+
+.llaves-form .form-grid {
+    margin-bottom: 8px;
+}
+
+.llaves-form select {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1.5px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: 13px;
+}
+
+.llaves-ambiente {
+    max-width: 280px;
+}
+
+.llaves-nota {
+    margin: 12px 0;
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--color-text-light);
+}
+
+.llaves-nota code {
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: var(--color-surface-alt);
+    font-size: 11.5px;
+    word-break: break-all;
+}
+
+.llaves-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 8px;
+}
+
+@media (max-width: 760px) {
+    .planes-lista {
+        grid-template-columns: 1fr;
+    }
+
+    .llaves-acciones {
+        flex-direction: column-reverse;
+    }
+
+    .llaves-acciones .btn {
+        width: 100%;
+        justify-content: center;
+    }
+}

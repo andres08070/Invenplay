@@ -12,6 +12,7 @@
         ventas: 'Ventas',
         fiados: 'Fiados',
         cierres: 'Cierres',
+        suscripcion: 'Suscripción',
         config: 'Configuración'
     };
 
@@ -72,6 +73,11 @@
     let cierresEmpresa = [];
     let cierresDias = 30;
     let cierresLocal = '';
+
+    /* Pagos de la suscripción con Wompi. */
+    let planesSuscripcion = [];
+    let pagosHabilitados = true;
+    let pagoEnCurso = false;
 
     const $ = id => document.getElementById(id);
 
@@ -161,26 +167,42 @@
         const chip = $('suscripcionChip');
         const texto = $('suscripcionRestante');
 
-        if (!chip || !texto || !usuario) return;
+        if (chip && texto && usuario) {
+            const fin = usuario.fechaExpiracion
+                ? new Date(usuario.fechaExpiracion).getTime()
+                : NaN;
+            const sinFecha = Number.isNaN(fin);
+            const vencida = !sinFecha && fin <= Date.now();
+            const restantes = sinFecha
+                ? null
+                : Math.ceil((fin - Date.now()) / 86400000);
 
-        const fin = usuario.fechaExpiracion
-            ? new Date(usuario.fechaExpiracion).getTime()
-            : NaN;
-        const sinFecha = Number.isNaN(fin);
-        const vencida = !sinFecha && fin <= Date.now();
+            texto.textContent = sinFecha
+                ? 'Suscripción: sin fecha'
+                : formatearRestante(usuario.fechaExpiracion);
 
-        texto.textContent = sinFecha
-            ? 'Suscripción: sin fecha'
-            : formatearRestante(usuario.fechaExpiracion);
+            chip.classList.toggle('expired', vencida);
+            chip.classList.toggle('warn',
+                !sinFecha && !vencida && fin - Date.now() < 7 * 86400000);
 
-        chip.classList.toggle('expired', vencida);
-        chip.classList.toggle('warn',
-            !sinFecha && !vencida && fin - Date.now() < 7 * 86400000);
+            const avisoVencida = $('suscripcionAviso');
+            if (avisoVencida) avisoVencida.hidden = !vencida;
 
-        if (vencida) {
-            const aviso = $('suscripcionAviso');
-            if (aviso) aviso.hidden = false;
+            const avisoPorVencer = $('suscripcionPorVencer');
+            const textoPorVencer = $('suscripcionPorVencerTexto');
+            const pronto = !sinFecha && !vencida
+                && restantes !== null && restantes <= 7;
+
+            if (avisoPorVencer) avisoPorVencer.hidden = !pronto;
+
+            if (textoPorVencer && pronto) {
+                textoPorVencer.textContent = restantes <= 1
+                    ? 'Vence hoy o mañana. Compra días para no perder el acceso.'
+                    : 'Te quedan ' + restantes + ' días. Puedes comprar más cuando quieras.';
+            }
         }
+
+        pintarResumenSuscripcion();
     }
 
     function mostrarToast(mensaje, tipo = 'success') {
@@ -287,6 +309,10 @@
         if (nombre === 'cierres') {
             cargarCierresEmpresa();
         }
+
+        if (nombre === 'suscripcion') {
+            cargarSuscripcion();
+        }
     }
 
     function enlazarEventos() {
@@ -309,6 +335,15 @@
         $('verLocalesBtn').addEventListener('click', evento => {
             evento.preventDefault();
             mostrarSeccion('locales');
+        });
+
+        // Accesos directos a la compra de días (aviso del dashboard,
+        // aviso de vencimiento y configuración).
+        ['renovarBtn', 'renovarBtn2', 'irARenovar'].forEach(id => {
+            const boton = $(id);
+            if (boton) {
+                boton.addEventListener('click', () => mostrarSeccion('suscripcion'));
+            }
         });
 
         $('localSearch').addEventListener('input', evento => {
@@ -1741,7 +1776,336 @@
     }
 
     /* ---------------------------------------------------------
-       10. Arranque
+       10. Suscripción y pagos con Wompi
+       --------------------------------------------------------- */
+    const PAGO_PENDIENTE = 'invenplay_pago_pendiente';
+
+    function crearNodo(etiqueta, clase, texto) {
+        const nodo = document.createElement(etiqueta);
+        if (clase) nodo.className = clase;
+        if (texto !== undefined && texto !== null) nodo.textContent = texto;
+        return nodo;
+    }
+
+    function pintarResumenSuscripcion() {
+        const estado = $('planEstado');
+        if (!estado) return;
+
+        const vence = $('planVence');
+        const restantesEl = $('planRestantes');
+        const badge = $('planBadge');
+
+        const fin = usuario && usuario.fechaExpiracion
+            ? new Date(usuario.fechaExpiracion).getTime()
+            : NaN;
+        const sinFecha = Number.isNaN(fin);
+        const vencida = !sinFecha && fin <= Date.now();
+        const restantes = sinFecha
+            ? null
+            : Math.ceil((fin - Date.now()) / 86400000);
+
+        estado.textContent = vencida
+            ? 'Vencida'
+            : (sinFecha ? 'Sin fecha de vencimiento' : 'Activa');
+
+        if (vence) {
+            vence.textContent = sinFecha ? 'Sin fecha' : fecha(usuario.fechaExpiracion);
+        }
+
+        if (restantesEl) {
+            restantesEl.textContent = restantes === null
+                ? '—'
+                : String(Math.max(0, restantes));
+        }
+
+        if (badge) {
+            badge.textContent = vencida ? 'Vencida' : 'Activa';
+            badge.className = 'estado-suscripcion ' + (vencida ? 'vencida' : 'activa');
+        }
+    }
+
+    function mostrarMensajePago(texto, tipo = '') {
+        const elemento = $('pagoMensaje');
+        if (!elemento) return;
+        elemento.textContent = texto || '';
+        elemento.className = 'config-message' + (tipo ? ' ' + tipo : '');
+    }
+
+    async function cargarSuscripcion() {
+        pintarResumenSuscripcion();
+
+        try {
+            const datos = await Api.json('/api/pagos/planes');
+            pagosHabilitados = datos.habilitado !== false;
+            planesSuscripcion = datos.planes || [];
+            pintarPlanes();
+        } catch (error) {
+            console.error('No se pudieron cargar los planes:', error);
+            planesSuscripcion = [];
+            pintarPlanes();
+            mostrarMensajePago('No se pudieron cargar los planes de pago.', 'error');
+        }
+
+        try {
+            const datos = await Api.json('/api/pagos/historial');
+            pintarPagos(datos.pagos || []);
+        } catch (error) {
+            console.error('No se pudo cargar el historial de pagos:', error);
+            pintarPagos([]);
+        }
+    }
+
+    function pintarPlanes() {
+        const contenedor = $('planesGrid');
+        if (!contenedor) return;
+
+        contenedor.innerHTML = '';
+
+        if (!planesSuscripcion.length) {
+            contenedor.appendChild(crearNodo('p', 'empty-row',
+                'No hay planes disponibles. Escríbenos por WhatsApp.'));
+            return;
+        }
+
+        planesSuscripcion.forEach(plan => {
+            const tarjeta = crearNodo('article',
+                'plan-card' + (plan.etiqueta ? ' destacado' : ''));
+
+            if (plan.etiqueta) {
+                tarjeta.appendChild(crearNodo('span', 'plan-etiqueta', plan.etiqueta));
+            }
+
+            tarjeta.appendChild(crearNodo('h4', 'plan-titulo',
+                plan.descripcion || (plan.dias + ' días')));
+
+            tarjeta.appendChild(crearNodo('div', 'plan-precio',
+                MONEDA.format(numero(plan.precio))));
+
+            tarjeta.appendChild(crearNodo('div', 'plan-dia',
+                MONEDA.format(numero(plan.precioDia)) + ' por día'));
+
+            if (numero(plan.ivaPorcentaje) > 0) {
+                tarjeta.appendChild(crearNodo('small', 'plan-iva',
+                    'IVA incluido (' + numero(plan.ivaPorcentaje) + '%)'));
+            }
+
+            const boton = crearNodo('button', 'btn btn-primary plan-btn',
+                'Pagar ' + MONEDA.format(numero(plan.precio)));
+            boton.type = 'button';
+            boton.disabled = !pagosHabilitados;
+            boton.addEventListener('click', () => comprarPlan(plan, boton));
+            tarjeta.appendChild(boton);
+
+            contenedor.appendChild(tarjeta);
+        });
+
+        if (!pagosHabilitados) {
+            mostrarMensajePago('El pago en línea todavía no está habilitado. '
+                + 'Escríbenos por WhatsApp para renovar mientras lo activamos.', 'error');
+        }
+    }
+
+    async function comprarPlan(plan, boton) {
+        if (pagoEnCurso) return;
+
+        pagoEnCurso = true;
+        const textoOriginal = boton.textContent;
+        boton.disabled = true;
+        boton.textContent = 'Abriendo Wompi...';
+        mostrarMensajePago('');
+
+        try {
+            const datos = await Api.json('/api/pagos/orden', {
+                method: 'POST',
+                body: { idPlan: plan.idPlan }
+            });
+
+            const orden = datos.orden;
+
+            if (!orden || !orden.urlCheckout) {
+                throw new Error('No se pudo iniciar el pago.');
+            }
+
+            try {
+                sessionStorage.setItem(PAGO_PENDIENTE, orden.referencia);
+            } catch (error) {
+                // Sin sessionStorage el retorno se resuelve con el historial.
+            }
+
+            window.location.href = orden.urlCheckout;
+
+        } catch (error) {
+            mostrarMensajePago(error.message || 'No se pudo iniciar el pago.', 'error');
+            boton.disabled = false;
+            boton.textContent = textoOriginal;
+            pagoEnCurso = false;
+        }
+    }
+
+    function pintarPagos(pagos) {
+        const cuerpo = $('pagosBody');
+        if (!cuerpo) return;
+
+        cuerpo.innerHTML = '';
+
+        if (!pagos.length) {
+            const fila = crearNodo('tr');
+            const celda = crearNodo('td', 'empty-row', 'Sin pagos registrados.');
+            celda.colSpan = 6;
+            fila.appendChild(celda);
+            cuerpo.appendChild(fila);
+            return;
+        }
+
+        const ESTADOS = {
+            PENDIENTE: 'Pendiente',
+            APROBADO: 'Aprobado',
+            RECHAZADO: 'Rechazado',
+            ANULADO: 'Anulado',
+            ERROR: 'Error'
+        };
+
+        const MEDIOS = {
+            PSE: 'PSE',
+            CARD: 'Tarjeta',
+            NEQUI: 'Nequi',
+            BANCOLOMBIA_TRANSFER: 'Bancolombia',
+            BANCOLOMBIA_QR: 'QR Bancolombia',
+            BANCOLOMBIA_COLLECT: 'Corresponsal',
+            DAVIPLATA: 'Daviplata'
+        };
+
+        pagos.forEach(pago => {
+            const fila = crearNodo('tr');
+
+            fila.appendChild(celdaTexto(pago.fechaCreacion
+                ? fechaHora(pago.fechaCreacion)
+                : '—'));
+            fila.appendChild(celdaTexto(pago.referencia || '—'));
+            fila.appendChild(celdaTexto(String(pago.dias || 0)));
+            fila.appendChild(celdaTexto(MONEDA.format(numero(pago.valor))));
+
+            const medio = crearNodo('td');
+            medio.appendChild(crearNodo('span', 'badge-pago',
+                MEDIOS[pago.metodoPago] || pago.metodoPago || '—'));
+            fila.appendChild(medio);
+
+            const estado = crearNodo('td');
+            estado.appendChild(crearNodo('span',
+                'estado-pago ' + String(pago.estado || '').toLowerCase(),
+                ESTADOS[pago.estado] || pago.estado || '—'));
+            fila.appendChild(estado);
+
+            cuerpo.appendChild(fila);
+        });
+    }
+
+    /**
+     * Wompi vuelve a la URL de retorno con ?id=<transacción>. La referencia
+     * se guardó antes de salir, así que se recupera de ahí.
+     */
+    function referenciaPagoPendiente() {
+        const params = new URLSearchParams(window.location.search || '');
+        let referencia = params.get('pago') || '';
+        const id = params.get('id') || '';
+
+        if (!referencia) {
+            try {
+                referencia = sessionStorage.getItem(PAGO_PENDIENTE) || '';
+            } catch (error) {
+                referencia = '';
+            }
+        }
+
+        // Si la pasarela pega el id detrás del redirect-url, la referencia
+        // puede venir con basura al final.
+        referencia = referencia.split('?')[0].split('&')[0].trim();
+
+        return { referencia, id };
+    }
+
+    function limpiarUrlPago() {
+        try {
+            history.replaceState({ invenplay: 'privada' }, '', window.location.pathname);
+        } catch (error) {
+            // Sin historial disponible la URL queda con ?id= y no pasa nada.
+        }
+    }
+
+    async function refrescarSesion() {
+        try {
+            const datos = await Api.sesion();
+            usuario = datos.usuario || usuario;
+            aplicarSesion();
+        } catch (error) {
+            console.warn('No se pudo refrescar la sesión:', error);
+        }
+    }
+
+    /**
+     * Al volver de Wompi se consulta el estado de la orden hasta que la
+     * pasarela confirme. El evento del webhook puede tardar unos segundos.
+     */
+    async function revisarRetornoPago() {
+        const { referencia, id } = referenciaPagoPendiente();
+        if (!referencia) return;
+
+        mostrarSeccion('suscripcion');
+        mostrarMensajePago('Confirmando el pago con Wompi...');
+
+        for (let intento = 0; intento < 20; intento++) {
+            try {
+                const consulta = '/api/pagos/estado/' + encodeURIComponent(referencia)
+                    + (id ? '?id=' + encodeURIComponent(id) : '');
+
+                const datos = await Api.json(consulta);
+                const pago = datos.pago || {};
+
+                if (pago.aprobado) {
+                    try {
+                        sessionStorage.removeItem(PAGO_PENDIENTE);
+                    } catch (error) {
+                        // Sin sessionStorage no hay nada que limpiar.
+                    }
+
+                    limpiarUrlPago();
+                    mostrarMensajePago(pago.mensaje
+                        || 'Pago aprobado. Los días se sumaron a tu suscripción.', 'success');
+                    mostrarToast('¡Pago aprobado! Ya tienes más días de suscripción.', 'success');
+
+                    await refrescarSesion();
+                    await cargarSuscripcion();
+                    return;
+                }
+
+                if (['RECHAZADO', 'ANULADO', 'ERROR'].includes(pago.estado)) {
+                    try {
+                        sessionStorage.removeItem(PAGO_PENDIENTE);
+                    } catch (error) {
+                        // Sin sessionStorage no hay nada que limpiar.
+                    }
+
+                    mostrarMensajePago(pago.mensaje || 'El pago no se completó.', 'error');
+                    await cargarSuscripcion();
+                    return;
+                }
+
+            } catch (error) {
+                if (error.status === 404) {
+                    return;
+                }
+                console.warn('No se pudo consultar el pago:', error);
+            }
+
+            await new Promise(resolver => setTimeout(resolver, 3000));
+        }
+
+        mostrarMensajePago('El pago sigue en proceso. Si ya te debitaron, '
+            + 'escríbenos por WhatsApp y lo aplicamos.', 'error');
+    }
+
+    /* ---------------------------------------------------------
+       11. Arranque
        --------------------------------------------------------- */
     async function iniciar() {
         aplicarTema(temaGuardado(), false);
@@ -1780,6 +2144,9 @@
 
         // Mantiene el contador de la suscripción al día.
         setInterval(actualizarSuscripcion, 30000);
+
+        // Si el usuario viene de pagar en Wompi, confirma la orden.
+        revisarRetornoPago();
     }
 
     document.addEventListener('DOMContentLoaded', iniciar);

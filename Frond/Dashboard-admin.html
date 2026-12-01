@@ -21,7 +21,8 @@
         })();
     </script>
     <link rel="stylesheet" href="css/dashboard.css?v=20261129-19">
-    <link rel="stylesheet" href="css/admin.css?v=20261129-7">
+    <link rel="stylesheet" href="css/admin.css?v=20261202-2">
+    <link rel="stylesheet" href="css/shell.css?v=20261201-3">
 </head>
 <body>
     <!-- Mobile menu toggle -->
@@ -50,11 +51,35 @@
 
         <ul class="sidebar-menu">
             <li>
-                <a href="/administracion" class="active" aria-current="page">
+                <a href="#" class="active" data-vista="usuarios" aria-current="page">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
                     </svg>
-                    Administrar Usuarios
+                    Usuarios
+                </a>
+            </li>
+            <li>
+                <a href="#" data-vista="membresias">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m4 0h1M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                    </svg>
+                    Membresías
+                </a>
+            </li>
+            <li>
+                <a href="#" data-vista="pagos">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
+                    </svg>
+                    Pagos
+                </a>
+            </li>
+            <li>
+                <a href="#" data-vista="llaves">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
+                    </svg>
+                    Llaves Wompi
                 </a>
             </li>
             <li>
@@ -95,7 +120,7 @@
         <!-- Header -->
         <header class="header">
             <div class="header-left">
-                <h1>Administrar Usuarios</h1>
+                <h1 id="adminTitulo">Usuarios</h1>
                 <p id="currentDate">Cargando fecha...</p>
             </div>
             <div class="header-right">
@@ -114,6 +139,9 @@
                 </div>
             </div>
         </header>
+
+        <!-- USUARIOS -->
+        <div class="admin-vista active" id="vista-usuarios">
 
         <!-- Resumen -->
         <div class="stats-grid admin-stats">
@@ -241,6 +269,163 @@
                 <div class="table-hint">Los administradores tienen acceso sin límite de suscripción.</div>
             </div>
         </section>
+        </div>
+
+        <!-- MEMBRESÍAS -->
+        <div class="admin-vista" id="vista-membresias">
+            <section class="panel">
+                <div class="admin-section-header">
+                    <div>
+                        <h2>Planes de suscripción</h2>
+                        <p>Es lo que la empresa ve en su panel. Un cambio de precio aplica a las compras siguientes; los pagos ya hechos conservan su valor.</p>
+                    </div>
+                    <button class="btn btn-primary" id="nuevoPlanBtn" type="button">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                        </svg>
+                        Nuevo plan
+                    </button>
+                </div>
+
+                <div class="planes-lista" id="planesLista">
+                    <p class="empty-row">Cargando planes...</p>
+                </div>
+            </section>
+        </div>
+
+        <!-- PAGOS -->
+        <div class="admin-vista" id="vista-pagos">
+            <div class="pagos-resumen" id="pagosResumen"></div>
+
+            <section class="panel">
+                <div class="admin-section-header">
+                    <div>
+                        <h2>Pagos recibidos</h2>
+                        <p>Filtra por estado, empresa o periodo. El detalle de cada pago incluye la referencia de Wompi.</p>
+                    </div>
+                    <button class="btn btn-secondary" id="pagoActualizarBtn" type="button">
+                        Actualizar
+                    </button>
+                </div>
+
+                <div class="pagos-filtros">
+                    <input type="search" id="pagoBusqueda" placeholder="Empresa, correo, NIT o referencia" autocomplete="off" aria-label="Buscar pago">
+                    <select id="pagoEstado" aria-label="Filtrar por estado">
+                        <option value="">Todos los estados</option>
+                        <option value="APROBADO">Aprobados</option>
+                        <option value="PENDIENTE">Pendientes</option>
+                        <option value="RECHAZADO">Rechazados</option>
+                        <option value="ANULADO">Anulados</option>
+                        <option value="ERROR">Con error</option>
+                    </select>
+                    <select id="pagoDias" aria-label="Filtrar por periodo">
+                        <option value="30">Últimos 30 días</option>
+                        <option value="7">Últimos 7 días</option>
+                        <option value="90">Últimos 90 días</option>
+                        <option value="365">Último año</option>
+                        <option value="0">Todo el histórico</option>
+                    </select>
+                </div>
+
+                <div class="planes-table-wrapper">
+                    <table class="planes-table">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Empresa</th>
+                                <th>Referencia</th>
+                                <th>Días</th>
+                                <th>Valor</th>
+                                <th>Medio</th>
+                                <th>Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pagosTabla">
+                            <tr><td colspan="7" class="empty-row">Cargando pagos...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+        <!-- LLAVES -->
+        <div class="admin-vista" id="vista-llaves">
+            <div class="llaves-estado" id="llavesEstado"></div>
+
+            <section class="panel">
+                <div class="admin-section-header">
+                    <div>
+                        <h2>Llaves de Wompi</h2>
+                        <p>Se guardan cifradas y solo se muestran enmascaradas. Al guardar, el cobro en línea queda activo sin reiniciar la aplicación.</p>
+                    </div>
+                </div>
+
+                <form id="llavesForm" class="llaves-form" novalidate>
+                    <div class="form-field llaves-ambiente">
+                        <label for="llaveAmbiente">Ambiente</label>
+                        <select id="llaveAmbiente">
+                            <option value="PRUEBAS">Pruebas (sin dinero real)</option>
+                            <option value="PRODUCCION">Producción (dinero real)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label for="llavePublica">Llave pública</label>
+                            <input id="llavePublica" type="text" autocomplete="off" spellcheck="false"
+                                   placeholder="pub_test_...">
+                            <small id="llavePublicaAyuda"></small>
+                        </div>
+                        <div class="form-field">
+                            <label for="llaveIntegridad">Secreto de integridad</label>
+                            <input id="llaveIntegridad" type="password" autocomplete="new-password"
+                                   placeholder="test_integrity_...">
+                            <small id="llaveIntegridadAyuda"></small>
+                        </div>
+                        <div class="form-field">
+                            <label for="llaveEventos">Secreto de eventos (webhook)</label>
+                            <input id="llaveEventos" type="password" autocomplete="new-password"
+                                   placeholder="test_events_...">
+                            <small id="llaveEventosAyuda"></small>
+                        </div>
+                        <div class="form-field">
+                            <label for="llavePrivada">Llave privada (opcional)</label>
+                            <input id="llavePrivada" type="password" autocomplete="new-password"
+                                   placeholder="prv_test_...">
+                            <small id="llavePrivadaAyuda"></small>
+                        </div>
+                    </div>
+
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label for="llaveRetorno">URL de retorno después de pagar</label>
+                            <input id="llaveRetorno" type="url" placeholder="https://invenplay.com/empresa">
+                        </div>
+                        <div class="form-field">
+                            <label for="llaveVigencia">Vigencia del checkout (minutos)</label>
+                            <input id="llaveVigencia" type="number" min="5" max="240" value="30">
+                        </div>
+                    </div>
+
+                    <p class="llaves-nota">
+                        La URL de eventos que debes registrar en Wompi es
+                        <code id="llaveUrlEventos">/api/pagos/wompi/eventos</code>.
+                        Deja un campo en blanco para no cambiar ese secreto.
+                    </p>
+
+                    <div class="config-message" id="llavesMensaje" role="status"></div>
+
+                    <div class="llaves-acciones">
+                        <button class="btn btn-secondary" id="restablecerLlavesBtn" type="button">
+                            Quitar y usar variables de entorno
+                        </button>
+                        <button class="btn btn-primary" id="guardarLlavesBtn" type="submit">
+                            Guardar llaves
+                        </button>
+                    </div>
+                </form>
+            </section>
+        </div>
     </main>
 
     <!-- Modal crear / editar usuario -->
@@ -499,13 +684,98 @@
         </div>
     </div>
 
+    <!-- Modal nuevo / editar plan -->
+    <div class="modal-overlay" id="planModal">
+        <div class="modal">
+            <form id="planForm" novalidate>
+                <div class="modal-header">
+                    <h2>
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m4 0h1M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                        </svg>
+                        <span id="planFormTitle">Nuevo plan</span>
+                    </h2>
+                    <button class="modal-close" id="closePlanModal" type="button" aria-label="Cerrar">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <input type="hidden" id="planId">
+
+                    <p class="plan-paso">1. Elige la duración</p>
+                    <div class="plan-presets">
+                        <button type="button" data-dias="30" data-desc="1 mes">1 mes</button>
+                        <button type="button" data-dias="90" data-desc="3 meses">3 meses</button>
+                        <button type="button" data-dias="180" data-desc="6 meses">6 meses</button>
+                        <button type="button" data-dias="365" data-desc="1 año">1 año</button>
+                    </div>
+
+                    <p class="plan-paso">2. Ponle precio</p>
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label for="planDias">Días *</label>
+                            <input id="planDias" type="number" min="1" max="3650" step="1" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="planPrecio">Precio total (COP) *</label>
+                            <input id="planPrecio" type="number" min="1" step="100" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="planDescripcion">Nombre en la tarjeta</label>
+                            <input id="planDescripcion" type="text" maxlength="120" placeholder="1 mes">
+                        </div>
+                        <div class="form-field">
+                            <label for="planEtiqueta">Etiqueta (opcional)</label>
+                            <input id="planEtiqueta" type="text" maxlength="40" placeholder="Mejor precio">
+                        </div>
+                    </div>
+
+                    <p class="plan-resumen" id="planResumen">Completa los días y el precio.</p>
+
+                    <label class="plan-activo">
+                        <input type="checkbox" id="planActivo" checked>
+                        Activo (visible para las empresas)
+                    </label>
+
+                    <details class="plan-avanzado">
+                        <summary>Opciones avanzadas (IVA y orden)</summary>
+                        <div class="form-grid">
+                            <div class="form-field">
+                                <label for="planIva">IVA incluido (%)</label>
+                                <input id="planIva" type="number" min="0" max="100" step="0.01" value="0">
+                                <small>Porcentaje dentro del precio. Déjalo en 0 si no cobras IVA.</small>
+                            </div>
+                            <div class="form-field">
+                                <label for="planOrden">Orden</label>
+                                <input id="planOrden" type="number" min="0" step="1" value="0">
+                                <small>Menor número aparece primero.</small>
+                            </div>
+                        </div>
+                    </details>
+
+                    <div class="config-message" id="planMensaje" role="status"></div>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" id="cancelarPlanBtn" type="button">Cancelar</button>
+                    <button class="btn btn-primary" id="guardarPlanBtn" type="submit">Guardar plan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Toast -->
     <div class="toast" id="toast">
         <span id="toastMessage"></span>
     </div>
 
+    <script src="js/shell.js?v=20261201-2"></script>
     <script src="js/config.js?v=20261103-1"></script>
     <script src="js/api.js?v=20261104-4"></script>
     <script src="js/admin.js?v=20261129-7"></script>
+    <script src="js/admin-panel.js?v=20261202-2"></script>
 </body>
 </html>
