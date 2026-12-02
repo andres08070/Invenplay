@@ -5,6 +5,35 @@ const loginForm = document.getElementById('loginForm');
 const toast = document.getElementById('toast');
 const toastMessage = document.getElementById('toastMessage');
 
+// El enlace arranca apuntando al archivo (funciona con Live Server, donde no
+// existen las rutas limpias). Cuando la página la sirve el backend o el sitio
+// en producción, se cambia a la ruta canónica /registro.
+if (!(typeof ES_DESARROLLO === 'boolean' && ES_DESARROLLO)) {
+    const enlaceRegistro = document.getElementById('registroLink');
+
+    if (enlaceRegistro) {
+        enlaceRegistro.setAttribute('href', '/registro');
+    }
+
+    const enlaceRecuperar = document.getElementById('recuperarLink');
+
+    if (enlaceRecuperar) {
+        enlaceRecuperar.setAttribute('href', '/recuperar');
+    }
+}
+
+/** Indica si la página se abrió con Live Server (puerto distinto al backend). */
+function enDesarrollo() {
+    return typeof ES_DESARROLLO === 'boolean' && ES_DESARROLLO;
+}
+
+/** Archivo HTML equivalente a cada ruta limpia, para Live Server. */
+function archivoDelPanel(ruta) {
+    if (ruta === '/empresa') return 'Dashboar-empresa.html';
+    if (ruta === '/administracion') return 'Dashboard-admin.html';
+    return 'Dashboar-inicio.html';
+}
+
 // Mostrar / ocultar contraseña
 togglePassword.addEventListener('click', function () {
 
@@ -78,13 +107,16 @@ loginForm.addEventListener('submit', async function (e) {
 
         // Cada rol entra a su panel: la empresa al suyo, el administrador a
         // la administración y el empleado/vendedor al panel operativo.
+        // Con Live Server las rutas limpias no existen: se abre el archivo.
         const destino = data.rol === 'Empresa'
             ? '/empresa'
             : data.rol === 'Administrador'
                 ? '/administracion'
                 : '/dashboard';
 
-        window.location.href = destino;
+        window.location.href = enDesarrollo()
+            ? archivoDelPanel(destino)
+            : destino;
 
     } catch (error) {
 

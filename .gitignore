@@ -10,6 +10,8 @@ target/
 *.env
 !*.env.example
 deploy/*.env
+.env.local
+!.env.local.example
 
 # Respaldos de base de datos con datos reales: no deben versionarse
 Invenplay.sql

@@ -5,12 +5,18 @@ import com.invenplay.demo.BD.OrdenPagoDto;
 import com.invenplay.demo.BD.PagoDto;
 import com.invenplay.demo.BD.PagoSuscripcion;
 import com.invenplay.demo.BD.PagosAdminDto;
+import com.invenplay.demo.BD.LicenciaLocal;
 import com.invenplay.demo.BD.PlanDto;
+import com.invenplay.demo.BD.PlanLocal;
+import com.invenplay.demo.BD.PlanLocalDto;
+import com.invenplay.demo.BD.PlanLocalRequest;
 import com.invenplay.demo.BD.PlanRequest;
 import com.invenplay.demo.BD.PlanSuscripcion;
 import com.invenplay.demo.BD.ResumenPagosDto;
 import com.invenplay.demo.BD.Usuario;
+import com.invenplay.demo.Repositorio.RepositorioLicenciaLocal;
 import com.invenplay.demo.Repositorio.RepositorioPagoSuscripcion;
+import com.invenplay.demo.Repositorio.RepositorioPlanLocal;
 import com.invenplay.demo.Repositorio.RepositorioPlanSuscripcion;
 import com.invenplay.demo.Repositorio.RepositorioUsuario;
 import com.invenplay.demo.config.WompiConfiguracion;
@@ -56,6 +62,8 @@ public class PagoServicio {
     private static final BigDecimal MAX_VALOR = new BigDecimal("999999999");
 
     private final RepositorioPlanSuscripcion repositorioPlan;
+    private final RepositorioPlanLocal repositorioPlanLocal;
+    private final RepositorioLicenciaLocal repositorioLicencia;
     private final RepositorioPagoSuscripcion repositorioPago;
     private final RepositorioUsuario repositorioUsuario;
     private final WompiServicio wompi;
@@ -64,11 +72,15 @@ public class PagoServicio {
     private final SecureRandom aleatorio = new SecureRandom();
 
     public PagoServicio(RepositorioPlanSuscripcion repositorioPlan,
+                        RepositorioPlanLocal repositorioPlanLocal,
+                        RepositorioLicenciaLocal repositorioLicencia,
                         RepositorioPagoSuscripcion repositorioPago,
                         RepositorioUsuario repositorioUsuario,
                         WompiServicio wompi,
                         WompiConfiguracion configuracion) {
         this.repositorioPlan = repositorioPlan;
+        this.repositorioPlanLocal = repositorioPlanLocal;
+        this.repositorioLicencia = repositorioLicencia;
         this.repositorioPago = repositorioPago;
         this.repositorioUsuario = repositorioUsuario;
         this.wompi = wompi;
@@ -92,12 +104,29 @@ public class PagoServicio {
                 .toList();
     }
 
-    /**
-     * Crea la orden y devuelve la URL firmada de Wompi. El precio se toma del
-     * plan en la base, nunca del cuerpo de la petición.
-     */
+    /** Paquetes de locales adicionales que ofrece el panel. */
+    @Transactional(readOnly = true)
+    public List<PlanLocalDto> planesLocalesDisponibles() {
+        return repositorioPlanLocal.findByActivoTrueOrderByOrdenAscLocalesAsc()
+                .stream()
+                .map(PlanLocalDto::de)
+                .toList();
+    }
+
+    /** Compra de días de membresía. */
     @Transactional
     public OrdenPagoDto crearOrden(Integer idEmpresa, Integer idPlan) {
+        return crearOrden(idEmpresa, idPlan, PagoSuscripcion.TIPO_SUSCRIPCION);
+    }
+
+    /**
+     * Crea la orden y devuelve la URL firmada de Wompi. El precio y las
+     * unidades (días o locales) se toman de la base, nunca del navegador.
+     */
+    @Transactional
+    public OrdenPagoDto crearOrden(Integer idEmpresa, Integer idPlan, String tipoSolicitado) {
+
+        boolean locales = PagoSuscripcion.TIPO_LOCALES.equalsIgnoreCase(tipoSolicitado);
 
         if (!configuracion.estaConfigurado()) {
             throw new IllegalStateException(
@@ -106,14 +135,9 @@ public class PagoServicio {
         }
 
         if (idPlan == null) {
-            throw new IllegalArgumentException("Elige un plan de suscripción");
-        }
-
-        PlanSuscripcion plan = repositorioPlan.findById(idPlan)
-                .orElseThrow(() -> new NoSuchElementException("El plan no existe"));
-
-        if (!plan.isActivo()) {
-            throw new IllegalArgumentException("Ese plan ya no está disponible");
+            throw new IllegalArgumentException(locales
+                    ? "Elige un paquete de locales"
+                    : "Elige un plan de suscripción");
         }
 
         Usuario empresa = repositorioUsuario.findConRelaciones(idEmpresa)
@@ -125,46 +149,84 @@ public class PagoServicio {
                     "La cuenta está inactiva. Contacta al administrador.");
         }
 
-        BigDecimal valor = plan.getPrecio();
+        PagoSuscripcion pago = new PagoSuscripcion();
+        pago.setEmpresa(empresa);
+        pago.setCorreo(empresa.getCorreo());
+        pago.setReferencia(generarReferencia(idEmpresa));
+        pago.setProveedor("WOMPI");
+        pago.setEstado(PagoSuscripcion.ESTADO_PENDIENTE);
+        pago.setMoneda("COP");
+
+        BigDecimal valor;
+        BigDecimal iva;
+
+        if (locales) {
+
+            PlanLocal planLocal = repositorioPlanLocal.findById(idPlan)
+                    .orElseThrow(() -> new NoSuchElementException("El paquete no existe"));
+
+            if (!planLocal.isActivo()) {
+                throw new IllegalArgumentException("Ese paquete ya no está disponible");
+            }
+
+            valor = planLocal.getPrecio();
+            iva = BigDecimal.ZERO;
+
+            pago.setTipo(PagoSuscripcion.TIPO_LOCALES);
+            pago.setPlanLocal(planLocal);
+            pago.setDias(planLocal.getDias());
+            pago.setLocales(planLocal.getLocales());
+            pago.setIvaPorcentaje(BigDecimal.ZERO);
+
+        } else {
+
+            PlanSuscripcion plan = repositorioPlan.findById(idPlan)
+                    .orElseThrow(() -> new NoSuchElementException("El plan no existe"));
+
+            if (!plan.isActivo()) {
+                throw new IllegalArgumentException("Ese plan ya no está disponible");
+            }
+
+            valor = plan.getPrecio();
+            iva = plan.getIvaPorcentaje();
+
+            pago.setTipo(PagoSuscripcion.TIPO_SUSCRIPCION);
+            pago.setPlan(plan);
+            pago.setDias(plan.getDias());
+            pago.setLocales(0);
+            pago.setIvaPorcentaje(plan.getIvaPorcentaje());
+        }
 
         if (valor == null || valor.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalStateException(
                     "El plan no tiene un precio válido. Contacta al administrador.");
         }
 
-        long montoCentavos = valor.movePointRight(2)
-                .setScale(0, RoundingMode.HALF_UP)
-                .longValueExact();
-
-        String referencia = generarReferencia(idEmpresa);
-        String expiracion = wompi.expiracion();
-
-        PagoSuscripcion pago = new PagoSuscripcion();
-        pago.setEmpresa(empresa);
-        pago.setPlan(plan);
-        pago.setReferencia(referencia);
-        pago.setProveedor("WOMPI");
-        pago.setEstado(PagoSuscripcion.ESTADO_PENDIENTE);
         pago.setValor(valor.setScale(2, RoundingMode.HALF_UP));
-        pago.setMoneda("COP");
-        pago.setDias(plan.getDias());
-        pago.setIvaPorcentaje(plan.getIvaPorcentaje());
-        pago.setCorreo(empresa.getCorreo());
 
         repositorioPago.save(pago);
 
+        long montoCentavos = pago.getValor().movePointRight(2)
+                .setScale(0, RoundingMode.HALF_UP)
+                .longValueExact();
+
+        String expiracion = wompi.expiracion();
+
         String url = wompi.urlCheckout(
-                referencia,
+                pago.getReferencia(),
                 montoCentavos,
                 expiracion,
                 empresa.getCorreo(),
-                ivaEnCentavos(valor, plan.getIvaPorcentaje()));
+                ivaEnCentavos(valor, iva));
 
-        registro.info("Orden de pago {} creada para la empresa {} (plan {} días, {} COP)",
-                referencia, idEmpresa, plan.getDias(), valor);
+        registro.info("Orden de pago {} creada para la empresa {} ({}: {}, {} COP)",
+                pago.getReferencia(), idEmpresa,
+                locales ? "locales" : "días",
+                locales ? pago.getLocales() : pago.getDias(),
+                valor);
 
         return new OrdenPagoDto(
-                referencia,
+                pago.getReferencia(),
                 pago.getValor(),
                 montoCentavos,
                 "COP",
@@ -315,12 +377,17 @@ public class PagoServicio {
                     return;
                 }
 
-                aplicarDias(pago, ahora);
+                if (PagoSuscripcion.TIPO_LOCALES.equals(pago.getTipo())) {
+                    aplicarLocales(pago);
+                } else {
+                    aplicarDias(pago, ahora);
+                }
+
                 pago.setEstado(PagoSuscripcion.ESTADO_APROBADO);
                 pago.setFechaPago(ahora);
 
-                registro.info("Pago {} aprobado: {} días para la empresa {}",
-                        pago.getReferencia(), pago.getDias(),
+                registro.info("Pago {} aprobado: {} días / {} locales para la empresa {}",
+                        pago.getReferencia(), pago.getDias(), pago.getLocales(),
                         pago.getEmpresa().getIdUsuario());
             }
 
@@ -343,7 +410,6 @@ public class PagoServicio {
      * fecha o ya venció, la base es el momento del pago.
      */
     private void aplicarDias(PagoSuscripcion pago, OffsetDateTime ahora) {
-
         Usuario empresa = pago.getEmpresa();
         OffsetDateTime anterior = empresa.getFechaFinSuscripcion();
 
@@ -360,6 +426,31 @@ public class PagoServicio {
 
         pago.setFechaFinAnterior(anterior);
         pago.setFechaFinNueva(nueva);
+    }
+
+    /**
+     * Crea la licencia de locales del pago. Cada compra dura los días del
+     * paquete (30 por defecto), así que se renueva comprando de nuevo.
+     */
+    private void aplicarLocales(PagoSuscripcion pago) {
+
+        int dias = pago.getDias() != null && pago.getDias() > 0
+                ? pago.getDias()
+                : 30;
+
+        OffsetDateTime ahora = OffsetDateTime.now();
+
+        LicenciaLocal licencia = new LicenciaLocal();
+        licencia.setEmpresa(pago.getEmpresa());
+        licencia.setLocales(pago.getLocales());
+        licencia.setFechaInicio(ahora);
+        licencia.setFechaFin(ahora.plusDays(dias));
+        licencia.setPago(pago);
+
+        repositorioLicencia.save(licencia);
+
+        registro.info("Licencia de {} local(es) por {} días para la empresa {}",
+                pago.getLocales(), dias, pago.getEmpresa().getIdUsuario());
     }
 
     /* =========================================================
@@ -398,6 +489,44 @@ public class PagoServicio {
         // Los pagos históricos conservan sus días y su valor; el vínculo con
         // el plan queda en nulo (ON DELETE SET NULL).
         repositorioPlan.delete(plan);
+    }
+
+    /* ---------------------------------------------------------
+       Paquetes de locales adicionales
+       --------------------------------------------------------- */
+
+    @Transactional(readOnly = true)
+    public List<PlanLocalDto> listarPlanesLocal() {
+        return repositorioPlanLocal.findAllByOrderByOrdenAscLocalesAsc()
+                .stream()
+                .map(PlanLocalDto::de)
+                .toList();
+    }
+
+    @Transactional
+    public PlanLocalDto crearPlanLocal(PlanLocalRequest solicitud) {
+        PlanLocal plan = new PlanLocal();
+        aplicarSolicitudLocal(plan, solicitud, null);
+        return PlanLocalDto.de(repositorioPlanLocal.save(plan));
+    }
+
+    @Transactional
+    public PlanLocalDto actualizarPlanLocal(Integer idPlanLocal,
+                                            PlanLocalRequest solicitud) {
+
+        PlanLocal plan = repositorioPlanLocal.findById(idPlanLocal)
+                .orElseThrow(() -> new NoSuchElementException("El paquete no existe"));
+
+        aplicarSolicitudLocal(plan, solicitud, idPlanLocal);
+        return PlanLocalDto.de(repositorioPlanLocal.save(plan));
+    }
+
+    @Transactional
+    public void eliminarPlanLocal(Integer idPlanLocal) {
+        PlanLocal plan = repositorioPlanLocal.findById(idPlanLocal)
+                .orElseThrow(() -> new NoSuchElementException("El paquete no existe"));
+
+        repositorioPlanLocal.delete(plan);
     }
 
     @Transactional(readOnly = true)
@@ -496,6 +625,53 @@ public class PagoServicio {
             default -> throw new IllegalArgumentException(
                     "Estado de pago no válido: " + estado);
         };
+    }
+
+    private void aplicarSolicitudLocal(PlanLocal plan, PlanLocalRequest solicitud,
+                                       Integer idPropio) {
+
+        if (solicitud == null) {
+            throw new IllegalArgumentException("Faltan los datos del paquete");
+        }
+
+        int locales = solicitud.locales() != null ? solicitud.locales() : 0;
+
+        if (locales < 1 || locales > 50) {
+            throw new IllegalArgumentException(
+                    "Los locales del paquete deben estar entre 1 y 50");
+        }
+
+        int dias = solicitud.dias() != null ? solicitud.dias() : 30;
+
+        if (dias < 1 || dias > 3650) {
+            throw new IllegalArgumentException(
+                    "Los días del paquete deben estar entre 1 y 3650");
+        }
+
+        BigDecimal precio = solicitud.precio();
+
+        if (precio == null || precio.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("El precio debe ser mayor que cero");
+        }
+
+        if (precio.compareTo(MAX_VALOR) > 0) {
+            throw new IllegalArgumentException("El precio es demasiado alto");
+        }
+
+        repositorioPlanLocal.findByLocales(locales).ifPresent(existente -> {
+            if (idPropio == null || !existente.getIdPlanLocal().equals(idPropio)) {
+                throw new IllegalArgumentException(
+                        "Ya existe un paquete para " + locales + " locales");
+            }
+        });
+
+        plan.setLocales(locales);
+        plan.setDias(dias);
+        plan.setPrecio(precio.setScale(2, RoundingMode.HALF_UP));
+        plan.setDescripcion(textoONulo(solicitud.descripcion()));
+        plan.setEtiqueta(textoONulo(solicitud.etiqueta()));
+        plan.setActivo(solicitud.activo() == null || solicitud.activo());
+        plan.setOrden(solicitud.orden() != null ? Math.max(0, solicitud.orden()) : 0);
     }
 
     private void aplicarSolicitud(PlanSuscripcion plan, PlanRequest solicitud,

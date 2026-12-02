@@ -34,6 +34,12 @@ public class PagoSuscripcion {
     public static final String ESTADO_ANULADO = "ANULADO";
     public static final String ESTADO_ERROR = "ERROR";
 
+    /** Compra de días de membresía. */
+    public static final String TIPO_SUSCRIPCION = "SUSCRIPCION";
+
+    /** Compra de locales adicionales. */
+    public static final String TIPO_LOCALES = "LOCALES";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id_pago")
@@ -48,6 +54,19 @@ public class PagoSuscripcion {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_plan")
     private PlanSuscripcion plan;
+
+    /** SUSCRIPCION o LOCALES. Define qué se aplica al aprobarse el pago. */
+    @Column(name = "tipo", nullable = false, length = 20)
+    private String tipo = TIPO_SUSCRIPCION;
+
+    /** Paquete de locales comprado (solo si el tipo es LOCALES). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_plan_local")
+    private PlanLocal planLocal;
+
+    /** Locales que suma este pago (0 en una compra de días). */
+    @Column(name = "locales", nullable = false)
+    private int locales;
 
     /** Referencia única enviada a Wompi. */
     @Column(name = "referencia", nullable = false, length = 64)
@@ -132,6 +151,30 @@ public class PagoSuscripcion {
 
     public void setPlan(PlanSuscripcion plan) {
         this.plan = plan;
+    }
+
+    public String getTipo() {
+        return tipo;
+    }
+
+    public void setTipo(String tipo) {
+        this.tipo = tipo;
+    }
+
+    public PlanLocal getPlanLocal() {
+        return planLocal;
+    }
+
+    public void setPlanLocal(PlanLocal planLocal) {
+        this.planLocal = planLocal;
+    }
+
+    public int getLocales() {
+        return locales;
+    }
+
+    public void setLocales(int locales) {
+        this.locales = locales;
     }
 
     public String getReferencia() {

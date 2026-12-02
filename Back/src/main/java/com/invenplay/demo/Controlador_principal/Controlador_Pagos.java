@@ -61,13 +61,25 @@ public class Controlador_Pagos {
         return ResponseEntity.ok(respuesta);
     }
 
+    /** Paquetes de locales adicionales. */
+    @GetMapping("/planes-local")
+    public ResponseEntity<?> listarPlanesLocal() {
+
+        Map<String, Object> respuesta = new LinkedHashMap<>();
+        respuesta.put("success", true);
+        respuesta.put("habilitado", pagoServicio.pagosHabilitados());
+        respuesta.put("planes", pagoServicio.planesLocalesDisponibles());
+        return ResponseEntity.ok(respuesta);
+    }
+
     /** Crea la orden y devuelve la URL firmada del checkout de Wompi. */
     @PostMapping("/orden")
     public ResponseEntity<?> crearOrden(@RequestBody OrdenPagoRequest solicitud) {
 
         OrdenPagoDto orden = pagoServicio.crearOrden(
                 sesionActual.idEmpresa(),
-                solicitud != null ? solicitud.idPlan() : null);
+                solicitud != null ? solicitud.idPlan() : null,
+                solicitud != null ? solicitud.tipo() : null);
 
         Map<String, Object> respuesta = new LinkedHashMap<>();
         respuesta.put("success", true);

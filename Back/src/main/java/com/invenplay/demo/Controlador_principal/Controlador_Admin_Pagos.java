@@ -4,6 +4,8 @@ import com.invenplay.demo.BD.ConfiguracionPagosDto;
 import com.invenplay.demo.BD.ConfiguracionPagosRequest;
 import com.invenplay.demo.BD.PagosAdminDto;
 import com.invenplay.demo.BD.PlanDto;
+import com.invenplay.demo.BD.PlanLocalDto;
+import com.invenplay.demo.BD.PlanLocalRequest;
 import com.invenplay.demo.BD.PlanRequest;
 import com.invenplay.demo.Servicio.ConfiguracionPagosServicio;
 import com.invenplay.demo.Servicio.PagoServicio;
@@ -47,6 +49,9 @@ public class Controlador_Admin_Pagos {
 
     @Autowired
     private ConfiguracionPagosServicio configuracionServicio;
+
+    @Autowired
+    private com.invenplay.demo.Servicio.EmpresaEquipoServicio equipoServicio;
 
     @Autowired
     private SesionActual sesionActual;
@@ -98,6 +103,54 @@ public class Controlador_Admin_Pagos {
     }
 
     /* ---------------------------------------------------------
+       Paquetes de locales adicionales
+       --------------------------------------------------------- */
+
+    @GetMapping("/planes-local")
+    public ResponseEntity<?> listarPlanesLocal() {
+        Map<String, Object> respuesta = new LinkedHashMap<>();
+        respuesta.put("success", true);
+        respuesta.put("planes", pagoServicio.listarPlanesLocal());
+        return ResponseEntity.ok(respuesta);
+    }
+
+    @PostMapping("/planes-local")
+    public ResponseEntity<?> crearPlanLocal(@RequestBody PlanLocalRequest solicitud) {
+
+        PlanLocalDto plan = pagoServicio.crearPlanLocal(solicitud);
+
+        Map<String, Object> respuesta = new LinkedHashMap<>();
+        respuesta.put("success", true);
+        respuesta.put("message", "Paquete de locales creado");
+        respuesta.put("plan", plan);
+        return ResponseEntity.status(HttpStatus.CREATED).body(respuesta);
+    }
+
+    @PutMapping("/planes-local/{idPlanLocal}")
+    public ResponseEntity<?> actualizarPlanLocal(
+            @PathVariable Integer idPlanLocal,
+            @RequestBody PlanLocalRequest solicitud) {
+
+        PlanLocalDto plan = pagoServicio.actualizarPlanLocal(idPlanLocal, solicitud);
+
+        Map<String, Object> respuesta = new LinkedHashMap<>();
+        respuesta.put("success", true);
+        respuesta.put("message", "Paquete de locales actualizado");
+        respuesta.put("plan", plan);
+        return ResponseEntity.ok(respuesta);
+    }
+
+    @DeleteMapping("/planes-local/{idPlanLocal}")
+    public ResponseEntity<?> eliminarPlanLocal(
+            @PathVariable Integer idPlanLocal) {
+
+        pagoServicio.eliminarPlanLocal(idPlanLocal);
+
+        return ResponseEntity.ok(
+                Map.of("success", true, "message", "Paquete eliminado"));
+    }
+
+    /* ---------------------------------------------------------
        Pagos
        --------------------------------------------------------- */
 
@@ -119,6 +172,23 @@ public class Controlador_Admin_Pagos {
         respuesta.put("resumen", datos.resumen());
         respuesta.put("pagos", datos.pagos());
         return ResponseEntity.ok(respuesta);
+    }
+
+    /* ---------------------------------------------------------
+       Locales
+       --------------------------------------------------------- */
+
+    /**
+     * Fuerza la revisión de licencias: inactiva los locales sin cupo y
+     * reactiva los que ya caben. Normalmente lo hace una tarea cada 30 s.
+     */
+    @PostMapping("/locales/sincronizar")
+    public ResponseEntity<?> sincronizarLocales() {
+        equipoServicio.sincronizarTodas();
+
+        return ResponseEntity.ok(Map.of(
+                "success", true,
+                "message", "Licencias revisadas"));
     }
 
     /* ---------------------------------------------------------

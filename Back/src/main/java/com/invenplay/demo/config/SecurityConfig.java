@@ -120,17 +120,27 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST,
                         "/api/auth/login").permitAll()
 
+                // Registro público de cuentas de empresa. Está limitado por
+                // IP en Controlador_Registro y solo crea rol Empresa.
+                .requestMatchers(HttpMethod.POST, "/api/registro").permitAll()
+
+                // Recuperación de contraseña: público y limitado por IP.
+                .requestMatchers(HttpMethod.POST, "/api/recuperacion/**").permitAll()
+
                 // Páginas públicas: login, contacto y documentos legales.
                 // Los nombres .html antiguos solo redirigen a la ruta limpia;
                 // el archivo no se sirve desde el disco.
                 .requestMatchers(HttpMethod.GET,
                         "/",
                         "/contacto", "/terminos", "/privacidad", "/cookies",
+                        "/registro", "/recuperar",
                         "/index.html", "/Index.html",
                         "/Contacto.html", "/contacto.html",
                         "/Terminos.html", "/terminos.html",
                         "/Privacidad.html", "/privacidad.html",
                         "/Cookies.html", "/cookies.html",
+                        "/Registro.html", "/registro.html",
+                        "/Recuperar.html", "/recuperar.html",
                         "/Dashboar-inicio.html", "/dashboar-inicio.html",
                         "/Dashboar-empresa.html", "/dashboar-empresa.html",
                         "/Dashboard-admin.html", "/dashboard-admin.html").permitAll()

@@ -98,15 +98,12 @@ public class PerfilServicio {
         if (actual.isEmpty() || nueva.isEmpty()) {
             throw new IllegalArgumentException("Debes completar la contraseña actual y la nueva");
         }
-        if (nueva.length() < LONGITUD_MINIMA_CONTRASENA) {
-            throw new IllegalArgumentException(
-                    "La nueva contraseña debe tener al menos "
-                    + LONGITUD_MINIMA_CONTRASENA + " caracteres");
-        }
         if (nueva.equals(actual)) {
             throw new IllegalArgumentException(
                     "La nueva contraseña debe ser diferente a la actual");
         }
+
+        PoliticaContrasena.validar(nueva);
 
         Usuario usuario = obtenerUsuario(idUsuario);
 

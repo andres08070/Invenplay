@@ -47,6 +47,7 @@ Las páginas **no se publican como archivos sueltos**. El build de `Back/` copia
 |---|---|
 | `/` | Público (login). Si ya hay sesión, redirige al panel |
 | `/contacto`, `/terminos`, `/privacidad`, `/cookies` | Público |
+| `/registro` | Público (crea cuenta de empresa) |
 | `/dashboard` | Sesión con rol `Empleado` o `Vendedor` |
 | `/empresa` | Sesión con rol `Empresa` |
 | `/administracion` | Sesión con rol `Administrador` |
@@ -193,6 +194,32 @@ El registro se apoya en el `SessionRegistry` de Spring Security y se limpia al c
 - En la lista de usuarios, cada cuenta con sesión abierta muestra **“● En línea”** y el botón de **cerrar sesión activa**. Al usarlo, el usuario queda desconectado en su siguiente petición y puede volver a entrar normalmente.
 - El administrador no puede cerrar su propia sesión desde el panel (para eso está el botón de Cerrar sesión).
 
+### Contraseñas
+
+Todas las altas (registro, panel, locales y vendedores) y el cambio de contraseña usan la misma regla (`PoliticaContrasena`):
+
+- Entre 8 y 72 caracteres.
+- Al menos **una letra y un número**: `12345678` ya no se acepta.
+- Sin espacios.
+- En el registro, no puede ser igual al correo.
+
+El navegador valida lo mismo antes de enviar (`contrasenaValida` en los JS) y el servidor lo vuelve a comprobar.
+
+### Inactivar cuentas
+
+La acción de la papelera en **Administración → Usuarios** ya **no borra**: inactiva la cuenta.
+
+- Pasa a estado `Inactivo`, se cierran sus sesiones y no puede volver a entrar.
+- Desaparece de la lista; con la casilla **Mostrar inactivas** vuelve a aparecer para reactivarla con el cambio de estado.
+- No se borra nada: ventas, inventario, caja, fiados y pagos se conservan.
+- La cuenta de administrador sigue protegida y el administrador no puede inactivarse a sí mismo.
+
+Para limpiar cuentas de prueba o duplicadas hay una segunda acción, **Eliminar definitivamente** (icono de papelera), que sí borra la fila de la base y pide **dos confirmaciones**.
+
+- No deja borrar la cuenta de administrador ni la propia.
+- Una empresa con locales, o un local con vendedores, debe limpiarse primero desde abajo (vendedores → locales → empresa); si no, responde `409` con el motivo.
+- Lo que cuelga de la cuenta se va en cascada (ventas, inventario, caja, fiados, pagos). No se puede deshacer.
+
 ## Panel Empresa
 
 `Frond/Dashboar-empresa.html` es el panel de consulta de la cuenta con rol `Empresa`. Estilos en `Frond/css/empresa.css` y lógica en `Frond/js/empresa.js`.
@@ -229,7 +256,65 @@ Ejecuta el script una sola vez sobre una base sin esas ventas. Con estos locales
 
 ## Registro de cuentas
 
-El registro público está **deshabilitado**: las cuentas de empresa y empleado se crean únicamente desde `Dashboard-admin.html` con la cuenta de administrador. No hay página de “Crear cuenta” ni endpoint público de registro.
+El registro público crea **solo cuentas de empresa**. Empleados y vendedores se siguen creando desde `Dashboard-admin.html` con la cuenta de administrador.
+
+- Página: `/registro` (público). Enlace “Crear cuenta” en el inicio de sesión.
+- Endpoint: `POST /api/registro`.
+- Pide nombre de la empresa, NIT, correo, contraseña y dos aceptaciones: términos y tratamiento de datos. El teléfono es opcional; el NIT es obligatorio y único.
+- Al crear la cuenta **deja la sesión iniciada** y entra directo a `/empresa`.
+- Si `app.registro.dias-prueba` es mayor que 0, la cuenta nace con esos días de suscripción (**7 por defecto**). Con `0` nace sin suscripción y debe comprar de una vez. Se cambia con `REGISTRO_DIAS_PRUEBA`.
+- Guarda la aceptación legal en `aceptaciones_legales` con la versión de los documentos (`app.legal.version-*`), la IP y el agente del navegador.
+- Límite antiabuso: **5 registros por IP por hora**, en memoria (`RegistroLimiteServicio`).
+- Validaciones en el servidor: nombre de 3 a 120 caracteres, correo válido y único, teléfono y NIT con formato, contraseña de 8 a 72 caracteres distinta del correo, y las dos aceptaciones obligatorias.
+
+No hay correo de verificación: la cuenta queda activa de inmediato y la contraseña se restablece por WhatsApp, igual que antes.
+
+### Recuperación de contraseña
+
+En el login, **"¿Olvidaste tu contraseña?"** lleva a `/recuperar` (o `Recuperar.html` con Live Server).
+
+- Se pide el correo y se envía un **código de 6 dígitos** por Gmail.
+- El código se guarda **con hash** en `recuperacion_contrasena`, vence a los **15 minutos**, es de un solo uso y admite **5 intentos**.
+- La respuesta es siempre la misma ("si el correo está registrado...") para no revelar qué cuentas existen.
+- Límites: 5 códigos por correo por hora y 10 por IP por hora.
+- Al cambiarla se cierran todas las sesiones abiertas y se aplica la misma política de contraseñas.
+
+Configuración del correo (nunca en el repositorio):
+
+```
+MAIL_USERNAME=invenplay@gmail.com
+MAIL_PASSWORD=<contraseña de aplicación de Gmail>
+MAIL_REMITENTE=InvenPlay <invenplay@gmail.com>
+RECUPERACION_MINUTOS=15
+```
+
+Sin `MAIL_PASSWORD` la aplicación arranca igual, pero el endpoint responde 503 con un mensaje claro.
+
+### Primer local y primer vendedor
+
+Una empresa recién registrada no tiene locales. En su panel, la pestaña **Locales** le ofrece el paso a paso:
+
+1. **Crear mi primer local** (rol `Empleado`): nombre, correo, teléfono y contraseña. Ese usuario atiende el local y tendrá su propio inventario, caja y ventas.
+2. **Crear el primer vendedor** (rol `Vendedor`) de ese local: mismo formulario, asociado al local.
+
+Reglas:
+
+- Solo cuando la **membresía está vigente**. Si venció, la tarjeta lleva a la pestaña Suscripción.
+- **Locales**: la membresía incluye **1 local**. Cada paquete de locales comprado suma cupos (`usuarios.locales_extra`) y la empresa puede crear un local por cupo. Sin cupos, el botón queda bloqueado y hay que comprar.
+- **Vendedores**: dentro de cada local la empresa puede crear **los que quiera**, sin límite, y **quitar** los que ya no estén (se inactivan: pierden el acceso, desaparecen de la lista y conservan sus ventas y fiados).
+- El vendedor hereda empresa, NIT y suscripción; no se le piden.
+- Endpoints: `GET /api/empresa/equipo`, `POST /api/empresa/equipo/local` y `POST /api/empresa/equipo/locales/{idLocal}/vendedor`, todos solo para el rol `Empresa` y acotados a la empresa de la sesión.
+
+### Locales adicionales
+
+La membresía incluye **1 local**. Los locales extra se compran como **licencia mensual** (30 días por defecto):
+
+- Se administran en **Administración → Membresías → Locales adicionales** (`/api/admin/planes-local`): locales, **días** y precio. De arranque: **1 local por $10.000**, 3 por $27.000 y 5 por $40.000, todos a 30 días.
+- La empresa los compra en **Locales → Comprar local**; el pago usa el mismo checkout de Wompi (`POST /api/pagos/orden` con `{"idPlan": N, "tipo": "LOCALES"}`).
+- Al aprobarse el pago se crea una fila en `licencias_local` con `fecha_fin = hoy + días del paquete`.
+- La empresa puede crear locales mientras `locales usados < 1 + licencias vigentes`.
+- Al vencer una licencia, los locales que ya no cubre se **inactivan**: se conserva activo el primero (el que incluye la membresía) y los demás pierden el acceso, igual que sus vendedores. La tarea `SincronizacionLocalesServicio` lo revisa cada minuto y el panel también sincroniza al abrirse. La membresía sigue siendo la que habilita el acceso general.
+- Al **volver a comprar** licencias, esos locales se **reactivan en orden** (del más antiguo al más nuevo) hasta llenar los cupos. Los que el administrador desactivó a mano no se tocan: para eso existe `usuarios.bloqueado_por_licencia`.
 
 ## Contacto por WhatsApp
 
@@ -270,7 +355,17 @@ Configuración (variables de entorno; ver `deploy/invenplay.env.example`):
 | `WOMPI_API_URL` | `https://sandbox.wompi.co/v1` o `https://production.wompi.co/v1` |
 | `PAGOS_URL_RETORNO` | a dónde vuelve el cliente (`https://invenplay.com/empresa`) |
 
-### Panel de administración
+### Sistema visual
+
+Además del CSS de cada pantalla hay una capa de acabado que se carga en todas las páginas públicas y paneles:
+
+- `Frond/css/craft.css`: tokens de movimiento (120-480 ms con curvas propias), radios y sombras en tres niveles, foco visible único, tipografía con `text-wrap: balance`, cifras tabulares para el dinero, hover contenido en tarjetas, entrada de modales y toasts, esqueletos de carga, transición entre páginas (`@view-transition`) y apagado total con `prefers-reduced-motion`.
+- `Frond/js/motion.js`: revela los bloques con `[data-reveal]` al entrar en pantalla (con retardo escalonado), cuenta los indicadores hacia su valor y expone `window.Craft` (`revelar`, `cifras`) para las vistas que pintan por JS. Si GSAP está cargado usa su easing; si no, cae a `requestAnimationFrame` y CSS.
+- GSAP 3 se carga por CDN con `defer` en las seis páginas.
+
+La pantalla de acceso dejó el degradado arcoíris animado y usa una sola luz de marca (`body:has(.login-container)`, para no tocar los paneles).
+
+## Panel de administración
 
 La administración tiene cuatro vistas (menú lateral): **Usuarios**, **Membresías**, **Pagos** y **Llaves Wompi**.
 
@@ -350,6 +445,10 @@ Importante:
 - Para el cierre de caja por sesiones, aplica `deploy/migraciones-produccion/11-cierre-caja.sql`. Crea `caja_sesiones`, asocia los movimientos existentes a una sesión abierta y agrega el índice de una sola caja abierta por local. Es idempotente.
 - Para los pagos de suscripción con Wompi, aplica `deploy/migraciones-produccion/13-pagos-wompi.sql`. Crea `planes_suscripcion` y `pagos_suscripcion` y carga los paquetes de arranque (30/90/180/365 días con 50.000 y 500.000 de referencia). Ajusta los precios desde el panel de administración. Es idempotente.
 - Para cargar las llaves de Wompi desde el panel, aplica `deploy/migraciones-produccion/14-configuracion-pagos.sql`. Crea `configuracion_pagos`; sin fila, la aplicación sigue usando las variables de entorno. Es idempotente.
+- Para vender locales adicionales, aplica `deploy/migraciones-produccion/15-locales-planes.sql`. Agrega `usuarios.locales_extra`, las columnas `tipo`/`locales`/`id_plan_local` en `pagos_suscripcion` y crea `planes_local` con los paquetes de arranque. Es idempotente.
+- Para que los locales sean mensuales, aplica `deploy/migraciones-produccion/16-locales-mensuales.sql`. Agrega `planes_local.dias`, crea `licencias_local` y convierte los cupos existentes en una licencia de 30 días. Es idempotente.
+- Para reactivar locales al recomprar, aplica `deploy/migraciones-produccion/17-locales-reactivacion.sql`. Agrega `usuarios.bloqueado_por_licencia`, que distingue un local bloqueado por vencimiento de uno desactivado por el administrador. Es idempotente.
+- Para la recuperación de contraseña, aplica `deploy/migraciones-produccion/18-recuperacion-contrasena.sql`. Crea `recuperacion_contrasena` (códigos con hash, vencimiento e intentos). Es idempotente.
 
 ## Temas y advertencias
 

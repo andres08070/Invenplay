@@ -2285,6 +2285,219 @@ html[data-theme="menta"] {
 }
 
 /* ============================================================
+   Equipo inicial (primer local y primer vendedor)
+   ============================================================ */
+
+.equipo-inicial {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    flex-wrap: wrap;
+    padding: 18px 20px;
+    margin-bottom: 20px;
+    border: 2px dashed var(--color-orange);
+    border-radius: 16px;
+    background: linear-gradient(135deg,
+        rgba(var(--rgb-orange), 0.07),
+        rgba(var(--rgb-yellow), 0.12));
+}
+
+.equipo-inicial[hidden] {
+    display: none;
+}
+
+.equipo-inicial h4 {
+    margin: 4px 0;
+    font-size: 16px;
+    color: var(--color-purple);
+}
+
+.equipo-inicial p {
+    max-width: 620px;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--color-text-light);
+}
+
+.equipo-paso {
+    display: inline-flex;
+    padding: 3px 10px;
+    border-radius: 20px;
+    background: var(--color-surface);
+    color: var(--color-orange-dark);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.equipo-ayuda {
+    margin-bottom: 14px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--color-text-light);
+}
+
+.locales-contador {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 12px;
+    border-radius: 20px;
+    background: var(--color-surface-alt);
+    color: var(--color-muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.local-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.local-acciones .local-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+}
+
+.compra-planes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 14px;
+}
+
+.compra-plan {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 16px;
+    border: 2px solid var(--color-border);
+    border-radius: 16px;
+    background: var(--color-surface);
+    text-align: center;
+}
+
+.compra-plan.destacado {
+    border-color: var(--color-orange);
+    box-shadow: 0 8px 20px rgba(var(--rgb-orange), 0.15);
+}
+
+.compra-plan-etiqueta {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+}
+
+.compra-plan-titulo {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--color-purple);
+}
+
+.compra-plan-periodo {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--color-muted);
+}
+
+.compra-plan-precio {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--color-red);
+}
+
+.compra-plan-detalle {
+    font-size: 11.5px;
+    color: var(--color-text-light);
+}
+
+.compra-plan .btn {
+    margin-top: auto;
+    justify-content: center;
+}
+
+.admin-vendedores {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 8px;
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.vendedor-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--color-surface-soft);
+    border: 1px solid var(--color-border-soft);
+}
+
+.vendedor-datos {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.vendedor-datos strong {
+    font-size: 13.5px;
+    color: var(--color-purple);
+}
+
+.vendedor-datos span {
+    overflow: hidden;
+    font-size: 12px;
+    color: var(--color-text-light);
+    text-overflow: ellipsis;
+}
+
+.vendedor-rol {
+    padding: 3px 10px;
+    border-radius: 20px;
+    background: var(--color-surface-alt);
+    color: var(--color-muted);
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.vendedor-acciones {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.modal .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+}
+
+@media (max-width: 640px) {
+    .modal .form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .equipo-inicial {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .equipo-inicial .btn {
+        justify-content: center;
+    }
+}
+
+/* ============================================================
    Suscripción y pagos con Wompi
    ============================================================ */
 

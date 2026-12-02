@@ -21,7 +21,8 @@
         })();
     </script>
     <link rel="stylesheet" href="css/dashboard.css?v=20261129-19">
-    <link rel="stylesheet" href="css/admin.css?v=20261202-2">
+    <link rel="stylesheet" href="css/admin.css?v=20261202-4">
+    <link rel="stylesheet" href="css/craft.css?v=20261202-1">
     <link rel="stylesheet" href="css/shell.css?v=20261201-3">
 </head>
 <body>
@@ -220,6 +221,11 @@
                     <option value="">Todos los estados</option>
                 </select>
 
+                <label class="toggle-inactivos">
+                    <input type="checkbox" id="incluirInactivos">
+                    Mostrar inactivas
+                </label>
+
                 <button class="btn btn-secondary icon-btn" id="refreshBtn" type="button" title="Actualizar lista">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
@@ -291,6 +297,25 @@
                     <p class="empty-row">Cargando planes...</p>
                 </div>
             </section>
+
+            <section class="panel">
+                <div class="admin-section-header">
+                    <div>
+                        <h2>Locales adicionales</h2>
+                        <p>La membresía incluye 1 local. Estos paquetes son los que la empresa compra para crear más locales.</p>
+                    </div>
+                    <button class="btn btn-primary" id="nuevoPlanLocalBtn" type="button">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                        </svg>
+                        Nuevo paquete
+                    </button>
+                </div>
+
+                <div class="planes-lista" id="planesLocalLista">
+                    <p class="empty-row">Cargando paquetes...</p>
+                </div>
+            </section>
         </div>
 
         <!-- PAGOS -->
@@ -334,7 +359,7 @@
                                 <th>Fecha</th>
                                 <th>Empresa</th>
                                 <th>Referencia</th>
-                                <th>Días</th>
+                                <th>Concepto</th>
                                 <th>Valor</th>
                                 <th>Medio</th>
                                 <th>Estado</th>
@@ -479,8 +504,8 @@
                         </div>
                         <div class="form-field">
                             <label for="userContrasena">Contraseña <span id="passwordRequired">*</span></label>
-                            <input id="userContrasena" type="password" minlength="6" autocomplete="new-password">
-                            <small id="passwordHelp">Mínimo 6 caracteres.</small>
+                            <input id="userContrasena" type="password" minlength="8" autocomplete="new-password">
+                            <small id="passwordHelp">Mínimo 8 caracteres, con una letra y un número.</small>
                         </div>
                     </div>
 
@@ -767,6 +792,75 @@
         </div>
     </div>
 
+    <!-- Modal paquete de locales -->
+    <div class="modal-overlay" id="planLocalModal">
+        <div class="modal">
+            <form id="planLocalForm" novalidate>
+                <div class="modal-header">
+                    <h2>
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                        </svg>
+                        <span id="planLocalFormTitle">Nuevo paquete</span>
+                    </h2>
+                    <button class="modal-close" id="closePlanLocalModal" type="button" aria-label="Cerrar">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <input type="hidden" id="planLocalId">
+
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label for="planLocalLocales">Locales que incluye *</label>
+                            <input id="planLocalLocales" type="number" min="1" max="50" step="1" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="planLocalDias">Días que dura *</label>
+                            <input id="planLocalDias" type="number" min="1" max="3650" step="1" value="30" required>
+                            <small>30 = mensual.</small>
+                        </div>
+                        <div class="form-field">
+                            <label for="planLocalPrecio">Precio total (COP) *</label>
+                            <input id="planLocalPrecio" type="number" min="1" step="1000" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="planLocalDescripcion">Nombre en la tarjeta</label>
+                            <input id="planLocalDescripcion" type="text" maxlength="120" placeholder="3 locales">
+                        </div>
+                        <div class="form-field">
+                            <label for="planLocalEtiqueta">Etiqueta (opcional)</label>
+                            <input id="planLocalEtiqueta" type="text" maxlength="40" placeholder="Ahorra">
+                        </div>
+                    </div>
+
+                    <p class="plan-resumen" id="planLocalResumen">Completa los locales y el precio.</p>
+
+                    <label class="plan-activo">
+                        <input type="checkbox" id="planLocalActivo" checked>
+                        Activo (visible para las empresas)
+                    </label>
+
+                    <div class="form-field">
+                        <label for="planLocalOrden">Orden</label>
+                        <input id="planLocalOrden" type="number" min="0" step="1" value="0">
+                        <small>Menor número aparece primero.</small>
+                    </div>
+
+                    <div class="config-message" id="planLocalMensaje" role="status"></div>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" id="cancelarPlanLocalBtn" type="button">Cancelar</button>
+                    <button class="btn btn-primary" id="guardarPlanLocalBtn" type="submit">Guardar paquete</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Toast -->
     <div class="toast" id="toast">
         <span id="toastMessage"></span>
@@ -775,7 +869,9 @@
     <script src="js/shell.js?v=20261201-2"></script>
     <script src="js/config.js?v=20261103-1"></script>
     <script src="js/api.js?v=20261104-4"></script>
-    <script src="js/admin.js?v=20261129-7"></script>
-    <script src="js/admin-panel.js?v=20261202-2"></script>
+    <script src="js/admin.js?v=20261202-9"></script>
+    <script src="js/admin-panel.js?v=20261202-5"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+    <script src="js/motion.js?v=20261202-1" defer></script>
 </body>
 </html>

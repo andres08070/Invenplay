@@ -21,7 +21,8 @@
     </script>
     <link rel="icon" type="image/png" href="/logo-invenplay.png?v=2">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/poppins@5.0.0/index.min.css">
-    <link rel="stylesheet" href="css/empresa.css?v=20261202-1">
+    <link rel="stylesheet" href="css/empresa.css?v=20261202-11">
+    <link rel="stylesheet" href="css/craft.css?v=20261202-1">
     <link rel="stylesheet" href="css/shell.css?v=20261201-3">
 </head>
 <body>
@@ -167,6 +168,12 @@
                 <button class="btn btn-secondary btn-sm" type="button" id="renovarBtn2">Comprar días</button>
             </div>
 
+            <div class="alert" id="equipoAviso" hidden>
+                <strong>Te falta configurar tu local.</strong>
+                <span>Crea tu primer local y su vendedor para empezar a vender.</span>
+                <button class="btn btn-primary btn-sm" type="button" id="equipoAvisoBtn">Configurar equipo</button>
+            </div>
+
             <div class="welcome-card">
                 <div class="welcome-content">
                     <div class="greeting">Panel de control</div>
@@ -300,6 +307,13 @@
                     <p>Cada local es un empleado de tu empresa con su propio inventario y sus ventas.</p>
                 </div>
                 <div class="section-actions">
+                    <span class="locales-contador" id="localesContador">0 de 1 local(es)</span>
+                    <button class="btn btn-secondary btn-sm" type="button" id="comprarLocalBtn">
+                        Comprar local
+                    </button>
+                    <button class="btn btn-primary btn-sm" type="button" id="crearLocalBtn">
+                        Crear local
+                    </button>
                     <div class="search-box">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
@@ -309,11 +323,20 @@
                 </div>
             </div>
 
+            <div class="equipo-inicial" id="equipoInicial" hidden>
+                <div class="equipo-inicial-texto">
+                    <span class="equipo-paso" id="equipoPaso">Paso 1 de 2</span>
+                    <h4 id="equipoTitulo">Crea tu primer local</h4>
+                    <p id="equipoDescripcion">Cada local tiene su propio inventario y sus ventas.</p>
+                </div>
+                <button class="btn btn-primary" type="button" id="equipoBoton">Crear local</button>
+            </div>
+
             <div class="cards-grid" id="localesGrid"></div>
 
             <p class="section-note">
-                Los locales se crean y se asignan a tu empresa desde el panel del administrador.
-                Cada local maneja su inventario y registra sus propias ventas.
+                Tú creas tu primer local y su primer vendedor. Los locales y vendedores
+                siguientes los crea el administrador desde su panel.
             </p>
         </section>
 
@@ -849,6 +872,173 @@
         </div>
     </div>
 
+    <!-- Primer local -->
+    <div class="modal-overlay" id="localEquipoModal" aria-hidden="true">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>Crear mi primer local</h2>
+                <button class="modal-close" id="localEquipoClose" type="button" aria-label="Cerrar">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <form id="localEquipoForm" novalidate>
+                <div class="modal-body">
+                    <p class="equipo-ayuda">
+                        El local es el punto de venta: tiene su inventario, su caja y sus ventas.
+                        Con este usuario entrará la persona que lo atiende.
+                    </p>
+
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label for="localNombre">Nombre del local *</label>
+                            <input id="localNombre" type="text" maxlength="120"
+                                   placeholder="Sede Centro" autocomplete="off" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="localCorreo">Correo del local *</label>
+                            <input id="localCorreo" type="email" maxlength="120"
+                                   placeholder="local@tienda.com" autocomplete="username" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="localTelefono">Teléfono</label>
+                            <input id="localTelefono" type="tel" maxlength="20" autocomplete="off">
+                        </div>
+                        <div class="form-field">
+                            <label for="localContrasena">Contraseña *</label>
+                            <input id="localContrasena" type="password" minlength="8"
+                                   autocomplete="new-password" required>
+                            <small>Mínimo 8, con letras y números.</small>
+                        </div>
+                    </div>
+
+                    <p class="config-message" id="localEquipoMensaje" role="status"></p>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" id="localEquipoCancelar" type="button">Cancelar</button>
+                    <button class="btn btn-primary" id="localEquipoGuardar" type="submit">Crear local</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Primer vendedor -->
+    <div class="modal-overlay" id="vendedorEquipoModal" aria-hidden="true">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>Crear el primer vendedor</h2>
+                <button class="modal-close" id="vendedorEquipoClose" type="button" aria-label="Cerrar">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <form id="vendedorEquipoForm" novalidate>
+                <div class="modal-body">
+                    <p class="equipo-ayuda" id="vendedorEquipoAyuda">
+                        El vendedor solo vende: usa el inventario y la caja del local.
+                    </p>
+
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label for="vendedorNombre">Nombre del vendedor *</label>
+                            <input id="vendedorNombre" type="text" maxlength="120"
+                                   placeholder="Ana Pérez" autocomplete="off" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="vendedorCorreo">Correo del vendedor *</label>
+                            <input id="vendedorCorreo" type="email" maxlength="120"
+                                   placeholder="ana@tienda.com" autocomplete="username" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="vendedorTelefono">Teléfono</label>
+                            <input id="vendedorTelefono" type="tel" maxlength="20" autocomplete="off">
+                        </div>
+                        <div class="form-field">
+                            <label for="vendedorContrasena">Contraseña *</label>
+                            <input id="vendedorContrasena" type="password" minlength="8"
+                                   autocomplete="new-password" required>
+                            <small>Mínimo 8, con letras y números.</small>
+                        </div>
+                    </div>
+
+                    <p class="config-message" id="vendedorEquipoMensaje" role="status"></p>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" id="vendedorEquipoCancelar" type="button">Cancelar</button>
+                    <button class="btn btn-primary" id="vendedorEquipoGuardar" type="submit">Crear vendedor</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Comprar locales adicionales -->
+    <div class="modal-overlay" id="compraLocalModal" aria-hidden="true">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>Comprar locales</h2>
+                <button class="modal-close" id="compraLocalClose" type="button" aria-label="Cerrar">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="modal-body">
+                <p class="equipo-ayuda">
+                    Tu membresía incluye 1 local. Cada paquete suma locales por
+                    <strong>30 días</strong>: mientras esté vigente podrás crear un local por
+                    cada uno, con su inventario, su caja y sus vendedores. Al vencer, los
+                    locales siguen funcionando, pero necesitas renovar para crear más.
+                </p>
+
+                <div class="compra-planes" id="compraLocalPlanes">
+                    <p class="empty-row">Cargando paquetes...</p>
+                </div>
+
+                <p class="config-message" id="compraLocalMensaje" role="status"></p>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="compraLocalCancelar" type="button">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Administrar local -->
+    <div class="modal-overlay" id="localAdminModal" aria-hidden="true">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 id="localAdminTitulo">Administrar local</h2>
+                <button class="modal-close" id="localAdminClose" type="button" aria-label="Cerrar">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="modal-body">
+                <p class="equipo-ayuda" id="localAdminAyuda"></p>
+
+                <div class="admin-vendedores" id="localAdminVendedores">
+                    <p class="empty-row">Cargando vendedores...</p>
+                </div>
+
+                <p class="config-message" id="localAdminMensaje" role="status"></p>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="localAdminCerrar" type="button">Cerrar</button>
+                <button class="btn btn-primary" id="localAdminAgregar" type="button">Añadir vendedor</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Toast -->
     <div class="toast" id="toast">
         <span id="toastMessage"></span>
@@ -897,6 +1087,8 @@
     <script src="js/shell.js?v=20261201-2"></script>
     <script src="js/config.js?v=20261103-1"></script>
     <script src="js/api.js?v=20261104-4"></script>
-    <script src="js/empresa.js?v=20261202-1"></script>
+    <script src="js/empresa.js?v=20261202-14"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+    <script src="js/motion.js?v=20261202-1" defer></script>
 </body>
 </html>

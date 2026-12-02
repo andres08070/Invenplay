@@ -77,6 +77,14 @@ public interface  RepositorioUsuario extends JpaRepository<Usuario, Integer> {
     long countByEmpresa_IdUsuarioAndRol_NombreIgnoreCase(
             Integer idEmpresa, String rol);
 
+    // Locales activos de una empresa (los que ocupan cupo).
+    long countByEmpresa_IdUsuarioAndRol_NombreIgnoreCaseAndEstado_NombreIgnoreCase(
+            Integer idEmpresa, String rol, String estado);
+
+    /** Empresas, con su rol cargado, para la sincronización de locales. */
+    @EntityGraph(attributePaths = {"rol", "estado"})
+    java.util.List<Usuario> findByRol_NombreIgnoreCase(String rol);
+
     // Vendedores que dependen de un empleado.
     long countByEmpleado_IdUsuario(Integer idEmpleado);
 

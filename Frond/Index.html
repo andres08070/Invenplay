@@ -6,7 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>InvenPlay - Inicio de Sesion</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/poppins@5.0.0/index.min.css">
-    <link rel="stylesheet" href="css/styles.css?v=20261201-2">
+    <link rel="stylesheet" href="css/styles.css?v=20261202-3">
+    <link rel="stylesheet" href="css/craft.css?v=20261202-1">
 </head>
 <body>
     <div class="login-container">
@@ -35,7 +36,8 @@
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
                     </svg>
-                    <input type="email" id="email" class="form-control" placeholder="ejemplo@correo.com" required>
+                    <input type="email" id="email" class="form-control" placeholder="ejemplo@correo.com"
+                           autocomplete="username" name="email" required>
                 </div>
             </div>
 
@@ -45,7 +47,8 @@
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
                     </svg>
-                    <input type="password" id="password" class="form-control" placeholder="Contraseña" required>
+                    <input type="password" id="password" class="form-control" placeholder="Contraseña"
+                           autocomplete="current-password" name="password" required>
                     <button type="button" class="password-toggle" id="togglePassword">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" id="eyeIcon">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
@@ -56,11 +59,15 @@
             </div>
 
             <div class="forgot-password">
-                <a href="/contacto">¿Olvidaste tu contraseña o necesitas ayuda? Escríbenos por WhatsApp</a>
+                <a href="Recuperar.html" id="recuperarLink">¿Olvidaste tu contraseña?</a>
             </div>
 
             <button type="submit" class="login-btn">Iniciar Sesion</button>
         </form>
+
+        <div class="login-alt">
+            ¿No tienes cuenta? <a href="Registro.html" id="registroLink">Crear cuenta</a>
+        </div>
 
         <div class="legal-footer-links">
             <a href="/terminos">Términos y Condiciones</a>
@@ -77,8 +84,10 @@
 
     <script src="js/config.js?v=20261103-1"></script>
     <script src="js/api.js?v=20261104-4"></script>
-    <script src="js/login.js?v=20261129-7"></script>
+    <script src="js/login.js?v=20261202-6"></script>
 
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+    <script src="js/motion.js?v=20261202-1" defer></script>
 </body>
 </html>
 

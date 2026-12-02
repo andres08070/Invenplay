@@ -79,6 +79,18 @@ psql -U invenplay -d invenplay -f 13-pagos-wompi.sql
 
 # Configuración de pagos (llaves de Wompi desde el panel).
 psql -U invenplay -d invenplay -f 14-configuracion-pagos.sql
+
+# Locales adicionales de pago.
+psql -U invenplay -d invenplay -f 15-locales-planes.sql
+
+# Locales por membresía mensual (licencias con vencimiento).
+psql -U invenplay -d invenplay -f 16-locales-mensuales.sql
+
+# Reactivación de locales al recomprar licencias.
+psql -U invenplay -d invenplay -f 17-locales-reactivacion.sql
+
+# Recuperación de contraseña por código de correo.
+psql -U invenplay -d invenplay -f 18-recuperacion-contrasena.sql
 ```
 
 ## Qué hace cada archivo
@@ -101,6 +113,10 @@ psql -U invenplay -d invenplay -f 14-configuracion-pagos.sql
 | `12-devoluciones.sql` | Agrega `ventas.devuelta`, crea `devoluciones` y permite el tipo `DEVOLUCION` en caja y el estado `DEVUELTO` en fiados. No borra información. |
 | `13-pagos-wompi.sql` | Crea `planes_suscripcion` (días + precio, editable desde el panel admin) y `pagos_suscripcion` (orden, referencia única, estado, transacción de Wompi e idempotencia). Carga los cuatro paquetes de arranque. No toca usuarios ni suscripciones existentes. |
 | `14-configuracion-pagos.sql` | Crea `configuracion_pagos` (una fila): ambiente, llaves de Wompi cifradas, URL de retorno y vigencia del checkout. Si la tabla está vacía, la aplicación usa las variables de entorno. No guarda ningún secreto en claro. |
+| `15-locales-planes.sql` | Agrega `usuarios.locales_extra` (cupos de locales) y las columnas `tipo`, `locales` e `id_plan_local` en `pagos_suscripcion`; crea `planes_local` con los paquetes de arranque. No toca suscripciones ni pagos existentes. |
+| `16-locales-mensuales.sql` | Agrega `planes_local.dias`, crea `licencias_local` (una fila por compra, con `fecha_fin`) y convierte los cupos permanentes existentes en una licencia de 30 días. Ajusta los precios de arranque (1 local = 10.000). |
+| `17-locales-reactivacion.sql` | Agrega `usuarios.bloqueado_por_licencia` para distinguir los locales inactivados por vencimiento (que se reactivan al recomprar) de los desactivados a mano por el administrador. |
+| `18-recuperacion-contrasena.sql` | Crea `recuperacion_contrasena`: códigos de 6 dígitos con hash, vencimiento, intentos y límites por IP. |
 | `99-revertir-asignacion.sql` | Deshace la asignación de 03/03b usando la tabla de respaldo. |
 
 ## Detalles importantes

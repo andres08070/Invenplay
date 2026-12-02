@@ -48,6 +48,7 @@
     };
 
     let planes = [];
+    let planesLocal = [];
     let temporizadorBusqueda = null;
 
     /* -------------------------------------------------------------
@@ -112,7 +113,10 @@
         const sidebar = $('sidebar');
         if (sidebar) sidebar.classList.remove('open');
 
-        if (nombre === 'membresias') cargarPlanes();
+        if (nombre === 'membresias') {
+            cargarPlanes();
+            cargarPlanesLocal();
+        }
         if (nombre === 'pagos') cargarPagos();
         if (nombre === 'llaves') cargarLlaves();
     }
@@ -340,6 +344,201 @@
     }
 
     /* =============================================================
+       LOCALES ADICIONALES
+       ============================================================= */
+    async function cargarPlanesLocal() {
+        try {
+            const datos = await peticion('/api/admin/planes-local');
+            planesLocal = datos.planes || [];
+            pintarPlanesLocal();
+        } catch (error) {
+            console.error('No se pudieron cargar los paquetes de locales:', error);
+            planesLocal = [];
+            const lista = $('planesLocalLista');
+            if (lista) {
+                lista.innerHTML = '';
+                lista.appendChild(crearNodo('p', 'empty-row',
+                    'No se pudieron cargar los paquetes.'));
+            }
+        }
+    }
+
+    function pintarPlanesLocal() {
+        const lista = $('planesLocalLista');
+        if (!lista) return;
+
+        lista.innerHTML = '';
+
+        if (!planesLocal.length) {
+            lista.appendChild(crearNodo('p', 'empty-row',
+                'Todavía no hay paquetes de locales.'));
+            return;
+        }
+
+        planesLocal.forEach(plan => {
+            const tarjeta = crearNodo('article',
+                'plan-admin' + (plan.activo ? '' : ' inactivo'));
+
+            const cabecera = crearNodo('div', 'plan-admin-header');
+            cabecera.appendChild(crearNodo('h3', 'plan-admin-titulo',
+                plan.locales === 1 ? '1 local' : plan.locales + ' locales'));
+            cabecera.appendChild(crearNodo('span',
+                'plan-estado ' + (plan.activo ? 'activo' : 'inactivo'),
+                plan.activo ? 'Activo' : 'Inactivo'));
+            tarjeta.appendChild(cabecera);
+
+            tarjeta.appendChild(crearNodo('div', 'plan-admin-precio',
+                dinero(plan.precio)));
+            tarjeta.appendChild(crearNodo('div', 'plan-admin-detalle',
+                plan.dias + ' días · ' + dinero(plan.precioLocal) + ' por local'
+                + (plan.descripcion ? ' · ' + plan.descripcion : '')));
+
+            if (plan.etiqueta) {
+                tarjeta.appendChild(crearNodo('span', 'plan-admin-etiqueta',
+                    plan.etiqueta));
+            }
+
+            const acciones = crearNodo('div', 'plan-admin-acciones');
+
+            const editar = crearNodo('button', 'btn btn-secondary btn-small', 'Editar');
+            editar.type = 'button';
+            editar.addEventListener('click', () => abrirFormularioPlanLocal(plan));
+
+            const eliminar = crearNodo('button', 'btn btn-peligro btn-small', 'Eliminar');
+            eliminar.type = 'button';
+            eliminar.addEventListener('click', () => eliminarPlanLocal(plan));
+
+            acciones.appendChild(editar);
+            acciones.appendChild(eliminar);
+            tarjeta.appendChild(acciones);
+
+            lista.appendChild(tarjeta);
+        });
+    }
+
+    function abrirFormularioPlanLocal(plan) {
+        plan = plan || null;
+
+        $('planLocalId').value = plan ? plan.idPlanLocal : '';
+        $('planLocalLocales').value = plan ? plan.locales : '';
+        $('planLocalDias').value = plan ? plan.dias : 30;
+        $('planLocalPrecio').value = plan ? Number(plan.precio) : '';
+        $('planLocalDescripcion').value = plan ? (plan.descripcion || '') : '';
+        $('planLocalEtiqueta').value = plan ? (plan.etiqueta || '') : '';
+        $('planLocalActivo').checked = plan ? Boolean(plan.activo) : true;
+        $('planLocalOrden').value = plan ? plan.orden : 0;
+
+        $('planLocalFormTitle').textContent = plan ? 'Editar paquete' : 'Nuevo paquete';
+        mensaje($('planLocalMensaje'), '');
+
+        actualizarResumenPlanLocal();
+        $('planLocalModal').classList.add('show');
+        $('planLocalLocales').focus();
+    }
+
+    function cerrarFormularioPlanLocal() {
+        const modal = $('planLocalModal');
+        if (modal) modal.classList.remove('show');
+        mensaje($('planLocalMensaje'), '');
+    }
+
+    function actualizarResumenPlanLocal() {
+        const resumen = $('planLocalResumen');
+        if (!resumen) return;
+
+        const locales = Number($('planLocalLocales').value);
+        const dias = Number($('planLocalDias').value);
+        const precio = Number($('planLocalPrecio').value);
+
+        if (!Number.isFinite(locales) || !Number.isFinite(precio)
+                || locales <= 0 || precio <= 0) {
+            resumen.textContent = 'Completa los locales y el precio.';
+            resumen.className = 'plan-resumen';
+            return;
+        }
+
+        resumen.textContent = dinero(precio) + ' por ' + locales
+            + ' local(es) durante ' + (Number.isFinite(dias) && dias > 0 ? dias : 30)
+            + ' días · ' + dinero(precio / locales) + ' por local';
+        resumen.className = 'plan-resumen valido';
+    }
+
+    async function guardarPlanLocal(evento) {
+        evento.preventDefault();
+
+        const id = $('planLocalId').value;
+        const locales = Number($('planLocalLocales').value);
+        const dias = Number($('planLocalDias').value);
+        const precio = Number($('planLocalPrecio').value);
+        const orden = Number($('planLocalOrden').value);
+        const caja = $('planLocalMensaje');
+
+        if (!Number.isInteger(locales) || locales < 1 || locales > 50) {
+            mensaje(caja, 'Los locales deben ser un entero entre 1 y 50.', 'error');
+            return;
+        }
+
+        if (!Number.isInteger(dias) || dias < 1 || dias > 3650) {
+            mensaje(caja, 'Los días deben ser un entero entre 1 y 3650.', 'error');
+            return;
+        }
+
+        if (!Number.isFinite(precio) || precio <= 0) {
+            mensaje(caja, 'Escribe un precio mayor que cero.', 'error');
+            return;
+        }
+
+        const cuerpo = {
+            locales,
+            dias,
+            precio,
+            descripcion: $('planLocalDescripcion').value.trim(),
+            etiqueta: $('planLocalEtiqueta').value.trim(),
+            activo: $('planLocalActivo').checked,
+            orden: Number.isFinite(orden) ? Math.max(0, Math.trunc(orden)) : 0
+        };
+
+        const boton = $('guardarPlanLocalBtn');
+        boton.disabled = true;
+        boton.textContent = 'Guardando...';
+
+        try {
+            const datos = await peticion(
+                id ? '/api/admin/planes-local/' + id : '/api/admin/planes-local',
+                { method: id ? 'PUT' : 'POST', body: cuerpo });
+
+            mostrarToast(datos.message || 'Paquete guardado', 'success');
+            cerrarFormularioPlanLocal();
+            await cargarPlanesLocal();
+
+        } catch (error) {
+            mensaje(caja, error.message, 'error');
+        } finally {
+            boton.disabled = false;
+            boton.textContent = 'Guardar paquete';
+        }
+    }
+
+    async function eliminarPlanLocal(plan) {
+        const confirmado = confirm(
+            '¿Eliminar el paquete de ' + plan.locales + ' local(es)?\n\n'
+            + 'Las empresas dejarán de verlo. Las compras ya hechas no se tocan.');
+
+        if (!confirmado) return;
+
+        try {
+            const datos = await peticion('/api/admin/planes-local/' + plan.idPlanLocal,
+                { method: 'DELETE' });
+
+            mostrarToast(datos.message || 'Paquete eliminado', 'success');
+            await cargarPlanesLocal();
+
+        } catch (error) {
+            mostrarToast(error.message, 'error');
+        }
+    }
+
+    /* =============================================================
        PAGOS
        ============================================================= */
     function filtrosPagos() {
@@ -435,7 +634,12 @@
             fila.appendChild(crearNodo('td', null, fechaHora(pago.fechaCreacion)));
             fila.appendChild(crearNodo('td', 'plan-admin-empresa', pago.empresa || '—'));
             fila.appendChild(crearNodo('td', 'plan-admin-ref', pago.referencia || '—'));
-            fila.appendChild(crearNodo('td', null, String(pago.dias || 0)));
+
+            const concepto = String(pago.tipo || 'SUSCRIPCION') === 'LOCALES'
+                ? (pago.locales || 0) + ' local(es)'
+                : (pago.dias || 0) + ' días';
+            fila.appendChild(crearNodo('td', null, concepto));
+
             fila.appendChild(crearNodo('td', null, dinero(pago.valor)));
 
             const medio = crearNodo('td');
@@ -641,6 +845,21 @@
 
         $('planModal').addEventListener('click', evento => {
             if (evento.target === $('planModal')) cerrarFormularioPlan();
+        });
+
+        // Paquetes de locales
+        $('nuevoPlanLocalBtn').addEventListener('click',
+            () => abrirFormularioPlanLocal(null));
+        $('closePlanLocalModal').addEventListener('click', cerrarFormularioPlanLocal);
+        $('cancelarPlanLocalBtn').addEventListener('click', cerrarFormularioPlanLocal);
+        $('planLocalForm').addEventListener('submit', guardarPlanLocal);
+
+        ['planLocalLocales', 'planLocalPrecio'].forEach(id => {
+            $(id).addEventListener('input', actualizarResumenPlanLocal);
+        });
+
+        $('planLocalModal').addEventListener('click', evento => {
+            if (evento.target === $('planLocalModal')) cerrarFormularioPlanLocal();
         });
 
         document.querySelectorAll('.plan-presets button').forEach(boton => {

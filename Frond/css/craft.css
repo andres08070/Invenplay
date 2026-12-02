@@ -1,0 +1,414 @@
+/* =============================================================
+   InvenPlay - Capa de oficio visual (craft)
+   -------------------------------------------------------------
+   No cambia la estructura: afina tipografía, espacio, foco,
+   movimiento y detalles para que la interfaz no se sienta
+   "generada". Se carga después de los estilos de cada página.
+
+   Reglas de la capa:
+   - Movimiento con intención: 120-420 ms, curvas suaves.
+   - Nada de sombras de neón ni degradados decorativos.
+   - Todo respeta prefers-reduced-motion.
+   ============================================================= */
+
+:root {
+    /* Curvas y duraciones */
+    --craft-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --craft-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+    --craft-ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+    --craft-fast: 120ms;
+    --craft-base: 200ms;
+    --craft-slow: 320ms;
+    --craft-slower: 480ms;
+
+    /* Radios y sombras en tres niveles, discretas */
+    --craft-radius-sm: 10px;
+    --craft-radius: 14px;
+    --craft-radius-lg: 20px;
+    --craft-shadow-1: 0 1px 2px rgba(43, 24, 41, 0.06),
+        0 2px 6px rgba(43, 24, 41, 0.05);
+    --craft-shadow-2: 0 4px 10px rgba(43, 24, 41, 0.07),
+        0 10px 24px rgba(43, 24, 41, 0.06);
+    --craft-shadow-3: 0 10px 24px rgba(43, 24, 41, 0.09),
+        0 24px 56px rgba(43, 24, 41, 0.10);
+
+    /* Acento de foco único en toda la app */
+    --craft-focus: 0 0 0 3px rgba(199, 0, 57, 0.18);
+}
+
+/* -------------------------------------------------------------
+   Tipografía: jerarquía más firme y números alineados
+   ------------------------------------------------------------- */
+
+body {
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+    letter-spacing: -0.015em;
+    line-height: 1.18;
+    text-wrap: balance;
+}
+
+p, li {
+    text-wrap: pretty;
+}
+
+/* Dinero y contadores no bailan al cambiar de cifra */
+.tabular,
+.stat-value,
+.metric-value,
+.compra-plan-precio,
+.plan-admin-precio,
+.plan-precio,
+td.numeric {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+}
+
+/* -------------------------------------------------------------
+   Foco visible y consistente (teclado, no ratón)
+   ------------------------------------------------------------- */
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-red, #c70039);
+    outline-offset: 2px;
+    border-radius: 8px;
+    box-shadow: var(--craft-focus);
+}
+
+:where(button, [role="button"]):active {
+    transform: translateY(1px) scale(0.995);
+}
+
+/* -------------------------------------------------------------
+   Botones: transición corta, sin exagerar la sombra
+   ------------------------------------------------------------- */
+
+.btn,
+.btn-primary,
+.btn-secondary,
+.login-btn,
+.btn-sm {
+    transition: background-color var(--craft-fast) var(--craft-ease-out),
+        color var(--craft-fast) var(--craft-ease-out),
+        border-color var(--craft-fast) var(--craft-ease-out),
+        box-shadow var(--craft-base) var(--craft-ease-out),
+        transform var(--craft-fast) var(--craft-ease-out);
+}
+
+.btn:hover,
+.btn-primary:hover,
+.btn-secondary:hover,
+.login-btn:hover {
+    box-shadow: var(--craft-shadow-2);
+}
+
+.btn:disabled,
+.login-btn:disabled {
+    box-shadow: none;
+    transform: none;
+}
+
+/* -------------------------------------------------------------
+   Campos: borde que se asienta, sin saltos
+   ------------------------------------------------------------- */
+
+.form-control,
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+select,
+textarea {
+    transition: border-color var(--craft-fast) var(--craft-ease-out),
+        box-shadow var(--craft-base) var(--craft-ease-out),
+        background-color var(--craft-fast) var(--craft-ease-out);
+}
+
+.form-control:focus,
+input:focus,
+select:focus,
+textarea:focus {
+    box-shadow: var(--craft-focus);
+}
+
+/* -------------------------------------------------------------
+   Tarjetas: una sola elevación al pasar, sin rebotes
+   ------------------------------------------------------------- */
+
+.card,
+.stat-card,
+.metric-card,
+.local-card,
+.plan-admin,
+.compra-plan,
+.plan-card {
+    transition: transform var(--craft-base) var(--craft-ease-out),
+        box-shadow var(--craft-base) var(--craft-ease-out),
+        border-color var(--craft-base) var(--craft-ease-out);
+}
+
+.card:hover,
+.stat-card:hover,
+.metric-card:hover,
+.local-card:hover,
+.compra-plan:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--craft-shadow-2);
+}
+
+/* Filas de tabla: se iluminan en lugar de parpadear */
+tbody tr {
+    transition: background-color var(--craft-fast) var(--craft-ease-out);
+}
+
+/* -------------------------------------------------------------
+   Aparición de contenido (login, registro, paneles)
+   ------------------------------------------------------------- */
+
+@keyframes craft-rise {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes craft-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+/* La tarjeta de acceso entra una sola vez, sin drama */
+.login-container {
+    animation: craft-rise var(--craft-slower) var(--craft-ease-out) both;
+}
+
+.login-container .form-group {
+    animation: craft-rise var(--craft-slow) var(--craft-ease-out) both;
+}
+
+.login-container .form-group:nth-child(1) { animation-delay: 60ms; }
+.login-container .form-group:nth-child(2) { animation-delay: 100ms; }
+.login-container .form-group:nth-child(3) { animation-delay: 140ms; }
+.login-container .form-group:nth-child(4) { animation-delay: 180ms; }
+.login-container .form-group:nth-child(5) { animation-delay: 220ms; }
+.login-container .form-group:nth-child(6) { animation-delay: 260ms; }
+
+/* Lo que trae motion.js: revelado por scroll */
+[data-reveal] {
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity var(--craft-slow) var(--craft-ease-out),
+        transform var(--craft-slow) var(--craft-ease-out);
+    will-change: opacity, transform;
+}
+
+[data-reveal].is-visible {
+    opacity: 1;
+    transform: none;
+}
+
+.is-installed [data-reveal] {
+    /* Si el JS falla, el contenido nunca queda oculto. */
+    opacity: 1;
+    transform: none;
+}
+
+/* -------------------------------------------------------------
+   Modales: entrada con curva, salida rápida
+   ------------------------------------------------------------- */
+
+.modal-overlay {
+    transition: opacity var(--craft-base) var(--craft-ease-out),
+        backdrop-filter var(--craft-base) var(--craft-ease-out);
+}
+
+.modal-overlay.show .modal,
+.modal-overlay.show > .modal-card {
+    animation: craft-modal-in var(--craft-slow) var(--craft-ease-spring) both;
+}
+
+@keyframes craft-modal-in {
+    from {
+        opacity: 0;
+        transform: translateY(14px) scale(0.985);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* -------------------------------------------------------------
+   Toasts: entran desde abajo, se van solos
+   ------------------------------------------------------------- */
+
+.toast {
+    animation: craft-toast-in var(--craft-slow) var(--craft-ease-spring) both;
+}
+
+@keyframes craft-toast-in {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* -------------------------------------------------------------
+   Esqueletos de carga (si se usan) y estado vacío
+   ------------------------------------------------------------- */
+
+.skeleton {
+    border-radius: var(--craft-radius-sm);
+    background: linear-gradient(
+        90deg,
+        rgba(74, 25, 66, 0.06) 0%,
+        rgba(74, 25, 66, 0.10) 50%,
+        rgba(74, 25, 66, 0.06) 100%
+    );
+    background-size: 200% 100%;
+    animation: craft-shimmer 1.4s linear infinite;
+}
+
+@keyframes craft-shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+}
+
+/* -------------------------------------------------------------
+   Transición entre páginas (Chrome), sin tapar el contenido
+   ------------------------------------------------------------- */
+
+@view-transition {
+    navigation: auto;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: var(--craft-base);
+    animation-timing-function: var(--craft-ease-out);
+}
+
+/* -------------------------------------------------------------
+   Menos movimiento: se apaga todo lo decorativo
+   ------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.001ms !important;
+        animation-delay: 0ms !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
+    }
+
+    [data-reveal] {
+        opacity: 1;
+        transform: none;
+    }
+
+    .card:hover,
+    .stat-card:hover,
+    .metric-card:hover,
+    .local-card:hover,
+    .compra-plan:hover,
+    .btn:hover {
+        transform: none;
+    }
+}
+
+/* -------------------------------------------------------------
+   Pantallas de acceso: una sola luz de marca, sin arcoíris
+   -------------------------------------------------------------
+   :has() limita el cambio a las páginas que tienen la tarjeta de
+   acceso, así los paneles conservan su propio fondo.
+   ------------------------------------------------------------- */
+
+body:has(.login-container) {
+    background-color: #35122f;
+    background-image:
+        radial-gradient(1100px 720px at 12% -5%, rgba(255, 195, 0, 0.18), transparent 62%),
+        radial-gradient(900px 680px at 92% 108%, rgba(199, 0, 57, 0.38), transparent 60%),
+        linear-gradient(165deg, #3d1537 0%, #4a1942 48%, #2a1027 100%);
+    background-size: auto;
+    animation: none;
+}
+
+body:has(.login-container)::before,
+body:has(.login-container)::after {
+    display: none;
+}
+
+body:has(.login-container) .login-container {
+    border-radius: 18px;
+    box-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.9) inset,
+        0 18px 40px rgba(20, 8, 18, 0.28),
+        0 40px 90px rgba(20, 8, 18, 0.22);
+    backdrop-filter: blur(10px);
+}
+
+body:has(.login-container) .login-title {
+    letter-spacing: -0.02em;
+}
+
+body:has(.login-container) .forgot-password {
+    margin-top: 2px;
+}
+
+body:has(.login-container) .form-group {
+    margin-bottom: clamp(10px, 1.5vh, 14px);
+}
+/* -------------------------------------------------------------
+   Indicadores: entran en cascada la primera vez
+   ------------------------------------------------------------- */
+
+.stat-card {
+    animation: craft-rise 420ms var(--craft-ease-out) both;
+}
+
+.stat-card:nth-of-type(2) { animation-delay: 60ms; }
+.stat-card:nth-of-type(3) { animation-delay: 110ms; }
+.stat-card:nth-of-type(4) { animation-delay: 160ms; }
+.stat-card:nth-of-type(5) { animation-delay: 210ms; }
+
+/* -------------------------------------------------------------
+   Detalles de sistema: selección y barras
+   ------------------------------------------------------------- */
+
+::selection {
+    background: rgba(199, 0, 57, 0.18);
+    color: inherit;
+}
+
+* {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(74, 25, 66, 0.25) transparent;
+}
+
+*::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 8px;
+    background-clip: content-box;
+    background-color: rgba(74, 25, 66, 0.22);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(74, 25, 66, 0.35);
+}

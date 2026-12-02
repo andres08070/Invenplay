@@ -559,3 +559,114 @@
         scroll-behavior: auto !important;
     }
 }
+
+/* ============================================================
+   Registro de empresas
+   ============================================================ */
+
+.login-container.wide {
+    max-width: min(92vw, 440px);
+}
+
+.field-help {
+    display: block;
+    margin-top: 5px;
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: #8a7683;
+}
+
+.form-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin: 10px 0;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: #4a1942;
+    cursor: pointer;
+}
+
+.form-check input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    margin-top: 2px;
+    flex-shrink: 0;
+    accent-color: #c70039;
+    cursor: pointer;
+}
+
+.form-check a {
+    color: #c70039;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.form-check a:hover {
+    text-decoration: underline;
+}
+
+.form-error {
+    min-height: 16px;
+    margin: 8px 0 0;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: #c70039;
+}
+
+.form-error:not(.visible) {
+    display: none;
+}
+
+.login-alt {
+    margin-top: 14px;
+    text-align: center;
+    font-size: 13px;
+    color: #4a1942;
+}
+
+.login-alt a {
+    color: #c70039;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.login-alt a:hover {
+    text-decoration: underline;
+}
+
+/* Recuperación de contraseña ---------------------------------- */
+
+.form-info {
+    margin: 0 0 14px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(255, 195, 0, 0.12);
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #4a1942;
+}
+
+.link-btn {
+    width: 100%;
+    margin-top: 10px;
+    padding: 10px;
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #c70039;
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+.link-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.form-error.exito {
+    color: #1b7f4b;
+}

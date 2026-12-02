@@ -60,6 +60,12 @@
                     <artifactId>spring-boot-starter-data-jpa</artifactId>
                 </dependency>
 
+                <!-- Envío de correos (código de recuperación de contraseña) -->
+                <dependency>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-starter-mail</artifactId>
+                </dependency>
+
                 <!-- 2. Starter para Web (Permite crear controladores REST si los vas a usar) -->
                 <dependency>
                     <groupId>org.springframework.boot</groupId>

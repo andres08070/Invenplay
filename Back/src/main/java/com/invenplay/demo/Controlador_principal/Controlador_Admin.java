@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.LinkedHashMap;
@@ -38,8 +39,11 @@ public class Controlador_Admin {
     private SesionActual sesionActual;
 
     @GetMapping("/usuarios")
-    public ResponseEntity<?> listarUsuarios() {
-        List<UsuarioAdminDto> usuarios = adminServicio.listarUsuarios();
+    public ResponseEntity<?> listarUsuarios(
+            @RequestParam(name = "incluirInactivos", defaultValue = "false")
+            boolean incluirInactivos) {
+
+        List<UsuarioAdminDto> usuarios = adminServicio.listarUsuarios(incluirInactivos);
 
         Map<String, Object> respuesta = new LinkedHashMap<>();
         respuesta.put("success", true);
@@ -75,10 +79,26 @@ public class Controlador_Admin {
 
     @DeleteMapping("/usuarios/{idUsuario}")
     public ResponseEntity<?> eliminarUsuario(@PathVariable Integer idUsuario) {
-        adminServicio.eliminarUsuario(idUsuario, sesionActual.idUsuario());
+        adminServicio.inactivarUsuario(idUsuario, sesionActual.idUsuario());
         return ResponseEntity.ok(
-                Map.of("success", true, "message", "Usuario eliminado correctamente")
+                Map.of("success", true, "message", "Cuenta inactivada correctamente")
         );
+    }
+
+    /**
+     * Borra la cuenta de la base. Solo para limpieza del administrador: no se
+     * puede deshacer. La vía normal es inactivar (el DELETE de arriba).
+     */
+    @DeleteMapping("/usuarios/{idUsuario}/definitivo")
+    public ResponseEntity<?> eliminarUsuarioDefinitivo(
+            @PathVariable Integer idUsuario) {
+
+        adminServicio.eliminarUsuarioDefinitivo(
+                idUsuario, sesionActual.idUsuario());
+
+        return ResponseEntity.ok(Map.of(
+                "success", true,
+                "message", "Cuenta eliminada definitivamente"));
     }
 
     @PutMapping("/usuarios/{idUsuario}/rol")
@@ -210,7 +230,8 @@ public class Controlador_Admin {
     public ResponseEntity<?> manejarIntegridad(DataIntegrityViolationException error) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
                 "success", false,
-                "message", "El usuario tiene datos asociados. Desactívalo en lugar de eliminarlo"
+                "message", "La cuenta tiene datos asociados (locales, vendedores o ventas). "
+                        + "Inactívala o elimina primero sus dependientes"
         ));
     }
 }

@@ -87,6 +87,18 @@ public class Controlador_Paginas {
         return pagina("Cookies.html");
     }
 
+    /** Registro público de cuentas de empresa. */
+    @GetMapping("/registro")
+    public ResponseEntity<Resource> registro() {
+        return pagina("Registro.html");
+    }
+
+    /** Recuperación de contraseña con código por correo. */
+    @GetMapping("/recuperar")
+    public ResponseEntity<Resource> recuperar() {
+        return pagina("Recuperar.html");
+    }
+
     // ------------------------------------------------------------------
     // Compatibilidad con los nombres .html antiguos
     // ------------------------------------------------------------------
@@ -129,6 +141,16 @@ public class Controlador_Paginas {
     @GetMapping({"/Cookies.html", "/cookies.html"})
     public ResponseEntity<Void> cookiesAntiguo() {
         return redirigir("/cookies");
+    }
+
+    @GetMapping({"/Registro.html", "/registro.html"})
+    public ResponseEntity<Void> registroAntiguo() {
+        return redirigir("/registro");
+    }
+
+    @GetMapping({"/Recuperar.html", "/recuperar.html"})
+    public ResponseEntity<Void> recuperarAntiguo() {
+        return redirigir("/recuperar");
     }
 
     // ------------------------------------------------------------------

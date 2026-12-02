@@ -59,6 +59,21 @@ public class Usuario {
     @Column(name = "fecha_fin_suscripcion")
     private OffsetDateTime fechaFinSuscripcion;
 
+    /**
+     * Cupos de locales adicionales comprados. La membresía incluye 1 local;
+     * cada compra suma cupos y la empresa puede crear un local por cupo.
+     */
+    @Column(name = "locales_extra", nullable = false)
+    private int localesExtra;
+
+    /**
+     * Marca que el local se inactivó porque su licencia venció (no porque el
+     * administrador lo desactivara). Al comprar licencias de nuevo se
+     * reactiva en orden.
+     */
+    @Column(name = "bloqueado_por_licencia", nullable = false)
+    private boolean bloqueadoPorLicencia;
+
     public Usuario() {
     }
 
@@ -160,5 +175,21 @@ public class Usuario {
 
     public void setFechaFinSuscripcion(OffsetDateTime fechaFinSuscripcion) {
         this.fechaFinSuscripcion = fechaFinSuscripcion;
+    }
+
+    public int getLocalesExtra() {
+        return localesExtra;
+    }
+
+    public void setLocalesExtra(int localesExtra) {
+        this.localesExtra = localesExtra;
+    }
+
+    public boolean isBloqueadoPorLicencia() {
+        return bloqueadoPorLicencia;
+    }
+
+    public void setBloqueadoPorLicencia(boolean bloqueadoPorLicencia) {
+        this.bloqueadoPorLicencia = bloqueadoPorLicencia;
     }
 }

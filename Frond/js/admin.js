@@ -20,6 +20,7 @@ const sidebar = document.getElementById('sidebar');
 const searchInput = document.getElementById('searchInput');
 const roleFilter = document.getElementById('roleFilter');
 const estadoFilter = document.getElementById('estadoFilter');
+const incluirInactivos = document.getElementById('incluirInactivos');
 const refreshBtn = document.getElementById('refreshBtn');
 const addUserBtn = document.getElementById('addUserBtn');
 
@@ -220,6 +221,16 @@ function esRolLocal(rol) {
     return rol === 'Empleado' || rol === 'Vendedor';
 }
 
+/** Misma regla que el servidor: 8+ caracteres, con al menos una letra y un número. */
+function contrasenaValida(valor) {
+    return typeof valor === 'string'
+        && valor.length >= 8
+        && valor.length <= 72
+        && /[A-Za-z]/.test(valor)
+        && /[0-9]/.test(valor)
+        && !/\s/.test(valor);
+}
+
 async function peticion(ruta, opciones = {}) {
     try {
         return await Api.json(ruta, opciones);
@@ -356,7 +367,8 @@ async function cargarUsuarios() {
     usersTableBody.innerHTML = '<tr><td colspan="7" class="empty-row">Cargando usuarios...</td></tr>';
 
     try {
-        const datos = await peticion('/api/admin/usuarios');
+        const datos = await peticion('/api/admin/usuarios'
+            + (incluirInactivos.checked ? '?incluirInactivos=true' : ''));
         usuarios = datos.usuarios || [];
         await cargarEmpresas();
         pintarResumen();
@@ -648,9 +660,24 @@ function crearFilaUsuario(usuario) {
         btnEstado.addEventListener('click', () => alternarEstado(usuario));
     }
 
+    const btnInactivar = crearBotonAccion(
+        'sesion',
+        'Inactivar cuenta (no borra nada)',
+        '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>'
+    );
+
+    if (esPropio || esAdministrador) {
+        btnInactivar.disabled = true;
+        btnInactivar.title = esAdministrador
+            ? 'La cuenta de administrador está protegida'
+            : 'No puedes inactivar tu propia cuenta';
+    } else {
+        btnInactivar.addEventListener('click', () => eliminarUsuario(usuario));
+    }
+
     const btnEliminar = crearBotonAccion(
         'delete',
-        'Eliminar usuario',
+        'Eliminar definitivamente (solo limpieza)',
         '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>'
     );
 
@@ -660,7 +687,7 @@ function crearFilaUsuario(usuario) {
             ? 'La cuenta de administrador está protegida'
             : 'No puedes eliminar tu propia cuenta';
     } else {
-        btnEliminar.addEventListener('click', () => eliminarUsuario(usuario));
+        btnEliminar.addEventListener('click', () => eliminarDefinitivo(usuario));
     }
 
     const btnSesion = crearBotonAccion(
@@ -921,8 +948,7 @@ function cerrarModalUsuario() {
     userEstado.disabled = false;
 }
 
-async function guardarUsuario(evento) {
-    evento.preventDefault();
+async function guardarUsuario(evento) {    evento.preventDefault();
     mostrarMensajeUsuario('');
 
     const id = Number(userId.value) || null;
@@ -962,13 +988,15 @@ async function guardarUsuario(evento) {
         return;
     }
 
-    if (!id && contrasena.length < 6) {
-        mostrarMensajeUsuario('La contraseña debe tener al menos 6 caracteres.');
+    if (!id && !contrasenaValida(contrasena)) {
+        mostrarMensajeUsuario('La contraseña debe tener al menos 8 caracteres '
+            + 'con una letra y un número.');
         return;
     }
 
-    if (id && contrasena && contrasena.length < 6) {
-        mostrarMensajeUsuario('La nueva contraseña debe tener al menos 6 caracteres.');
+    if (id && contrasena && !contrasenaValida(contrasena)) {
+        mostrarMensajeUsuario('La nueva contraseña debe tener al menos 8 caracteres '
+            + 'con una letra y un número.');
         return;
     }
 
@@ -1068,14 +1096,48 @@ async function alternarEstado(usuario) {
     }
 }
 
-async function eliminarUsuario(usuario) {
+async function eliminarDefinitivo(usuario) {
     if (usuario.idUsuario === idUsuarioActual) {
         mostrarToast('No puedes eliminar tu propia cuenta', 'error');
         return;
     }
 
+    const primero = confirm(
+        `¿Eliminar definitivamente a "${usuario.nombreEmpresa}"?\n\n`
+        + 'Se borran la cuenta y su historial de la base de datos. '
+        + 'Esta acción no se puede deshacer.'
+    );
+
+    if (!primero) return;
+
+    const segundo = confirm(
+        'Última confirmación: no habrá forma de recuperar esta cuenta ni sus datos. ¿Continuar?'
+    );
+
+    if (!segundo) return;
+
+    try {
+        const datos = await peticion(
+            `/api/admin/usuarios/${usuario.idUsuario}/definitivo`,
+            { method: 'DELETE' });
+
+        mostrarToast(datos.message || 'Cuenta eliminada', 'success');
+        await cargarUsuarios();
+    } catch (error) {
+        mostrarToast(error.message, 'error');
+    }
+}
+
+async function eliminarUsuario(usuario) {
+    if (usuario.idUsuario === idUsuarioActual) {
+        mostrarToast('No puedes inactivar tu propia cuenta', 'error');
+        return;
+    }
+
     const confirmado = confirm(
-        `¿Eliminar a "${usuario.nombreEmpresa}"?\n\nEsta acción no se puede deshacer.`
+        `¿Inactivar la cuenta de "${usuario.nombreEmpresa}"?\n\n`
+        + 'Dejará de tener acceso, se cerrarán sus sesiones y desaparecerá de '
+        + 'esta lista. No se borra nada: se puede reactivar cuando quieras.'
     );
 
     if (!confirmado) return;
@@ -1085,7 +1147,7 @@ async function eliminarUsuario(usuario) {
             method: 'DELETE'
         });
 
-        mostrarToast(datos.message || 'Usuario eliminado', 'success');
+        mostrarToast(datos.message || 'Cuenta inactivada', 'success');
         await cargarUsuarios();
     } catch (error) {
         mostrarToast(error.message, 'error');
@@ -1235,6 +1297,10 @@ function registrarEventos() {
     searchInput.addEventListener('input', pintarUsuarios);
     roleFilter.addEventListener('change', pintarUsuarios);
     estadoFilter.addEventListener('change', pintarUsuarios);
+
+    if (incluirInactivos) {
+        incluirInactivos.addEventListener('change', cargarUsuarios);
+    }
 
     refreshBtn.addEventListener('click', async () => {
         refreshBtn.disabled = true;

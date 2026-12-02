@@ -62,7 +62,7 @@ class Controlador_PagosTest {
         boolean habilitado = true;
 
         PagoServicioFalso() {
-            super(null, null, null, null, null);
+            super(null, null, null, null, null, null, null);
         }
 
         @Override
@@ -71,7 +71,7 @@ class Controlador_PagosTest {
         }
 
         @Override
-        public OrdenPagoDto crearOrden(Integer idEmpresa, Integer idPlan) {
+        public OrdenPagoDto crearOrden(Integer idEmpresa, Integer idPlan, String tipo) {
             if (errorCrearOrden != null) {
                 throw errorCrearOrden;
             }

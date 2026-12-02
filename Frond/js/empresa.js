@@ -346,6 +346,84 @@
             }
         });
 
+        // Equipo inicial: primer local y primer vendedor.
+        const botonEquipo = $('equipoBoton');
+        if (botonEquipo) {
+            botonEquipo.addEventListener('click', ejecutarAccionEquipo);
+        }
+
+        const avisoEquipo = $('equipoAvisoBtn');
+        if (avisoEquipo) {
+            avisoEquipo.addEventListener('click', () => mostrarSeccion('locales'));
+        }
+
+        $('localEquipoForm').addEventListener('submit', guardarLocalEquipo);
+        $('vendedorEquipoForm').addEventListener('submit', guardarVendedorEquipo);
+
+        ['localEquipoClose', 'localEquipoCancelar'].forEach(id => {
+            $(id).addEventListener('click', () => cerrarModalEquipo('localEquipoModal'));
+        });
+
+        ['vendedorEquipoClose', 'vendedorEquipoCancelar'].forEach(id => {
+            $(id).addEventListener('click', () => cerrarModalEquipo('vendedorEquipoModal'));
+        });
+
+        ['localEquipoModal', 'vendedorEquipoModal'].forEach(id => {
+            const modal = $(id);
+            modal.addEventListener('click', evento => {
+                if (evento.target === modal) cerrarModalEquipo(id);
+            });
+        });
+
+        // Locales adicionales
+        const crearLocalBtn = $('crearLocalBtn');
+        if (crearLocalBtn) {
+            crearLocalBtn.addEventListener('click', abrirLocalEquipo);
+        }
+
+        const comprarLocalBtn = $('comprarLocalBtn');
+        if (comprarLocalBtn) {
+            comprarLocalBtn.addEventListener('click', abrirCompraLocal);
+        }
+
+        ['compraLocalClose', 'compraLocalCancelar'].forEach(id => {
+            const boton = $(id);
+            if (boton) {
+                boton.addEventListener('click', () => cerrarModalEquipo('compraLocalModal'));
+            }
+        });
+
+        const modalCompra = $('compraLocalModal');
+        if (modalCompra) {
+            modalCompra.addEventListener('click', evento => {
+                if (evento.target === modalCompra) {
+                    cerrarModalEquipo('compraLocalModal');
+                }
+            });
+        }
+
+        // Administrar local
+        ['localAdminClose', 'localAdminCerrar'].forEach(id => {
+            const boton = $(id);
+            if (boton) {
+                boton.addEventListener('click', () => cerrarModalEquipo('localAdminModal'));
+            }
+        });
+
+        const agregarVendedor = $('localAdminAgregar');
+        if (agregarVendedor) {
+            agregarVendedor.addEventListener('click', abrirVendedorDesdeAdmin);
+        }
+
+        const modalAdmin = $('localAdminModal');
+        if (modalAdmin) {
+            modalAdmin.addEventListener('click', evento => {
+                if (evento.target === modalAdmin) {
+                    cerrarModalEquipo('localAdminModal');
+                }
+            });
+        }
+
         $('localSearch').addEventListener('input', evento => {
             busquedaLocal = evento.target.value;
             pintarCardsLocales();
@@ -760,13 +838,26 @@
                 statLocal(dineroCorto(local.ventasPeriodo), 'Ventas 30d')
             );
 
+            const acciones = document.createElement('div');
+            acciones.className = 'local-acciones';
+
             const boton = document.createElement('button');
             boton.type = 'button';
             boton.className = 'btn btn-primary btn-sm local-btn';
             boton.textContent = 'Ver inventario';
             boton.addEventListener('click', () => abrirLocal(local));
 
-            tarjeta.append(cabecera, stats, boton);
+            const administrar = document.createElement('button');
+            administrar.type = 'button';
+            administrar.className = 'btn btn-secondary btn-sm local-btn';
+            administrar.textContent = 'Administrar local';
+            administrar.addEventListener('click', () => abrirAdminLocal({
+                id: local.idEmpleado,
+                nombre: local.nombre
+            }));
+
+            acciones.append(boton, administrar);
+            tarjeta.append(cabecera, stats, acciones);
             grid.appendChild(tarjeta);
         });
     }
@@ -1776,6 +1867,498 @@
     }
 
     /* ---------------------------------------------------------
+       9b. Equipo inicial: primer local y primer vendedor
+       --------------------------------------------------------- */
+    let equipoInicial = null;
+    let accionEquipo = 'local';
+    let localVendedor = null;
+    let planesLocal = [];
+
+    async function cargarEquipo() {
+        try {
+            const datos = await Api.json('/api/empresa/equipo');
+            equipoInicial = datos.equipo || null;
+        } catch (error) {
+            console.error('No se pudo cargar el equipo inicial:', error);
+            equipoInicial = null;
+        }
+
+        pintarEquipo();
+    }
+
+    function pintarEquipo() {
+        const tarjeta = $('equipoInicial');
+        const aviso = $('equipoAviso');
+
+        if (!tarjeta) return;
+
+        if (!equipoInicial) {
+            tarjeta.hidden = true;
+            if (aviso) aviso.hidden = true;
+            return;
+        }
+
+        if (!equipoInicial.suscripcionVigente) {
+            tarjeta.hidden = false;
+            $('equipoPaso').textContent = 'Membresía';
+            $('equipoTitulo').textContent = 'Activa tu membresía';
+            $('equipoDescripcion').textContent =
+                'Para crear tu local y tu vendedor necesitas una membresía vigente.';
+            $('equipoBoton').textContent = 'Ir a Suscripción';
+            accionEquipo = 'suscripcion';
+
+        } else if (!equipoInicial.tieneLocal) {
+            tarjeta.hidden = false;
+            $('equipoPaso').textContent = 'Paso 1 de 2';
+            $('equipoTitulo').textContent = 'Crea tu primer local';
+            $('equipoDescripcion').textContent =
+                'El local es el punto de venta: tendrá su propio inventario, su caja y sus ventas.';
+            $('equipoBoton').textContent = 'Crear local';
+            accionEquipo = 'local';
+
+        } else if (!equipoInicial.tieneVendedor) {
+            tarjeta.hidden = false;
+            $('equipoPaso').textContent = 'Paso 2 de 2';
+            $('equipoTitulo').textContent =
+                'Crea el primer vendedor de ' + (equipoInicial.nombreLocal || 'tu local');
+            $('equipoDescripcion').textContent =
+                'El vendedor solo vende: usa el inventario y la caja de ese local.';
+            $('equipoBoton').textContent = 'Crear vendedor';
+            accionEquipo = 'vendedor';
+
+        } else {
+            tarjeta.hidden = true;
+        }
+
+        // Contador y botones de locales (los adicionales se compran).
+        const contador = $('localesContador');
+        if (contador) {
+            contador.textContent = equipoInicial.localesUsados + ' de '
+                + equipoInicial.localesPermitidos + ' local(es)';
+        }
+
+        const crearLocal = $('crearLocalBtn');
+        if (crearLocal) {
+            crearLocal.disabled = !equipoInicial.puedeCrearLocal;
+            crearLocal.title = equipoInicial.puedeCrearLocal
+                ? 'Crear un local con un cupo disponible'
+                : 'No te quedan cupos: compra un local adicional';
+        }
+
+        const comprarLocal = $('comprarLocalBtn');
+        if (comprarLocal) {
+            comprarLocal.disabled = !equipoInicial.suscripcionVigente;
+        }
+
+        // El aviso del dashboard solo aparece mientras falte el local.
+        if (aviso) {
+            aviso.hidden = !(equipoInicial.suscripcionVigente
+                && !equipoInicial.tieneLocal);
+        }
+    }
+
+    function ejecutarAccionEquipo() {
+        if (accionEquipo === 'suscripcion') {
+            mostrarSeccion('suscripcion');
+        } else if (accionEquipo === 'vendedor') {
+            abrirVendedorEquipo();
+        } else {
+            abrirLocalEquipo();
+        }
+    }
+
+    function abrirModalEquipo(id) {
+        const modal = $(id);
+        if (modal) modal.classList.add('show');
+    }
+
+    function cerrarModalEquipo(id) {
+        const modal = $(id);
+        if (modal) modal.classList.remove('show');
+    }
+
+    function abrirLocalEquipo() {
+        $('localEquipoForm').reset();
+        mensajeConfig($('localEquipoMensaje'), '');
+        abrirModalEquipo('localEquipoModal');
+        $('localNombre').focus();
+    }
+
+    function abrirVendedorEquipo(local) {
+
+        localVendedor = local || (equipoInicial && equipoInicial.idLocal
+            ? { id: equipoInicial.idLocal, nombre: equipoInicial.nombreLocal }
+            : null);
+
+        if (!localVendedor) {
+            mostrarToast('Primero crea un local para añadirle vendedores.', 'error');
+            return;
+        }
+
+        $('vendedorEquipoForm').reset();
+        mensajeConfig($('vendedorEquipoMensaje'), '');
+
+        const ayuda = $('vendedorEquipoAyuda');
+        if (ayuda) {
+            ayuda.textContent = 'Trabajará en ' + (localVendedor.nombre || 'tu local')
+                + ': usará su inventario y su caja.';
+        }
+
+        abrirModalEquipo('vendedorEquipoModal');
+        $('vendedorNombre').focus();
+    }
+
+    async function guardarLocalEquipo(evento) {
+        evento.preventDefault();
+
+        const mensaje = $('localEquipoMensaje');
+        const cuerpo = {
+            nombre: $('localNombre').value.trim(),
+            correo: $('localCorreo').value.trim(),
+            telefono: $('localTelefono').value.trim(),
+            contrasena: $('localContrasena').value
+        };
+
+        if (cuerpo.nombre.length < 3) {
+            mensajeConfig(mensaje, 'Escribe el nombre del local.', 'error');
+            return;
+        }
+
+        if (!cuerpo.correo) {
+            mensajeConfig(mensaje, 'Escribe el correo del local.', 'error');
+            return;
+        }
+
+        if (!contrasenaValida(cuerpo.contrasena)) {
+            mensajeConfig(mensaje, 'La contraseña debe tener al menos 8 caracteres, con una letra y un número.', 'error');
+            return;
+        }
+
+        const boton = $('localEquipoGuardar');
+        boton.disabled = true;
+        boton.textContent = 'Creando...';
+        mensajeConfig(mensaje, '');
+
+        try {
+            const datos = await Api.json('/api/empresa/equipo/local',
+                { method: 'POST', body: cuerpo });
+
+            mostrarToast(datos.message || 'Local creado', 'success');
+            cerrarModalEquipo('localEquipoModal');
+
+            await cargarEquipo();
+            await cargarLocales();
+            pintarResumen();
+            pintarTablaLocales();
+            pintarCardsLocales();
+
+        } catch (error) {
+            mensajeConfig(mensaje, error.message, 'error');
+        } finally {
+            boton.disabled = false;
+            boton.textContent = 'Crear local';
+        }
+    }
+
+    async function guardarVendedorEquipo(evento) {
+        evento.preventDefault();
+
+        if (!localVendedor) {
+            return;
+        }
+
+        const mensaje = $('vendedorEquipoMensaje');
+        const cuerpo = {
+            nombre: $('vendedorNombre').value.trim(),
+            correo: $('vendedorCorreo').value.trim(),
+            telefono: $('vendedorTelefono').value.trim(),
+            contrasena: $('vendedorContrasena').value
+        };
+
+        if (cuerpo.nombre.length < 3) {
+            mensajeConfig(mensaje, 'Escribe el nombre del vendedor.', 'error');
+            return;
+        }
+
+        if (!cuerpo.correo) {
+            mensajeConfig(mensaje, 'Escribe el correo del vendedor.', 'error');
+            return;
+        }
+
+        if (!contrasenaValida(cuerpo.contrasena)) {
+            mensajeConfig(mensaje, 'La contraseña debe tener al menos 8 caracteres, con una letra y un número.', 'error');
+            return;
+        }
+
+        const boton = $('vendedorEquipoGuardar');
+        boton.disabled = true;
+        boton.textContent = 'Creando...';
+        mensajeConfig(mensaje, '');
+
+        try {
+            const datos = await Api.json(
+                '/api/empresa/equipo/locales/' + localVendedor.id + '/vendedor',
+                { method: 'POST', body: cuerpo });
+
+            mostrarToast(datos.message || 'Vendedor creado', 'success');
+            cerrarModalEquipo('vendedorEquipoModal');
+
+            await cargarEquipo();
+            await cargarLocales();
+            pintarResumen();
+            pintarTablaLocales();
+            pintarCardsLocales();
+
+            // Si venía de "Administrar local", se vuelve a abrir para ver la
+            // lista actualizada con el vendedor nuevo.
+            if (localVendedor) {
+                await abrirAdminLocal(localVendedor);
+            }
+
+        } catch (error) {
+            mensajeConfig(mensaje, error.message, 'error');
+        } finally {
+            boton.disabled = false;
+            boton.textContent = 'Crear vendedor';
+        }
+    }
+
+    /* ---------------------------------------------------------
+       9b-2. Administrar local: ver sus vendedores
+       --------------------------------------------------------- */
+    let localAdmin = null;
+
+    async function abrirAdminLocal(local) {
+
+        localAdmin = local || null;
+
+        if (!localAdmin) return;
+
+        const modal = $('localAdminModal');
+
+        if (!modal) {
+            console.error('Falta el modal localAdminModal en el HTML');
+            mostrarToast('Recarga la página (Ctrl + F5) para ver los vendedores.', 'error');
+            return;
+        }
+
+        $('localAdminTitulo').textContent = 'Local: ' + (localAdmin.nombre || '');
+        $('localAdminAyuda').textContent =
+            'Estos vendedores entran con este local: venden el mismo inventario y '
+            + 'comparten la misma caja.';
+        $('localAdminVendedores').innerHTML = '<p class="empty-row">Cargando vendedores...</p>';
+        mensajeConfig($('localAdminMensaje'), '');
+
+        abrirModalEquipo('localAdminModal');
+        await cargarVendedoresLocal();
+    }
+
+    async function cargarVendedoresLocal() {
+
+        if (!localAdmin) return;
+
+        const contenedor = $('localAdminVendedores');
+        if (!contenedor) return;
+
+        try {
+            const datos = await Api.json('/api/empresa/equipo/locales/'
+                + localAdmin.id + '/vendedores');
+
+            pintarVendedoresLocal(datos.vendedores || []);
+
+        } catch (error) {
+            contenedor.innerHTML = '';
+            contenedor.appendChild(crearNodo('p', 'empty-row',
+                error.message || 'No se pudieron cargar los vendedores.'));
+        }
+    }
+
+    function pintarVendedoresLocal(vendedores) {
+
+        const contenedor = $('localAdminVendedores');
+        if (!contenedor) return;
+
+        contenedor.innerHTML = '';
+
+        if (!vendedores.length) {
+            contenedor.appendChild(crearNodo('p', 'empty-row',
+                'Este local todavía no tiene vendedores. Usa "Añadir vendedor".'));
+            return;
+        }
+
+        vendedores.forEach(vendedor => {
+            const fila = crearNodo('div', 'vendedor-item');
+
+            const datos = crearNodo('div', 'vendedor-datos');
+            datos.appendChild(crearNodo('strong', null, vendedor.nombre || 'Sin nombre'));
+            datos.appendChild(crearNodo('span', null, vendedor.correo || ''));
+
+            const acciones = crearNodo('div', 'vendedor-acciones');
+            acciones.appendChild(crearNodo('span', 'vendedor-rol', vendedor.rol || 'Vendedor'));
+
+            const quitar = crearNodo('button', 'btn btn-peligro btn-small', 'Desactivar');
+            quitar.type = 'button';
+            quitar.title = 'Desactiva el acceso sin borrar la cuenta';
+            quitar.addEventListener('click', () => quitarVendedor(vendedor));
+            acciones.appendChild(quitar);
+
+            fila.append(datos, acciones);
+            contenedor.appendChild(fila);
+        });
+    }
+
+    async function quitarVendedor(vendedor) {
+
+        if (!localAdmin) return;
+
+        const confirmado = confirm(
+            '¿Desactivar a "' + (vendedor.nombre || 'este vendedor') + '"?\n\n'
+            + 'No se borra la cuenta: deja de tener acceso y no aparece más en '
+            + 'la lista. Sus ventas y fiados se conservan.');
+
+        if (!confirmado) return;
+
+        const mensaje = $('localAdminMensaje');
+
+        try {
+            const datos = await Api.json('/api/empresa/equipo/locales/'
+                + localAdmin.id + '/vendedores/' + vendedor.idUsuario,
+                { method: 'DELETE' });
+
+            mostrarToast(datos.message || 'Vendedor desactivado', 'success');
+
+            await cargarVendedoresLocal();
+            await cargarEquipo();
+            await cargarLocales();
+            pintarResumen();
+            pintarCardsLocales();
+
+        } catch (error) {
+            mensajeConfig(mensaje, error.message, 'error');
+        }
+    }
+
+    function abrirVendedorDesdeAdmin() {
+
+        if (!localAdmin) return;
+
+        const destino = { id: localAdmin.id, nombre: localAdmin.nombre };
+
+        cerrarModalEquipo('localAdminModal');
+        abrirVendedorEquipo(destino);
+    }
+
+    /* ---------------------------------------------------------
+       9c. Comprar locales adicionales
+       --------------------------------------------------------- */
+    async function abrirCompraLocal() {
+
+        const grid = $('compraLocalPlanes');
+        if (grid) {
+            grid.innerHTML = '<p class="empty-row">Cargando paquetes...</p>';
+        }
+
+        mensajeConfig($('compraLocalMensaje'), '');
+        abrirModalEquipo('compraLocalModal');
+
+        try {
+            const datos = await Api.json('/api/pagos/planes-local');
+            planesLocal = datos.planes || [];
+            pintarPlanesLocal(datos.habilitado !== false);
+
+        } catch (error) {
+            console.error('No se pudieron cargar los paquetes de locales:', error);
+            if (grid) {
+                grid.innerHTML = '<p class="empty-row">No se pudieron cargar los paquetes.</p>';
+            }
+        }
+    }
+
+    function pintarPlanesLocal(habilitado) {
+
+        const grid = $('compraLocalPlanes');
+        if (!grid) return;
+
+        grid.innerHTML = '';
+
+        if (!planesLocal.length) {
+            grid.innerHTML = '<p class="empty-row">No hay paquetes de locales disponibles.</p>';
+            return;
+        }
+
+        planesLocal.forEach(plan => {
+            const tarjeta = crearNodo('article',
+                'compra-plan' + (plan.etiqueta ? ' destacado' : ''));
+
+            // La etiqueta es un distintivo; la cantidad de locales va aparte
+            // para que siempre se vea cuántos suma el paquete.
+            if (plan.etiqueta) {
+                tarjeta.appendChild(crearNodo('span', 'compra-plan-etiqueta',
+                    plan.etiqueta));
+            }
+
+            tarjeta.appendChild(crearNodo('h4', 'compra-plan-titulo',
+                plan.locales === 1 ? '1 local' : plan.locales + ' locales'));
+
+            tarjeta.appendChild(crearNodo('small', 'compra-plan-periodo',
+                plan.dias === 30 ? 'Mensual (30 días)' : 'Por ' + plan.dias + ' días'));
+
+            tarjeta.appendChild(crearNodo('div', 'compra-plan-precio',
+                MONEDA.format(numero(plan.precio))));
+
+            tarjeta.appendChild(crearNodo('small', 'compra-plan-detalle',
+                MONEDA.format(numero(plan.precioLocal)) + ' por local'));
+
+            const boton = crearNodo('button', 'btn btn-primary', 'Comprar');
+            boton.type = 'button';
+            boton.disabled = !habilitado;
+            boton.addEventListener('click', () => comprarLocal(plan, boton));
+
+            tarjeta.appendChild(boton);
+            grid.appendChild(tarjeta);
+        });
+
+        if (!habilitado) {
+            mensajeConfig($('compraLocalMensaje'),
+                'El pago en línea no está habilitado. Escríbenos por WhatsApp.', 'error');
+        }
+    }
+
+    async function comprarLocal(plan, boton) {
+
+        const textoOriginal = boton.textContent;
+        boton.disabled = true;
+        boton.textContent = 'Abriendo Wompi...';
+        mensajeConfig($('compraLocalMensaje'), '');
+
+        try {
+            const datos = await Api.json('/api/pagos/orden', {
+                method: 'POST',
+                body: { idPlan: plan.idPlanLocal, tipo: 'LOCALES' }
+            });
+
+            const orden = datos.orden;
+
+            if (!orden || !orden.urlCheckout) {
+                throw new Error('No se pudo iniciar el pago.');
+            }
+
+            try {
+                sessionStorage.setItem(PAGO_PENDIENTE, orden.referencia);
+            } catch (error) {
+                // Sin sessionStorage el retorno se resuelve con el historial.
+            }
+
+            window.location.href = orden.urlCheckout;
+
+        } catch (error) {
+            mensajeConfig($('compraLocalMensaje'), error.message, 'error');
+            boton.disabled = false;
+            boton.textContent = textoOriginal;
+        }
+    }
+
+    /* ---------------------------------------------------------
        10. Suscripción y pagos con Wompi
        --------------------------------------------------------- */
     const PAGO_PENDIENTE = 'invenplay_pago_pendiente';
@@ -1785,6 +2368,16 @@
         if (clase) nodo.className = clase;
         if (texto !== undefined && texto !== null) nodo.textContent = texto;
         return nodo;
+    }
+
+    /** Misma regla que el servidor: 8+, con al menos una letra y un número. */
+    function contrasenaValida(valor) {
+        return typeof valor === 'string'
+            && valor.length >= 8
+            && valor.length <= 72
+            && /[A-Za-z]/.test(valor)
+            && /[0-9]/.test(valor)
+            && !/\s/.test(valor);
     }
 
     function pintarResumenSuscripcion() {
@@ -2075,6 +2668,12 @@
 
                     await refrescarSesion();
                     await cargarSuscripcion();
+                    // Un pago puede ser de días o de locales: se refresca
+                    // todo para que el panel muestre lo que se compró.
+                    await cargarEquipo();
+                    await cargarLocales();
+                    pintarResumen();
+                    pintarCardsLocales();
                     return;
                 }
 
@@ -2128,6 +2727,8 @@
         }
 
         aplicarSesion();
+
+        await cargarEquipo();
 
         await Promise.allSettled([cargarLocales(), cargarVentas()]);
 

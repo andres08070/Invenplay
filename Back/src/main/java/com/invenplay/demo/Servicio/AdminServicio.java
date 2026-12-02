@@ -49,7 +49,18 @@ public class AdminServicio {
 
     @Transactional(readOnly = true)
     public List<UsuarioAdminDto> listarUsuarios() {
+        return listarUsuarios(false);
+    }
+
+    /**
+     * Usuarios del panel. Por defecto no muestra las cuentas inactivas: al
+     * inactivar una cuenta desaparece de la lista, que es lo que espera el
+     * administrador. Con {@code incluirInactivos} se ven para reactivarlas.
+     */
+    @Transactional(readOnly = true)
+    public List<UsuarioAdminDto> listarUsuarios(boolean incluirInactivos) {
         return repositorioUsuario.findAll().stream()
+                .filter(usuario -> incluirInactivos || !esInactivo(usuario))
                 .sorted(Comparator.comparing(Usuario::getIdUsuario))
                 .map(usuario -> {
                     UsuarioAdminDto dto = new UsuarioAdminDto(usuario);
@@ -58,6 +69,11 @@ public class AdminServicio {
                     return dto;
                 })
                 .toList();
+    }
+
+    private static boolean esInactivo(Usuario usuario) {
+        return usuario.getEstado() != null
+                && "Inactivo".equalsIgnoreCase(usuario.getEstado().getNombre());
     }
 
     /**
@@ -241,6 +257,9 @@ public class AdminServicio {
 
         if (solicitud.getEstado() != null && !solicitud.getEstado().isBlank()) {
             usuario.setEstado(obtenerEstadoUsuario(solicitud.getEstado().trim()));
+            // Un cambio manual del administrador manda: si lo desactiva, la
+            // sincronización de licencias no debe reactivarlo después.
+            usuario.setBloqueadoPorLicencia(false);
         }
 
         String estadoNuevo = usuario.getEstado() != null
@@ -359,6 +378,7 @@ public class AdminServicio {
                 rolActual, nuevoEstado.getNombre(), idAdminActual);
 
         usuario.setEstado(nuevoEstado);
+        usuario.setBloqueadoPorLicencia(false);
         return new UsuarioAdminDto(repositorioUsuario.save(usuario));
     }
 
@@ -401,8 +421,50 @@ public class AdminServicio {
         return new UsuarioAdminDto(repositorioUsuario.save(usuario));
     }
 
+    /**
+     * Inactiva una cuenta en lugar de borrarla.
+     *
+     * <p>No se elimina nada de la base: la cuenta deja de poder iniciar
+     * sesión, sus sesiones abiertas se cierran y desaparece de la lista del
+     * panel. Así se conservan ventas, inventario, caja y pagos, y se puede
+     * reactivar con el cambio de estado.</p>
+     */
     @Transactional
-    public void eliminarUsuario(Integer idUsuario, Integer idAdminActual) {
+    public void inactivarUsuario(Integer idUsuario, Integer idAdminActual) {
+        Usuario usuario = obtenerUsuario(idUsuario);
+
+        if (esRolAdministrador(usuario.getRol())) {
+            throw new IllegalArgumentException(
+                    "La cuenta de administrador está protegida y no se puede inactivar");
+        }
+
+        if (usuario.getIdUsuario().equals(idAdminActual)) {
+            throw new IllegalArgumentException("No puedes inactivar tu propia cuenta");
+        }
+
+        if (esAdministradorActivo(usuario)
+                && contarAdministradoresActivos() <= 1) {
+            throw new IllegalArgumentException(
+                    "Debe quedar al menos un administrador activo");
+        }
+
+        usuario.setEstado(obtenerEstadoUsuario("Inactivo"));
+        usuario.setBloqueadoPorLicencia(false);
+        repositorioUsuario.save(usuario);
+
+        // Cierra las sesiones abiertas: el acceso se corta en la siguiente
+        // petición, sin esperar a que caduque.
+        sesionUnica.cerrarSesionesDe(idUsuario);
+    }
+
+    /**
+     * Elimina la cuenta de la base. Es la vía de limpieza del administrador
+     * (cuentas de prueba, duplicados): se pierde el historial y no se puede
+     * deshacer. La vía normal es {@link #inactivarUsuario}.
+     */
+    @Transactional
+    public void eliminarUsuarioDefinitivo(Integer idUsuario, Integer idAdminActual) {
+
         Usuario usuario = obtenerUsuario(idUsuario);
 
         if (esRolAdministrador(usuario.getRol())) {
@@ -414,21 +476,18 @@ public class AdminServicio {
             throw new IllegalArgumentException("No puedes eliminar tu propia cuenta");
         }
 
-        if (esAdministradorActivo(usuario)
-                && contarAdministradoresActivos() <= 1) {
-            throw new IllegalArgumentException(
-                    "Debe quedar al menos un administrador activo");
-        }
-
         if (repositorioUsuario.countByEmpleado_IdUsuario(idUsuario) > 0) {
             throw new IllegalArgumentException(
-                    "El empleado tiene vendedores asociados. Reasígnalos o elimínalos antes de borrarlo");
+                    "Ese local todavía tiene vendedores. Elimínalos o reasígnalos antes.");
         }
 
         if (repositorioUsuario.countByEmpresa_IdUsuario(idUsuario) > 0) {
             throw new IllegalArgumentException(
-                    "La empresa tiene empleados asociados. Reasígnalos o elimínalos antes de borrarla");
+                    "Esa empresa todavía tiene locales. Elimínalos antes de borrarla.");
         }
+
+        // Cierra sus sesiones antes de que la fila desaparezca.
+        sesionUnica.cerrarSesionesDe(idUsuario);
 
         repositorioUsuario.delete(usuario);
     }
@@ -629,9 +688,7 @@ public class AdminServicio {
     }
 
     private void validarContrasena(String contrasena) {
-        if (contrasena.length() < 6) {
-            throw new IllegalArgumentException("La contraseña debe tener al menos 6 caracteres");
-        }
+        PoliticaContrasena.validar(contrasena);
     }
 
     private String exigirTexto(String valor, String mensaje) {
