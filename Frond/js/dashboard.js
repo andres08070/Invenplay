@@ -197,7 +197,7 @@ perfilForm.addEventListener('submit', async (e) => {
         return;
     }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) {
-        mostrarMensajeConfig(perfilEstado, 'Ingresa un correo electrónico válido.', 'error');
+        mostrarMensajeConfig(perfilEstado, 'Escribe un correo electrónico válido.', 'error');
         return;
     }
 
@@ -257,7 +257,7 @@ contrasenaForm.addEventListener('submit', async (e) => {
         return;
     }
     if (nueva.length < 6) {
-        mostrarMensajeConfig(contrasenaEstado, 'La nueva contraseña debe tener al menos 6 caracteres.', 'error');
+        mostrarMensajeConfig(contrasenaEstado, 'La nueva contraseña debe tener al menos 8 caracteres, con una letra y un número.', 'error');
         return;
     }
     if (nueva === actual) {
@@ -876,7 +876,7 @@ async function cargarUnidades() {
         }
     } catch (error) {
         console.error('Error al cargar las unidades:', error);
-        mostrarMensaje('No se pudieron cargar las unidades de medida. Recarga la página para intentarlo de nuevo.', 'error');
+        mostrarMensaje('No se pudieron cargar las unidades de medida. Recarga la página e inténtalo de nuevo.', 'error');
     }
 }
 
@@ -969,7 +969,7 @@ function actualizarPasoCantidad(nombreUnidad) {
         unidadAyuda.textContent = `Esta unidad admite decimales (máx. 2, ej. 2,5 ${unidad.abreviatura}).`;
     } else {
         cantidadInput.step = '1';
-        unidadAyuda.textContent = 'Esta unidad solo admite cantidades enteras.';
+        unidadAyuda.textContent = 'Esta unidad de medida solo admite cantidades enteras.';
     }
 }
 
@@ -1126,7 +1126,7 @@ async function buscarCodigoBarras() {
         }
 
         mostrarMensaje(
-            datos.mensaje || 'No encontramos el producto en línea. Completa el nombre manualmente.',
+            datos.mensaje || 'No encontramos ese producto. Escribe el nombre manualmente.',
             'warning'
         );
         document.getElementById('prodNombre').focus();
@@ -1254,7 +1254,7 @@ async function cargarInventario() {
             return;
         }
 
-        mostrarMensaje('No se pudo conectar con el servidor para cargar el inventario.', 'error');
+        mostrarMensaje('No se pudo conectar con el servidor. Revisa la conexión e inténtalo de nuevo.', 'error');
     }
 }
 
@@ -1354,7 +1354,7 @@ function renderizarTablaProductos() {
         );
         if (Number(producto.cantidad) <= umbralStockBajo) {
             celdaStock.classList.add('low-stock');
-            celdaStock.title = `Stock bajo (mínimo ${umbralStockBajo})`;
+            celdaStock.title = `Existencias bajas (mínimo ${umbralStockBajo})`;
         }
         fila.appendChild(celdaStock);
 
@@ -1413,6 +1413,23 @@ function renderizarTablaProductos() {
     });
 }
 
+/**
+ * Resume una venta sin confundir productos con unidades.
+ * Ejemplo: "1 producto de 3 unidades" / "3 productos de 40 unidades en total".
+ */
+function resumenProductosVendidos(productos, unidades) {
+
+    const totalProductos = Number(productos) || 0;
+    const totalUnidades = Number(unidades) || 0;
+
+    const palabraProducto = totalProductos === 1 ? 'producto' : 'productos';
+    const palabraUnidad = totalUnidades === 1 ? 'unidad' : 'unidades';
+
+    return `${formatearCantidad(totalProductos)} ${palabraProducto} de `
+        + `${formatearCantidad(totalUnidades)} ${palabraUnidad}`
+        + (totalProductos === 1 ? '' : ' en total');
+}
+
 function crearCelda(texto, etiqueta) {
     const celda = document.createElement('td');
     celda.textContent = texto;
@@ -1433,7 +1450,7 @@ function abrirAjuste(producto, tipo) {
     const esEliminar = tipo === 'ELIMINAR';
 
     document.getElementById('ajusteTitulo').textContent =
-        esEliminar ? 'Eliminar producto' : 'Restar stock';
+        esEliminar ? 'Eliminar producto' : 'Restar existencias';
     document.getElementById('ajusteProducto').textContent =
         producto.nombre + ' · ' + producto.codigo + ' · Stock: '
         + formatearCantidad(producto.cantidad) + ' '
@@ -1450,7 +1467,7 @@ function abrirAjuste(producto, tipo) {
     ajusteCantidadInput.max = producto.cantidad;
     document.getElementById('ajusteMotivo').value = '';
     document.getElementById('ajusteGuardar').textContent =
-        esEliminar ? 'Eliminar producto' : 'Restar stock';
+        esEliminar ? 'Eliminar producto' : 'Restar existencias';
     document.getElementById('ajusteGuardar').disabled = false;
 
     const mensaje = document.getElementById('ajusteMensaje');
@@ -1493,7 +1510,7 @@ async function guardarAjuste() {
         const unidadAjuste = unidadDelProducto(ajusteProducto);
 
         if (!Number.isFinite(cantidad) || cantidad <= 0) {
-            ponerError('Indica una cantidad mayor a cero.');
+            ponerError('La cantidad debe ser mayor que cero.');
             return;
         }
         if (!unidadAjuste.permiteDecimales && !Number.isInteger(cantidad)) {
@@ -1549,10 +1566,10 @@ function prepararReposicion(producto) {
     actualizarPasoCantidad(unidadSelect.value);
     actualizarSkuPreview();
 
-    guardarProductoBtn.textContent = 'Agregar stock';
+    guardarProductoBtn.textContent = 'Agregar existencias';
     mostrarMensaje(
         `Indica cuántos ${abreviaturaUnidad(producto.unidadMedida)} agregar a "${producto.nombre}". `
-        + 'Se sumarán al stock actual.',
+        + 'Se sumarán a las existencias actuales.',
         'info'
     );
 
@@ -1647,7 +1664,7 @@ productoForm.addEventListener('submit', async (e) => {
     };
 
     if (!payload.nombre) {
-        mostrarMensaje('El nombre del producto es obligatorio.', 'error');
+        mostrarMensaje('Escribe el nombre del producto.', 'error');
         return;
     }
 
@@ -1667,7 +1684,7 @@ productoForm.addEventListener('submit', async (e) => {
 
         limpiarFormulario();
         mostrarMensaje(
-            (datos.message || 'Producto guardado correctamente')
+            (datos.message || 'Producto guardado.')
             + (sku ? ` SKU: ${sku}` : ''),
             'success'
         );
@@ -1844,7 +1861,7 @@ function pintarResultadosVenta() {
     if (productosVentaDisponibles().length === 0) {
         const vacio = document.createElement('li');
         vacio.className = 'product-result-empty';
-        vacio.textContent = 'No hay productos con stock disponible. Repón inventario para poder vender.';
+        vacio.textContent = 'No hay productos con existencias disponibles. Registra inventario para poder vender.';
         ventaResultados.appendChild(vacio);
         return;
     }
@@ -1966,8 +1983,8 @@ function pintarProductosVenta() {
         ventaProductoSelect.value = '';
         seleccionarProductoVenta('', false);
         ventaStockAyuda.textContent = vendibles.length
-            ? 'Elige un producto para ver el stock disponible.'
-            : 'No hay productos con stock disponible. Repón inventario para poder vender.';
+            ? 'Elige un producto para ver las existencias disponibles.'
+            : 'No hay productos con existencias disponibles. Registra inventario para poder vender.';
     }
 }
 
@@ -1983,7 +2000,7 @@ function seleccionarProductoVenta(id, reiniciarCantidad = true) {
         ventaAdmiteDecimales = false;
         ventaCantidadInput.step = '1';
         ventaCantidadInput.min = '1';
-        ventaStockAyuda.textContent = 'Elige un producto para ver el stock disponible.';
+        ventaStockAyuda.textContent = 'Elige un producto para ver las existencias disponibles.';
         ventaStockAyuda.classList.remove('texto-peligro');
         ventaSeleccionado.hidden = true;
         ventaSeleccionadoNombre.textContent = '';
@@ -2027,7 +2044,7 @@ function agregarAlCarrito() {
     const precio = Number(ventaPrecioInput.value);
 
     if (!Number.isFinite(cantidad) || cantidad <= 0) {
-        mostrarMensajeVenta('La cantidad debe ser mayor a cero.', 'error');
+        mostrarMensajeVenta('La cantidad debe ser mayor que cero.', 'error');
         ventaCantidadInput.focus();
         return;
     }
@@ -2105,7 +2122,7 @@ function pintarCarrito() {
         const celda = document.createElement('td');
         celda.colSpan = 5;
         celda.className = 'empty-row';
-        celda.textContent = 'La venta está vacía.';
+        celda.textContent = 'La venta no tiene productos. Agrega al menos uno.';
         fila.appendChild(celda);
         carritoBody.appendChild(fila);
     } else {
@@ -2187,7 +2204,7 @@ async function registrarVenta() {
         const nombre = ventaFiadoNombre ? ventaFiadoNombre.value.trim() : '';
 
         if (!nombre) {
-            mostrarMensajeVenta('Escribe el nombre de quien pide el fiado.', 'error');
+            mostrarMensajeVenta('Escribe el nombre de la persona que queda debiendo.', 'error');
             if (ventaFiadoNombre) ventaFiadoNombre.focus();
             return;
         }
@@ -2252,7 +2269,7 @@ async function registrarVenta() {
 
         if (metodoPago === 'FIADO') {
             mostrarMensajeVenta(
-                `Venta fiada por ${formatearMoneda(totalVenta)} a ${fiado.deudorNombre}. Queda en Fiados.`,
+                `Deuda por ${formatearMoneda(totalVenta)} a nombre de ${fiado.deudorNombre}. Queda en Créditos.`,
                 'success'
             );
             cargarFiados();
@@ -2345,8 +2362,7 @@ function pintarVentas(ventas) {
         fila.appendChild(crearCelda(formatearFechaVenta(venta.fecha), 'Fecha'));
 
         const celdaProductos = crearCelda(
-            `${detalles.length} ${detalles.length === 1 ? 'producto' : 'productos'}`
-            + ` · ${formatearCantidad(unidades)} en total`,
+            resumenProductosVendidos(detalles.length, unidades),
             'Productos'
         );
 
@@ -2376,7 +2392,7 @@ function pintarVentas(ventas) {
         } else if (String(venta.estadoPago || '').toUpperCase() === 'PENDIENTE') {
             const pendiente = document.createElement('div');
             pendiente.className = 'cell-sub';
-            pendiente.textContent = 'Pendiente de pago';
+            pendiente.textContent = 'Saldo pendiente';
             celdaPago.appendChild(pendiente);
         }
 
@@ -2412,10 +2428,10 @@ async function cargarVentas() {
         const celda = document.createElement('td');
         celda.colSpan = 6;
         celda.className = 'empty-row';
-        celda.textContent = 'No se pudo cargar el historial de ventas.';
+        celda.textContent = 'No se pudo cargar el historial de ventas. Inténtalo de nuevo.';
         fila.appendChild(celda);
         ventasBody.appendChild(fila);
-        mostrarMensajeVenta('No se pudo conectar con el servidor para cargar las ventas.', 'error');
+        mostrarMensajeVenta('No se pudo conectar con el servidor. Revisa la conexión e inténtalo de nuevo.', 'error');
     }
 }
 
@@ -2485,7 +2501,7 @@ function construirRecibo(venta) {
     const devolucion = venta.devolucion || null;
     const estado = devuelta
         ? 'Devuelta'
-        : pendiente ? 'Pendiente de pago' : 'Pagada';
+        : pendiente ? 'Pago pendiente' : 'Pagada';
 
     const bloqueDevolucion = devolucion
         ? `<div class="recibo-devolucion">
@@ -2572,7 +2588,7 @@ function construirRecibo(venta) {
 
         <div class="recibo-pie">
             Gracias por su compra.<br>
-            Recibo generado por InvenPlay · Documento no fiscal.
+            Recibo generado por InvenPlay. Documento no fiscal.
         </div>
     `;
 }
@@ -2628,11 +2644,11 @@ async function descargarReciboPdf() {
         enlace.remove();
         setTimeout(() => URL.revokeObjectURL(url), 5000);
 
-        mostrarMensajeRecibo('Recibo PDF descargado.', 'success');
+        mostrarMensajeRecibo('Recibo descargado en PDF.', 'success');
     } catch (error) {
         console.error('Error al descargar el recibo:', error);
         mostrarMensajeRecibo(
-            error.message || 'No se pudo descargar el recibo.', 'error');
+            error.message || 'No se pudo descargar el recibo. Inténtalo de nuevo.', 'error');
     } finally {
         reciboPdfBtn.disabled = false;
         reciboPdfBtn.textContent = texto;
@@ -2656,7 +2672,7 @@ function avisoDevolucion(venta) {
     const pendiente = String(venta.estadoPago || '').toUpperCase() === 'PENDIENTE';
 
     if (metodo === 'EFECTIVO' || metodo === 'DIGITAL') {
-        return 'Se repondrá todo el stock. Indica si la devolución se le dio en efectivo o por transferencia.';
+        return 'Se repondrán todas las existencias. Indica si la devolución se entregó en efectivo o por transferencia.';
     }
     if (metodo === 'FIADO' && pendiente) {
         return 'Se repondrá todo el stock. Si el fiado no tenía abonos, solo se cancela la deuda; si ya tenía abonos, se devuelve lo abonado por el medio que elijas.';
@@ -2664,7 +2680,7 @@ function avisoDevolucion(venta) {
     if (metodo === 'FIADO') {
         return 'Se repondrá todo el stock y se devolverá lo que ya se había abonado. Indica si se le dio en efectivo o por transferencia.';
     }
-    return 'Se repondrá todo el stock. No se moverá dinero de la caja.';
+    return 'Se repondrán todas las existencias. No se moverá dinero de la caja.';
 }
 
 function abrirDevolucion() {
@@ -2762,7 +2778,7 @@ async function registrarDevolucion() {
 
         cerrarDevolucion();
         cerrarRecibo();
-        mostrarMensajeVenta('Devolución registrada. Stock y caja actualizados.', 'success');
+        mostrarMensajeVenta('Devolución registrada. Se actualizaron las existencias y la caja.', 'success');
 
         await Promise.all([
             cargarVentas(),
@@ -3061,7 +3077,7 @@ async function cargarCaja() {
         console.error('Error al cargar la caja:', error);
         if (cajaBody) {
             cajaBody.innerHTML =
-                '<tr><td colspan="5" class="empty-row">No se pudo cargar la caja.</td></tr>';
+                '<tr><td colspan="5" class="empty-row">No se pudo cargar la caja. Inténtalo de nuevo.</td></tr>';
         }
     }
 }
@@ -3096,7 +3112,7 @@ function pintarEstadoCaja() {
                     : '');
         } else {
             cajaSesionDetalle.textContent =
-                'Abre la caja para empezar el turno y llevar el control del dinero.';
+                'Abre la caja para iniciar el turno y controlar el dinero.';
         }
     }
 
@@ -3149,8 +3165,8 @@ function pintarCaja(caja) {
         celda.colSpan = 5;
         celda.className = 'empty-row';
         celda.textContent = cajaSesionActual
-            ? 'Esta caja no tiene movimientos.'
-            : 'Todavía no hay movimientos de caja.';
+            ? 'Todavía no hay movimientos en este turno.'
+            : 'Abre la caja para registrar movimientos.';
         fila.appendChild(celda);
         cajaBody.appendChild(fila);
     } else {
@@ -3163,7 +3179,7 @@ function pintarCaja(caja) {
             const tipo = String(movimiento.tipo || '').toUpperCase();
             const etiquetaTipo = {
                 VENTA: 'Venta',
-                PAGO_FIADO: 'Pago fiado',
+                PAGO_FIADO: 'Registrar abono',
                 INGRESO: 'Ingreso',
                 RETIRO: 'Retiro'
             }[tipo] || tipo;
@@ -3215,7 +3231,7 @@ function abrirModalAperturaCaja() {
         cajaAperturaResumen.textContent = ultimo
             ? `El último cierre quedó con ${formatearMoneda(fondoFisico)} en físico `
                 + `y ${formatearMoneda(fondoDigital)} en digital. Puedes ajustar el fondo.`
-            : 'Registra el dinero con el que arranca la caja.';
+            : 'Registra el dinero con el que inicia la caja.';
     }
 
     mostrarMensajeApertura('');
@@ -3253,7 +3269,7 @@ async function confirmarAperturaCaja() {
         cerrarModalAperturaCaja();
         pintarCaja(datos.caja || {});
         mostrarMensajeCajaSesion(
-            datos.message || 'Caja abierta correctamente.', 'success');
+            datos.message || 'Caja abierta.', 'success');
 
     } catch (error) {
         console.error('Error al abrir la caja:', error);
@@ -3529,7 +3545,7 @@ async function cargarCierres(dias = cierresDias) {
                 '<tr><td colspan="10" class="empty-row">No se pudieron cargar los cierres.</td></tr>';
         }
         mostrarMensajeCierres(
-            error.message || 'No se pudieron cargar los cierres.', 'error');
+            error.message || 'No se pudieron cargar los cierres. Inténtalo de nuevo.', 'error');
     }
 }
 
@@ -3742,11 +3758,11 @@ async function cargarFiados() {
 
         pintarFiados();
     } catch (error) {
-        console.error('Error al cargar los fiados:', error);
+        console.error('Error al cargar los créditos:', error);
 
         if (fiadosBody) {
             fiadosBody.innerHTML =
-                '<tr><td colspan="9" class="empty-row">No se pudieron cargar los fiados.</td></tr>';
+                '<tr><td colspan="9" class="empty-row">No se pudieron cargar los créditos. Inténtalo de nuevo.</td></tr>';
         }
     }
 }
@@ -3816,12 +3832,12 @@ function pintarFiados() {
             celda.colSpan = 9;
             celda.className = 'empty-row';
             celda.textContent = consulta
-                ? 'No hay fiados que coincidan con la búsqueda.'
+                ? 'No hay créditos que coincidan con la búsqueda.'
                 : (fiadosEstado === 'PAGADO'
-                    ? 'No hay fiados pagados todavía.'
+                    ? 'No hay créditos pagados todavía.'
                     : (fiadosEstado === 'PENDIENTE'
-                        ? 'No hay fiados pendientes. ¡Todo al día!'
-                        : 'Todavía no hay fiados registrados.'));
+                        ? 'No hay créditos pendientes. Todo al día.'
+                        : 'Todavía no hay créditos registrados.'));
             fila.appendChild(celda);
             fiadosBody.appendChild(fila);
         } else {
@@ -4027,9 +4043,9 @@ async function confirmarFiadoPago() {
         cargarVentas();
 
     } catch (error) {
-        console.error('Error al cobrar el fiado:', error);
+        console.error('Error al cobrar la deuda:', error);
         mostrarMensajePagoFiado(
-            error.message || 'No se pudo registrar el cobro.', 'error');
+            error.message || 'No se pudo registrar el cobro. Inténtalo de nuevo.', 'error');
     } finally {
         fiadoPagoConfirmar.disabled = false;
         fiadoPagoConfirmar.textContent = texto;
@@ -4059,7 +4075,7 @@ async function descargarFiadosPdf() {
         const coincidencia = disposicion.match(/filename="?([^";]+)"?/i);
         const archivo = coincidencia
             ? coincidencia[1]
-            : `reporte-fiados-${fiadosEstado.toLowerCase() || 'todos'}.pdf`;
+            : `reporte-creditos-${fiadosEstado.toLowerCase() || 'todos'}.pdf`;
 
         const url = URL.createObjectURL(blob);
         const enlace = document.createElement('a');
@@ -4070,9 +4086,9 @@ async function descargarFiadosPdf() {
         enlace.remove();
         setTimeout(() => URL.revokeObjectURL(url), 5000);
 
-        mostrarMensajeFiado('Reporte de fiados descargado.', 'success');
+        mostrarMensajeFiado('Reporte de créditos descargado en PDF.', 'success');
     } catch (error) {
-        console.error('Error al descargar el reporte de fiados:', error);
+        console.error('Error al descargar el reporte de créditos:', error);
         mostrarMensajeFiado(
             error.message || 'No se pudo descargar el reporte.', 'error');
     } finally {
@@ -4090,10 +4106,10 @@ async function descargarFiadosExcel() {
         await descargarExcel(
             `/api/fiados/${idEmpresaActual}/excel${consulta}`,
             fiadosExcelBtn,
-            `reporte-fiados-${fiadosEstado.toLowerCase() || 'todos'}.xlsx`);
-        mostrarMensajeFiado('Reporte de fiados en Excel descargado.', 'success');
+            `reporte-creditos-${fiadosEstado.toLowerCase() || 'todos'}.xlsx`);
+        mostrarMensajeFiado('Reporte de créditos descargado en Excel.', 'success');
     } catch (error) {
-        console.error('Error al descargar el reporte de fiados en Excel:', error);
+        console.error('Error al descargar el reporte de créditos en Excel:', error);
         mostrarMensajeFiado(
             error.message || 'No se pudo descargar el Excel.', 'error');
     }
@@ -4345,7 +4361,7 @@ async function descargarReporteVentasExcel() {
             `/api/reportes/ventas/${idEmpresaActual}/excel?dias=${reportesDias}`,
             generarReporteExcelBtn,
             `reporte-ventas-${reportesDias}dias.xlsx`);
-        mostrarEstadoReporte('Reporte de ventas en Excel descargado.');
+        mostrarEstadoReporte('Reporte de ventas descargado en Excel.');
     } catch (error) {
         console.error('Error al descargar el reporte de ventas en Excel:', error);
         mostrarEstadoReporte(

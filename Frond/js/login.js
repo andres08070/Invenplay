@@ -129,7 +129,7 @@ loginForm.addEventListener('submit', async function (e) {
 
     } finally {
 
-        btn.textContent = 'Iniciar Sesión';
+        btn.textContent = 'Iniciar sesión';
         btn.disabled = false;
 
     }

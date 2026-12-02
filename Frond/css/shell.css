@@ -33,7 +33,7 @@
         width: 260px;
         padding-left: 20px;
         padding-right: 20px;
-        box-shadow: 8px 0 32px rgba(0, 0, 0, 0.3);
+        box-shadow: none;
         transition-delay: 0s;
     }
 
@@ -124,8 +124,6 @@
     inset: 0;
     z-index: 99;
     background: rgba(24, 6, 22, 0.55);
-    -webkit-backdrop-filter: blur(2px);
-    backdrop-filter: blur(2px);
     opacity: 0;
     visibility: hidden;
     transition: opacity 0.25s ease, visibility 0.25s ease;
@@ -166,7 +164,7 @@
            deslizamiento. Al abrir se vuelve visible de inmediato para
            que el foco pueda entrar al menú. */
         transition: transform 0.28s ease, visibility 0s linear 0.28s;
-        box-shadow: 12px 0 40px rgba(0, 0, 0, 0.35);
+        box-shadow: none;
     }
 
     .sidebar.open {
@@ -306,7 +304,7 @@
         border: 1px solid var(--color-border-soft);
         border-radius: 16px;
         background: var(--color-surface);
-        box-shadow: 0 12px 30px rgba(var(--rgb-purple), 0.18);
+        box-shadow: none;
     }
 
     .cart-checkout .cart-total {

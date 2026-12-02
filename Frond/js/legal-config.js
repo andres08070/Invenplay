@@ -12,7 +12,7 @@ window.INVENPLAY_LEGAL = {
     // Cédula o identificación tributaria
     nit: "C.C. 1077294332",
 
-    // Dirección completa del domicilio en Colombia
+    // Direccion completa del domicilio en Colombia
     direccion: "Calle 12 #43-81-1, La Primavera, Colombia",
 
     // Correo de contacto para asuntos legales y de datos personales
@@ -21,7 +21,7 @@ window.INVENPLAY_LEGAL = {
     // Correo para reportar incidentes de seguridad (puede ser el mismo)
     correoSeguridad: "andresivan0807@gmail.com",
 
-    // Teléfono de contacto
+    // Telefono de contacto
     telefono: "+57 324 310 0882"
 };
 

@@ -548,7 +548,7 @@
     }
 
     /* ---------------------------------------------------------
-       4. Sesión
+       4. Sesion
        --------------------------------------------------------- */
     function redirigirPorRol(rol) {
         const destino = rol === 'Administrador'
@@ -1248,7 +1248,7 @@
 
         if (!Number.isFinite(monto) || monto <= 0) {
             mostrarMensajePagoFiadoEmpresa(
-                'El monto debe ser mayor a cero.', 'error');
+                'El monto debe ser mayor que cero.', 'error');
             fiadoPagoMonto.focus();
             return;
         }
@@ -1791,7 +1791,7 @@
             return;
         }
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) {
-            mensajeConfig(mensaje, 'Ingresa un correo válido.', 'error');
+            mensajeConfig(mensaje, 'Escribe un correo electrónico válido.', 'error');
             return;
         }
 
@@ -1837,7 +1837,7 @@
             return;
         }
         if (nueva.length < 6) {
-            mensajeConfig(mensaje, 'La nueva contraseña debe tener al menos 6 caracteres.', 'error');
+            mensajeConfig(mensaje, 'La nueva contraseña debe tener al menos 8 caracteres, con una letra y un número.', 'error');
             return;
         }
         if (nueva !== repetida) {
@@ -1934,7 +1934,8 @@
         const contador = $('localesContador');
         if (contador) {
             contador.textContent = equipoInicial.localesUsados + ' de '
-                + equipoInicial.localesPermitidos + ' local(es)';
+                + equipoInicial.localesPermitidos
+            + (equipoInicial.localesPermitidos === 1 ? ' local' : ' locales');
         }
 
         const crearLocal = $('crearLocalBtn');

@@ -94,7 +94,7 @@
         error(errorCodigo, '');
 
         if (!/^[0-9]{6}$/.test(codigo)) {
-            error(errorCodigo, 'El código son 6 números.');
+            error(errorCodigo, 'El código tiene 6 dígitos.');
             return;
         }
 

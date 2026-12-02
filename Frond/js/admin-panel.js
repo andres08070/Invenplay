@@ -458,7 +458,7 @@
         }
 
         resumen.textContent = dinero(precio) + ' por ' + locales
-            + ' local(es) durante ' + (Number.isFinite(dias) && dias > 0 ? dias : 30)
+            + (locales === 1 ? ' local durante ' : ' locales durante ') + (Number.isFinite(dias) && dias > 0 ? dias : 30)
             + ' días · ' + dinero(precio / locales) + ' por local';
         resumen.className = 'plan-resumen valido';
     }
@@ -521,7 +521,8 @@
 
     async function eliminarPlanLocal(plan) {
         const confirmado = confirm(
-            '¿Eliminar el paquete de ' + plan.locales + ' local(es)?\n\n'
+            '¿Eliminar el paquete de ' + plan.locales
+        + (plan.locales === 1 ? ' local?\n\n' : ' locales?\n\n')
             + 'Las empresas dejarán de verlo. Las compras ya hechas no se tocan.');
 
         if (!confirmado) return;
@@ -598,7 +599,7 @@
             {
                 etiqueta: 'Pendiente',
                 valor: dinero(resumen.pendiente),
-                nota: (resumen.pendientes || 0) + ' pago(s) por confirmar',
+                nota: (resumen.pendientes || 0) + ((resumen.pendientes || 0) === 1 ? ' pago por confirmar' : ' pagos por confirmar'),
                 tono: 'warn'
             }
         ];
@@ -636,7 +637,7 @@
             fila.appendChild(crearNodo('td', 'plan-admin-ref', pago.referencia || '—'));
 
             const concepto = String(pago.tipo || 'SUSCRIPCION') === 'LOCALES'
-                ? (pago.locales || 0) + ' local(es)'
+                ? (pago.locales || 0) + ((pago.locales || 0) === 1 ? ' local' : ' locales')
                 : (pago.dias || 0) + ' días';
             fila.appendChild(crearNodo('td', null, concepto));
 

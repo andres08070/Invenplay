@@ -41,7 +41,7 @@
         }
 
         if (!CORREO.test(correo)) {
-            return 'Escribe un correo válido.';
+            return 'Escribe un correo electrónico válido.';
         }
 
         if (telefono && !TELEFONO.test(telefono)) {
@@ -65,15 +65,15 @@
         }
 
         if (contrasena !== confirmar) {
-            return 'Las dos contraseñas no coinciden.';
+            return 'Las contraseñas no coinciden.';
         }
 
         if (!$('aceptaTerminos').checked) {
-            return 'Debes aceptar los términos y condiciones.';
+            return 'Acepta los términos y condiciones.';
         }
 
         if (!$('aceptaDatos').checked) {
-            return 'Debes autorizar el tratamiento de tus datos personales.';
+            return 'Autoriza el tratamiento de tus datos personales.';
         }
 
         return null;

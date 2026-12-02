@@ -1,0 +1,1512 @@
+/* =============================================================
+   InvenPlay · Acceso
+   -------------------------------------------------------------
+   Dos zonas: escena nocturna a la izquierda (portal, estrellas y
+   horizonte) y formulario sobre blanco a la derecha.
+
+   La escena se dibuja con CSS y un SVG mínimo: sin imágenes, sin
+   vídeo y sin librerías. Tiene una entrada (el portal se enciende
+   y las estrellas aparecen) y un bucle lento para cuando alguien
+   espera: parpadeo de estrellas, respiración del portal, una
+   estrella fugaz cada ciclo y el brillo del horizonte.
+
+   Los tokens vienen del sistema de diseño, con respaldo local.
+   ============================================================= */
+
+:root {
+    --auth-brand: var(--ds-brand-600, #a8002f);
+    --auth-brand-dark: var(--ds-brand-700, #8a0026);
+
+    --auth-ink: var(--ds-ink-900, #171717);
+    --auth-ink-soft: var(--ds-ink-700, #404040);
+    --auth-muted: var(--ds-ink-500, #737373);
+
+    --auth-surface: var(--ds-surface, #ffffff);
+    --auth-surface-2: var(--ds-surface-2, #f5f5f5);
+    --auth-line: var(--ds-line, #dadada);
+    --auth-line-strong: #c9c9c9;
+
+    --auth-radius: var(--ds-radius-md, 8px);
+    --auth-radius-sm: var(--ds-radius-sm, 6px);
+
+    --auth-ease: var(--ds-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+    --auth-fast: 120ms;
+    --auth-base: 200ms;
+
+    --auth-font-ui: var(--ds-font-ui, 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif);
+    --auth-font-display: var(--ds-font-display, 'Poppins', 'Inter', system-ui, sans-serif);
+
+    /* Escena nocturna en la paleta de InvenPlay */
+    --night-900: #180513;
+    --night-800: #2b0a22;
+    --night-700: #451333;
+    --glow-100: #ffd9e4;
+    --glow-200: #ff8aa8;
+    --glow-300: #e11d48;
+    --glow-400: #c70039;
+    --glow-500: #8a0026;
+    --amber: #ffc300;
+    --star: #ffffff;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    height: 100%;
+}
+
+body.auth-body {
+    margin: 0;
+    background: var(--auth-surface);
+    color: var(--auth-ink);
+    font-family: var(--auth-font-ui);
+    font-size: 14px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+/* -------------------------------------------------------------
+   Composición
+   ------------------------------------------------------------- */
+
+.auth {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 100dvh;
+}
+
+.auth-brand {
+    display: none;
+}
+
+.auth-panel {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 24px;
+    background: var(--auth-surface);
+    overflow: hidden;
+}
+
+/* Barrido de luz por el borde del panel */
+@property --panel-angle {
+    syntax: "<angle>";
+    initial-value: 0deg;
+    inherits: false;
+}
+
+.auth-panel::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    padding: 1px;
+    pointer-events: none;
+    background: conic-gradient(
+        from var(--panel-angle),
+        transparent 0deg 190deg,
+        rgba(199, 0, 57, 0.75) 228deg,
+        rgba(255, 195, 0, 0.85) 252deg,
+        transparent 300deg 360deg
+    );
+    -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: panel-sweep 11s linear infinite;
+}
+
+@keyframes panel-sweep {
+    to { --panel-angle: 360deg; }
+}
+
+/* Rieles verticales con un punto que sube y baja */
+.decor-rail {
+    position: absolute;
+    top: 12%;
+    bottom: 12%;
+    width: 1px;
+    background: linear-gradient(
+        to bottom,
+        transparent,
+        rgba(23, 23, 23, 0.10) 18%,
+        rgba(23, 23, 23, 0.10) 82%,
+        transparent
+    );
+}
+
+.decor-rail.rail-left { left: calc(50% - 268px); }
+.decor-rail.rail-right { right: calc(50% - 268px); }
+
+.decor-rail::after {
+    content: "";
+    position: absolute;
+    left: -2px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--auth-brand);
+    box-shadow: 0 0 8px rgba(199, 0, 57, 0.55);
+    animation: rail-travel 6s ease-in-out infinite;
+}
+
+.decor-rail.rail-right::after {
+    background: var(--amber);
+    box-shadow: 0 0 8px rgba(255, 195, 0, 0.6);
+    animation-delay: 3s;
+    animation-duration: 7s;
+}
+
+@keyframes rail-travel {
+    0% { top: 0; opacity: 0; }
+    12% { opacity: 1; }
+    88% { opacity: 1; }
+    100% { top: calc(100% - 5px); opacity: 0; }
+}
+
+/* Pastilla de confianza al pie */
+.panel-chip {
+    position: absolute;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border: 1px solid var(--auth-line);
+    border-radius: 999px;
+    background: var(--auth-surface);
+    color: var(--auth-muted);
+    font-size: 11px;
+    letter-spacing: 0.01em;
+    pointer-events: none;
+}
+
+.panel-chip svg {
+    width: 13px;
+    height: 13px;
+    color: var(--auth-brand);
+}
+
+/* Segundo barrido: el borde se enciende cerca del puntero */
+.auth-panel::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    padding: 1px;
+    pointer-events: none;
+    background: radial-gradient(
+        220px 220px at var(--mx, 50%) var(--my, 50%),
+        rgba(199, 0, 57, 0.85),
+        rgba(255, 195, 0, 0.35) 45%,
+        transparent 75%
+    );
+    -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0;
+    transition: opacity 320ms var(--auth-ease);
+}
+
+.auth-panel.is-pointer::after {
+    opacity: 1;
+}
+
+/* Rieles horizontales */
+.decor-rail.rail-top,
+.decor-rail.rail-bottom {
+    left: 12%;
+    right: 12%;
+    top: auto;
+    bottom: auto;
+    width: auto;
+    height: 1px;
+    background: linear-gradient(
+        to right,
+        transparent,
+        rgba(23, 23, 23, 0.10) 18%,
+        rgba(23, 23, 23, 0.10) 82%,
+        transparent
+    );
+}
+
+.decor-rail.rail-top { top: 54px; }
+.decor-rail.rail-bottom { bottom: 54px; }
+
+.decor-rail.rail-top::after,
+.decor-rail.rail-bottom::after {
+    left: 0;
+    top: -2px;
+    width: 5px;
+    height: 5px;
+    animation-name: rail-travel-x;
+    animation-duration: 8s;
+}
+
+.decor-rail.rail-bottom::after {
+    animation-delay: 4s;
+    animation-duration: 9s;
+    background: var(--amber);
+}
+
+@keyframes rail-travel-x {
+    0% { left: 0; opacity: 0; }
+    12% { opacity: 1; }
+    88% { opacity: 1; }
+    100% { left: calc(100% - 5px); opacity: 0; }
+}
+
+/* Etiquetas de borde */
+.edge-label {
+    position: absolute;
+    z-index: 4;
+    color: #b9b3bb;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    pointer-events: none;
+    user-select: none;
+}
+
+.edge-label.label-tl { top: 26px; left: 46px; }
+.edge-label.label-tr { top: 26px; right: 46px; }
+.edge-label.label-bl { bottom: 26px; left: 46px; }
+
+/* Línea de escaneo */
+.decor-scan {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    z-index: 1;
+    height: 90px;
+    background: linear-gradient(
+        to bottom,
+        transparent,
+        rgba(199, 0, 57, 0.05) 55%,
+        transparent
+    );
+    animation: panel-scan 14s linear infinite;
+    pointer-events: none;
+}
+
+@keyframes panel-scan {
+    from { transform: translateY(-100px); }
+    to { transform: translateY(105vh); }
+}
+
+/* Detalles de borde del panel de acceso */
+.auth-decor {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+}
+
+.decor-grid {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(23, 23, 23, 0.07) 1px, transparent 1px);
+    background-size: 24px 24px;
+    -webkit-mask-image: radial-gradient(120% 90% at 50% 50%, transparent 45%, #000 100%);
+    mask-image: radial-gradient(120% 90% at 50% 50%, transparent 45%, #000 100%);
+}
+
+.decor-bleed {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 22%;
+    background: linear-gradient(
+        to right,
+        rgba(199, 0, 57, 0.07) 0%,
+        rgba(255, 195, 0, 0.04) 45%,
+        transparent 100%
+    );
+}
+
+/* Foco que sigue al puntero */
+.decor-spot {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 460px;
+    height: 460px;
+    margin: -230px 0 0 -230px;
+    border-radius: 50%;
+    background: radial-gradient(
+        circle,
+        rgba(199, 0, 57, 0.10) 0%,
+        rgba(255, 195, 0, 0.05) 45%,
+        transparent 70%
+    );
+    opacity: 0;
+    transform: translate3d(var(--mx, 50%), var(--my, 50%), 0);
+    transition: opacity 400ms var(--auth-ease);
+    will-change: transform;
+}
+
+.auth-panel.is-pointer .decor-spot {
+    opacity: 1;
+}
+
+/* Las escuadras reaccionan al foco del formulario */
+.decor-tick {
+    transition: border-color 240ms var(--auth-ease),
+        transform 240ms var(--auth-ease),
+        width 240ms var(--auth-ease),
+        height 240ms var(--auth-ease);
+}
+
+.decor-tick::after {
+    content: "";
+    position: absolute;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: var(--auth-brand);
+    opacity: 0.28;
+    transition: opacity 240ms var(--auth-ease), transform 240ms var(--auth-ease);
+}
+
+.decor-tick.tick-tl::after { top: -1px; left: -1px; }
+.decor-tick.tick-tr::after { top: -1px; right: -1px; }
+.decor-tick.tick-bl::after { bottom: -1px; left: -1px; }
+.decor-tick.tick-br::after { bottom: -1px; right: -1px; }
+
+.auth-panel.is-focus .decor-tick::after {
+    opacity: 1;
+    transform: scale(1.6);
+}
+
+.auth-panel.is-focus .decor-tick {
+    border-color: var(--auth-brand);
+    width: 22px;
+    height: 22px;
+}
+
+.auth-panel.is-focus .decor-bleed {
+    opacity: 1;
+}
+
+.decor-bleed {
+    transition: opacity 320ms var(--auth-ease);
+    opacity: 0.7;
+}
+
+.decor-tick {
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    border: 1px solid #dcdcdc;
+}
+
+.decor-tick.tick-tl {
+    top: 22px;
+    left: 22px;
+    border-right: 0;
+    border-bottom: 0;
+}
+
+.decor-tick.tick-tr {
+    top: 22px;
+    right: 22px;
+    border-left: 0;
+    border-bottom: 0;
+}
+
+.decor-tick.tick-bl {
+    bottom: 22px;
+    left: 22px;
+    border-right: 0;
+    border-top: 0;
+}
+
+.decor-tick.tick-br {
+    bottom: 22px;
+    right: 22px;
+    border-left: 0;
+    border-top: 0;
+}
+
+.auth-form-wrap {
+    position: relative;
+    z-index: 1;
+}
+
+.auth-form-wrap {
+    width: 100%;
+    max-width: 372px;
+}
+
+@media (min-width: 900px) {
+    .auth {
+        grid-template-columns: 1.45fr 1fr;
+    }
+
+    .auth-brand {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 40px;
+        padding: 48px 56px;
+        position: relative;
+        overflow: hidden;
+        isolation: isolate;
+        background: linear-gradient(
+            180deg,
+            #14040f 0%,
+            #2b0a22 26%,
+            #521030 48%,
+            #8a0026 64%,
+            #c70039 76%,
+            #ff6b35 87%,
+            #ffc300 100%
+        );
+        border-right: 1px solid rgba(196, 181, 253, 0.12);
+    }
+
+    .auth-brand > * {
+        position: relative;
+        z-index: 2;
+    }
+
+    /* Velo inferior: asegura la lectura del texto sobre la escena */
+    .auth-brand::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        background: linear-gradient(
+            to top,
+            rgba(5, 7, 28, 0.92) 0%,
+            rgba(5, 7, 28, 0.55) 32%,
+            rgba(5, 7, 28, 0) 62%
+        );
+        pointer-events: none;
+    }
+
+    .auth-panel {
+        padding: 48px 56px;
+    }
+}
+
+/* -------------------------------------------------------------
+   Escena de fondo
+   ------------------------------------------------------------- */
+
+.scene {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+/* Estrellas: dos capas de puntos en mosaico, con parpadeo lento */
+.scene-stars,
+.scene-stars-2 {
+    position: absolute;
+    inset: -10%;
+    opacity: 0;
+    animation: scene-stars-in 1500ms 200ms var(--auth-ease) forwards,
+        scene-twinkle 5s 1700ms ease-in-out infinite;
+}
+
+.scene-stars {
+    background-image:
+        radial-gradient(1.4px 1.4px at 12% 18%, var(--star) 50%, transparent 51%),
+        radial-gradient(1px 1px at 28% 42%, var(--star) 50%, transparent 51%),
+        radial-gradient(1.6px 1.6px at 44% 12%, var(--star) 50%, transparent 51%),
+        radial-gradient(1px 1px at 63% 30%, var(--star) 50%, transparent 51%),
+        radial-gradient(1.2px 1.2px at 78% 16%, var(--star) 50%, transparent 51%),
+        radial-gradient(1px 1px at 88% 46%, var(--star) 50%, transparent 51%),
+        radial-gradient(1.3px 1.3px at 18% 62%, var(--star) 50%, transparent 51%),
+        radial-gradient(1px 1px at 36% 78%, var(--star) 50%, transparent 51%),
+        radial-gradient(1.5px 1.5px at 58% 68%, var(--star) 50%, transparent 51%),
+        radial-gradient(1px 1px at 72% 84%, var(--star) 50%, transparent 51%),
+        radial-gradient(1.2px 1.2px at 92% 72%, var(--star) 50%, transparent 51%),
+        radial-gradient(1px 1px at 6% 34%, var(--star) 50%, transparent 51%);
+    background-size: 520px 520px;
+    background-repeat: repeat;
+}
+
+.scene-stars-2 {
+    background-image:
+        radial-gradient(1px 1px at 22% 26%, var(--star) 50%, transparent 51%),
+        radial-gradient(1.8px 1.8px at 52% 8%, var(--star) 50%, transparent 51%),
+        radial-gradient(1px 1px at 68% 52%, var(--star) 50%, transparent 51%),
+        radial-gradient(1.3px 1.3px at 84% 22%, var(--star) 50%, transparent 51%),
+        radial-gradient(1px 1px at 14% 48%, var(--star) 50%, transparent 51%),
+        radial-gradient(1.2px 1.2px at 40% 56%, var(--star) 50%, transparent 51%),
+        radial-gradient(1px 1px at 76% 66%, var(--star) 50%, transparent 51%),
+        radial-gradient(1.4px 1.4px at 30% 88%, var(--star) 50%, transparent 51%);
+    background-size: 760px 760px;
+    background-repeat: repeat;
+    animation-delay: 500ms, 2600ms;
+    animation-duration: 1800ms, 11s;
+}
+
+@keyframes scene-stars-in {
+    from { opacity: 0; }
+    to { opacity: 0.9; }
+}
+
+@keyframes scene-twinkle {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 0.95; }
+}
+
+/* Cordilleras */
+.scene-ridge {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 46%;
+    opacity: 0;
+    animation: scene-rise 1400ms 200ms var(--auth-ease) forwards;
+}
+
+@keyframes scene-rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+}
+
+/* Portal */
+
+
+
+
+
+
+
+
+/* Horizonte y reflejos */
+.scene-horizon {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 18%;
+    height: 20%;
+    background: linear-gradient(
+        to top,
+        rgba(225, 29, 72, 0.55) 0%,
+        rgba(255, 195, 0, 0.22) 30%,
+        rgba(199, 0, 57, 0.10) 55%,
+        transparent 100%
+    );
+    filter: blur(22px);
+    opacity: 0;
+    animation:
+        scene-horizon-in 1800ms 500ms var(--auth-ease) forwards,
+        scene-horizon-pulse 9s 2300ms ease-in-out infinite;
+}
+
+@keyframes scene-horizon-in {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 0.8; transform: none; }
+}
+
+@keyframes scene-horizon-pulse {
+    0%, 100% { opacity: 0.62; }
+    50% { opacity: 0.9; }
+}
+
+/* Estrella fugaz: una por ciclo, discreta */
+.scene-shoot {
+    position: absolute;
+    top: 22%;
+    left: -8%;
+    width: 120px;
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.9));
+    opacity: 0;
+    transform: rotate(18deg);
+    animation: scene-shoot 11s 4s linear infinite;
+}
+
+@keyframes scene-shoot {
+    0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(18deg); }
+    6% { opacity: 0.9; }
+    18% { opacity: 0; transform: translate3d(60vw, 22vh, 0) rotate(18deg); }
+    100% { opacity: 0; transform: translate3d(60vw, 22vh, 0) rotate(18deg); }
+}
+
+/* Piso luminoso en movimiento */
+.scene-floor {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 24%;
+    background-image: repeating-linear-gradient(
+        to top,
+        rgba(225, 29, 72, 0.30) 0 1px,
+        transparent 1px 16px
+    );
+    -webkit-mask-image: linear-gradient(to top, #000 0%, transparent 88%);
+    mask-image: linear-gradient(to top, #000 0%, transparent 88%);
+    opacity: 0;
+    animation:
+        scene-fade-in 1400ms 500ms var(--auth-ease) forwards,
+        scene-floor-move 5s 1900ms linear infinite;
+}
+
+@keyframes scene-floor-move {
+    from { background-position: 0 0; }
+    to { background-position: 0 16px; }
+}
+
+@keyframes scene-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+/* Motas de polvo que suben */
+.scene-dust,
+.scene-dust-2 {
+    position: absolute;
+    inset: -10%;
+    background-image:
+        radial-gradient(2px 2px at 18% 82%, rgba(255, 195, 0, 0.75) 50%, transparent 51%),
+        radial-gradient(1.6px 1.6px at 42% 68%, rgba(255, 138, 168, 0.65) 50%, transparent 51%),
+        radial-gradient(2px 2px at 66% 90%, rgba(255, 195, 0, 0.55) 50%, transparent 51%),
+        radial-gradient(1.4px 1.4px at 84% 74%, rgba(255, 217, 228, 0.6) 50%, transparent 51%);
+    background-size: 320px 320px;
+    background-repeat: repeat;
+    opacity: 0;
+    animation:
+        scene-fade-in 1800ms 800ms var(--auth-ease) forwards,
+        scene-dust-rise 24s 800ms linear infinite;
+}
+
+.scene-dust-2 {
+    background-size: 460px 460px;
+    animation-duration: 1800ms, 38s;
+    animation-delay: 1100ms, 1100ms;
+}
+
+@keyframes scene-dust-rise {
+    from { transform: translateY(0); }
+    to { transform: translateY(-320px); }
+}
+
+/* Línea de escaneo dentro del portal */
+
+
+
+
+/* Nebulosa que se desplaza muy lento */
+.scene::before {
+    content: "";
+    position: absolute;
+    inset: -20%;
+    z-index: -1;
+    background:
+        radial-gradient(40% 35% at 30% 30%, rgba(199, 0, 57, 0.22), transparent 70%),
+        radial-gradient(35% 30% at 75% 65%, rgba(255, 195, 0, 0.10), transparent 70%);
+    animation: scene-nebula 42s ease-in-out infinite alternate;
+}
+
+@keyframes scene-nebula {
+    from { transform: translate3d(-2%, -1%, 0) scale(1); }
+    to { transform: translate3d(3%, 2%, 0) scale(1.08); }
+}
+
+/* Estrella fugaz más frecuente */
+.scene-shoot {
+    animation-duration: 7s;
+    animation-delay: 3s;
+}
+
+/* Constelación: líneas que se trazan al entrar */
+.scene-constellation {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 70%;
+    opacity: 0;
+    animation: scene-fade-in 2200ms 700ms var(--auth-ease) forwards;
+}
+
+.constel-line {
+    stroke-dasharray: 220;
+    stroke-dashoffset: 220;
+    animation: scene-draw 2600ms 900ms var(--auth-ease) forwards;
+}
+
+.constel-line:nth-child(2) { animation-delay: 1200ms; }
+.constel-line:nth-child(3) { animation-delay: 1500ms; }
+
+@keyframes scene-draw {
+    to { stroke-dashoffset: 0; }
+}
+
+/* Rejilla en perspectiva detrás del portal */
+.scene-grid {
+    position: absolute;
+    left: -30%;
+    right: -30%;
+    bottom: -6%;
+    height: 46%;
+    background-image:
+        repeating-linear-gradient(to right, rgba(225, 29, 72, 0.22) 0 1px, transparent 1px 46px),
+        repeating-linear-gradient(to bottom, rgba(225, 29, 72, 0.18) 0 1px, transparent 1px 46px);
+    transform: perspective(460px) rotateX(66deg);
+    transform-origin: bottom center;
+    -webkit-mask-image: linear-gradient(to top, #000 5%, transparent 80%);
+    mask-image: linear-gradient(to top, #000 5%, transparent 80%);
+    animation: scene-grid-move 7s 1800ms linear infinite;
+    opacity: 0.55;
+}
+
+@keyframes scene-grid-move {
+    from { background-position: 0 0, 0 0; }
+    to { background-position: 0 0, 0 46px; }
+}
+
+/* Niebla sobre la cordillera */
+.scene-fog {
+    position: absolute;
+    left: -15%;
+    right: -15%;
+    bottom: 26%;
+    height: 18%;
+    background: radial-gradient(
+        60% 100% at 50% 60%,
+        rgba(255, 217, 228, 0.14),
+        transparent 70%
+    );
+    filter: blur(18px);
+    animation: scene-fog-drift 38s ease-in-out infinite alternate;
+}
+
+@keyframes scene-fog-drift {
+    from { transform: translate3d(-4%, 0, 0); }
+    to { transform: translate3d(4%, -2%, 0); }
+}
+
+/* Ondas que salen de la base del portal */
+.scene-ring {
+    position: absolute;
+    left: 62%;
+    bottom: 23%;
+    width: 210px;
+    height: 64px;
+    margin-left: -105px;
+    border: 1px solid rgba(225, 29, 72, 0.55);
+    border-radius: 50%;
+    transform: scale(0.6);
+    opacity: 0;
+    animation: scene-ring 6s 2.4s var(--auth-ease) infinite;
+}
+
+.scene-ring-2 {
+    animation-delay: 5.4s;
+}
+
+@keyframes scene-ring {
+    0% { transform: scale(0.55); opacity: 0; }
+    18% { opacity: 0.55; }
+    100% { transform: scale(1.9); opacity: 0; }
+}
+
+/* Punto que orbita el portal */
+.scene-orbit {
+    position: absolute;
+    left: 62%;
+    bottom: 24%;
+    width: 230px;
+    height: 320px;
+    margin-left: -115px;
+    animation: scene-orbit 16s linear infinite;
+}
+
+.scene-orbit-dot {
+    position: absolute;
+    top: -3px;
+    left: 50%;
+    width: 6px;
+    height: 6px;
+    margin-left: -3px;
+    border-radius: 50%;
+    background: var(--amber);
+    box-shadow: 0 0 10px rgba(255, 195, 0, 0.8);
+}
+
+@keyframes scene-orbit {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+/* Cajas que flotan: guiño al inventario */
+.scene-parcel {
+    position: absolute;
+    width: 26px;
+    height: 22px;
+    border: 1px solid rgba(255, 217, 228, 0.22);
+    border-radius: 4px;
+    opacity: 0;
+    animation: scene-float 18s linear infinite;
+}
+
+.scene-parcel::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: rgba(255, 217, 228, 0.18);
+}
+
+.scene-parcel-1 { left: 18%; bottom: 12%; animation-delay: 2s; }
+.scene-parcel-2 { left: 34%; bottom: 6%; animation-delay: 7s; animation-duration: 22s; }
+.scene-parcel-3 { left: 78%; bottom: 10%; animation-delay: 12s; animation-duration: 26s; }
+
+@keyframes scene-float {
+    0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(-2deg); }
+    12% { opacity: 0.5; }
+    85% { opacity: 0.5; }
+    100% { opacity: 0; transform: translate3d(14px, -42vh, 0) rotate(3deg); }
+}
+
+/* Logo de InvenPlay en el centro de la escena */
+.scene-glow {
+    position: absolute;
+    left: 62%;
+    bottom: 24%;
+    width: min(26vw, 240px);
+    height: min(26vw, 240px);
+    margin-left: calc(min(26vw, 240px) / -2);
+    margin-bottom: -20px;
+    border-radius: 50%;
+    background: radial-gradient(
+        circle,
+        rgba(199, 0, 57, 0.45) 0%,
+        rgba(255, 195, 0, 0.18) 45%,
+        transparent 72%
+    );
+    filter: blur(26px);
+    opacity: 0;
+    animation:
+        scene-fade-in 1600ms 300ms var(--auth-ease) forwards,
+        scene-glow-pulse 6s 1800ms ease-in-out infinite;
+}
+
+@keyframes scene-glow-pulse {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 0.95; }
+}
+
+/* Sol del logo: mantiene su tamaño y posición */
+.scene-logo-sun {
+    position: absolute;
+    left: 54%;
+    bottom: 26%;
+    width: min(22vw, 204px);
+    height: auto;
+    display: block;
+    transform: translateX(-50%);
+    opacity: 0;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 100%);
+    filter:
+        drop-shadow(0 0 26px rgba(255, 195, 0, 0.30))
+        drop-shadow(0 0 70px rgba(199, 0, 57, 0.30));
+    animation:
+        scene-logo-in 1400ms 200ms var(--auth-ease) forwards,
+        scene-logo-float 7s 1700ms ease-in-out infinite;
+}
+
+@keyframes scene-logo-in {
+    from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(14px) scale(0.94);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0) scale(1);
+    }
+}
+
+@keyframes scene-logo-float {
+    0%, 100% { transform: translateX(-50%) translateY(0); }
+    50% { transform: translateX(-50%) translateY(-8px); }
+}
+
+/* Base del logo: olas de borde a borde, sin cortes */
+.scene-logo-base {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 136%;
+    height: 30%;
+    margin-left: -68%;
+    display: block;
+    opacity: 0;
+    animation: scene-fade-in 1600ms 500ms var(--auth-ease) forwards;
+    filter: drop-shadow(0 -14px 40px rgba(199, 0, 57, 0.35));
+}
+
+/* Sol bajo: el propio logo hace de paisaje */
+.scene-sun {
+    position: absolute;
+    left: 54%;
+    bottom: 30%;
+    width: min(30vw, 300px);
+    height: min(30vw, 300px);
+    margin-left: calc(min(30vw, 300px) / -2);
+    border-radius: 50%;
+    background: radial-gradient(
+        circle,
+        rgba(255, 195, 0, 0.55) 0%,
+        rgba(255, 107, 53, 0.28) 42%,
+        transparent 70%
+    );
+    filter: blur(18px);
+    animation: scene-sun-breathe 9s ease-in-out infinite;
+}
+
+@keyframes scene-sun-breathe {
+    0%, 100% { opacity: 0.75; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.04); }
+}
+
+/* Reflejo del sol sobre el agua */
+.scene-reflection {
+    position: absolute;
+    z-index: 5;
+    left: 54%;
+    bottom: 0;
+    width: min(16vw, 150px);
+    height: 26%;
+    margin-left: calc(min(16vw, 150px) / -2);
+    background: linear-gradient(
+        to top,
+        rgba(255, 195, 0, 0.35) 0%,
+        rgba(255, 107, 53, 0.18) 45%,
+        transparent 100%
+    );
+    filter: blur(8px);
+    animation: scene-reflection 7s ease-in-out infinite;
+}
+
+@keyframes scene-reflection {
+    0%, 100% { opacity: 0.55; transform: scaleX(0.94); }
+    50% { opacity: 0.9; transform: scaleX(1.06); }
+}
+
+/* -------------------------------------------------------------
+   Marca sobre la escena
+   ------------------------------------------------------------- */
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.brand-mark {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    border-radius: 8px;
+}
+
+.brand-name {
+    font-family: var(--auth-font-display);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+
+.auth-mark-mobile {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 28px;
+}
+
+@media (min-width: 900px) {
+    .auth-mark-mobile {
+        display: none;
+    }
+
+    .auth-brand .brand-name,
+    .auth-brand .brand-copy h1,
+    .auth-brand .brand-copy p,
+    .auth-brand .brand-points li,
+    .auth-brand .brand-foot {
+        color: #ffffff;
+    }
+
+    .auth-brand .brand-name {
+        color: #f4f1ff;
+    }
+
+    .auth-brand .brand-copy p {
+        color: rgba(233, 228, 255, 0.72);
+    }
+
+    .auth-brand .brand-points li {
+        color: rgba(228, 222, 250, 0.82);
+    }
+
+    .auth-brand .brand-points svg {
+        color: var(--glow-200);
+    }
+
+    .auth-brand .brand-foot {
+        color: rgba(255, 195, 0, 0.55);
+    }
+}
+
+/* -------------------------------------------------------------
+   Presentación
+   ------------------------------------------------------------- */
+
+.brand-copy {
+    max-width: 30ch;
+}
+
+.brand-copy h1 {
+    margin: 0 0 12px;
+    font-family: var(--auth-font-display);
+    font-size: 34px;
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    color: var(--auth-ink);
+    text-wrap: balance;
+}
+
+.brand-copy p {
+    margin: 0;
+    max-width: 46ch;
+    color: var(--auth-muted);
+    font-size: 15px;
+    line-height: 1.6;
+    text-wrap: pretty;
+}
+
+.brand-points {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-width: 46ch;
+}
+
+.brand-points li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    color: var(--auth-ink-soft);
+    font-size: 13.5px;
+}
+
+.brand-points svg {
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    flex-shrink: 0;
+    color: var(--auth-muted);
+}
+
+.brand-foot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--auth-muted);
+    font-size: 12px;
+}
+
+.brand-dot {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.6;
+}
+
+/* Entrada escalonada del bloque de presentación */
+.brand-copy h1 {
+    animation: auth-rise 620ms 120ms var(--auth-ease) both;
+}
+
+.brand-copy p {
+    animation: auth-rise 620ms 220ms var(--auth-ease) both;
+}
+
+.brand-points li {
+    animation: auth-rise 520ms var(--auth-ease) both;
+}
+
+.brand-points li:nth-child(1) { animation-delay: 380ms; }
+.brand-points li:nth-child(2) { animation-delay: 460ms; }
+.brand-points li:nth-child(3) { animation-delay: 540ms; }
+
+.brand-foot {
+    animation: auth-rise 520ms 620ms var(--auth-ease) both;
+}
+
+@keyframes auth-rise {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* -------------------------------------------------------------
+   Formulario
+   ------------------------------------------------------------- */
+
+.auth-head {
+    margin-bottom: 28px;
+}
+
+.auth-head h2 {
+    margin: 0 0 6px;
+    font-family: var(--auth-font-display);
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--auth-ink);
+}
+
+.auth-head p {
+    margin: 0;
+    color: var(--auth-muted);
+    font-size: 13.5px;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 16px;
+}
+
+.field label {
+    color: var(--auth-ink-soft);
+    font-size: 12.5px;
+    font-weight: 500;
+}
+
+.control {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 46px;
+    padding: 0 12px;
+    border: 1px solid var(--auth-line);
+    border-radius: var(--auth-radius);
+    background: var(--auth-surface);
+    transition: border-color var(--auth-fast) var(--auth-ease),
+        box-shadow var(--auth-base) var(--auth-ease);
+}
+
+.control:hover {
+    border-color: var(--auth-line-strong);
+}
+
+.control:focus-within {
+    border-color: var(--auth-brand);
+    box-shadow: 0 0 0 3px rgba(168, 0, 47, 0.12);
+}
+
+.control-icon {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    color: var(--auth-muted);
+}
+
+.control input {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--auth-ink);
+    font-family: inherit;
+    font-size: 14px;
+    outline: none;
+}
+
+.control input::placeholder {
+    color: #a3a3a3;
+}
+
+.control input:-webkit-autofill {
+    -webkit-text-fill-color: var(--auth-ink);
+    -webkit-box-shadow: 0 0 0 1000px var(--auth-surface) inset;
+    transition: background-color 9999s ease-out;
+}
+
+.control-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--auth-radius-sm);
+    background: transparent;
+    color: var(--auth-muted);
+    cursor: pointer;
+    transition: background-color var(--auth-fast) var(--auth-ease),
+        color var(--auth-fast) var(--auth-ease);
+}
+
+.control-action svg {
+    width: 18px;
+    height: 18px;
+}
+
+.control-action:hover {
+    background: var(--auth-surface-2);
+    color: var(--auth-ink);
+}
+
+.auth-row {
+    display: flex;
+    justify-content: flex-end;
+    margin: -2px 0 18px;
+}
+
+.auth-link {
+    color: var(--auth-brand);
+    font-size: 12.5px;
+    font-weight: 500;
+    text-decoration: none;
+    text-underline-offset: 2px;
+    transition: color var(--auth-fast) var(--auth-ease);
+}
+
+.auth-link:hover {
+    color: var(--auth-brand-dark);
+    text-decoration: underline;
+}
+
+.login-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 46px;
+    padding: 0 18px;
+    border: 1px solid var(--auth-brand);
+    border-radius: var(--auth-radius);
+    background: var(--auth-brand);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    transition: background-color var(--auth-fast) var(--auth-ease),
+        border-color var(--auth-fast) var(--auth-ease),
+        opacity var(--auth-fast) var(--auth-ease);
+}
+
+.login-btn:hover {
+    background: var(--auth-brand-dark);
+    border-color: var(--auth-brand-dark);
+}
+
+.login-btn:active {
+    transform: translateY(1px);
+}
+
+.login-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.login-btn:focus-visible,
+.control-action:focus-visible,
+.auth-link:focus-visible {
+    outline: 2px solid var(--auth-brand);
+    outline-offset: 2px;
+    border-radius: var(--auth-radius-sm);
+}
+
+.auth-alt {
+    margin: 20px 0 0;
+    color: var(--auth-muted);
+    font-size: 13px;
+    text-align: center;
+}
+
+.auth-legal {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 28px;
+    padding-top: 18px;
+    border-top: 1px solid var(--auth-line);
+    color: #a3a3a3;
+    font-size: 11.5px;
+}
+
+.auth-legal a {
+    color: var(--auth-muted);
+    text-decoration: none;
+    transition: color var(--auth-fast) var(--auth-ease);
+}
+
+.auth-legal a:hover {
+    color: var(--auth-ink);
+    text-decoration: underline;
+}
+
+/* -------------------------------------------------------------
+   Avisos
+   ------------------------------------------------------------- */
+
+.toast {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    z-index: 1000;
+    max-width: min(92vw, 420px);
+    padding: 11px 16px;
+    border: 1px solid #2e2e2e;
+    border-left: 3px solid #6b6b6b;
+    border-radius: var(--auth-radius);
+    background: var(--auth-ink);
+    color: #ffffff;
+    font-size: 13px;
+    line-height: 1.45;
+    opacity: 0;
+    transform: translate(-50%, 8px);
+    pointer-events: none;
+    transition: opacity var(--auth-base) var(--auth-ease),
+        transform var(--auth-base) var(--auth-ease);
+}
+
+.toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+.toast.success {
+    border-left-color: #3fbf7f;
+}
+
+.toast.error {
+    border-left-color: #e05252;
+}
+
+/* -------------------------------------------------------------
+   Pantallas pequeñas
+   ------------------------------------------------------------- */
+
+@media (max-height: 620px) {
+    .panel-chip {
+        display: none;
+    }
+
+    .decor-rail {
+        top: 6%;
+        bottom: 6%;
+    }
+}
+
+@media (max-width: 1080px) {
+    .edge-label,
+    .decor-rail.rail-top,
+    .decor-rail.rail-bottom {
+        display: none;
+    }
+}
+
+@media (max-width: 480px) {
+    .auth-panel {
+        padding: 28px 18px;
+    }
+
+    .auth-head h2 {
+        font-size: 20px;
+    }
+
+    .auth-head {
+        margin-bottom: 22px;
+    }
+
+    .auth-legal {
+        flex-wrap: wrap;
+        row-gap: 6px;
+    }
+}
+
+/* -------------------------------------------------------------
+   Movimiento reducido: la escena queda quieta y visible
+   ------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0.001ms !important;
+        animation-duration: 0.001ms !important;
+        animation-delay: 0ms !important;
+    }
+
+    .login-btn:active {
+        transform: none;
+    }
+
+    .scene-stars,
+    .scene-stars-2 {
+        opacity: 0.85;
+    }
+
+    .scene-ridge,
+    .scene-horizon {
+        opacity: 0.8;
+    }
+
+    .scene-logo-sun,
+    .scene-logo-base {
+        opacity: 1;
+    }
+
+    .scene-glow {
+        opacity: 0.85;
+    }
+
+    .scene-shoot {
+        display: none;
+    }
+}

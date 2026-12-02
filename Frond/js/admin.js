@@ -323,7 +323,7 @@ async function cargarCatalogos() {
         pintarSelects();
     } catch (error) {
         console.error('No se pudieron cargar roles y estados:', error);
-        mostrarToast('No se pudieron cargar los roles y estados', 'error');
+        mostrarToast('No se pudieron cargar los roles y estados. Inténtalo de nuevo.', 'error');
     }
 }
 
@@ -984,7 +984,7 @@ async function guardarUsuario(evento) {    evento.preventDefault();
     }
 
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) {
-        mostrarMensajeUsuario('Ingresa un correo electrónico válido.');
+        mostrarMensajeUsuario('Escribe un correo electrónico válido.');
         return;
     }
 
@@ -1060,7 +1060,7 @@ async function guardarUsuario(evento) {    evento.preventDefault();
                 'success'
             );
         } else {
-            mostrarToast(datos.message || 'Usuario guardado correctamente', 'success');
+            mostrarToast(datos.message || 'Usuario guardado.', 'success');
         }
 
         await cargarUsuarios();

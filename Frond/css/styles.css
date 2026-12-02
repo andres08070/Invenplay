@@ -50,14 +50,13 @@
 
         .login-container {
             background: rgba(255, 255, 255, 0.95);
-            backdrop-filter: blur(20px);
             border-radius: 20px;
             /* Padding reducido verticalmente para ganar espacio y evitar scroll */
             padding: clamp(20px, 3vh, 28px) clamp(22px, 3.5vw, 30px);
             width: 100%;
             max-width: min(92vw, 400px);
             max-height: 96vh;
-            box-shadow: 0 20px 50px rgba(74, 25, 66, 0.35);
+            box-shadow: none;
             position: relative;
             z-index: 1;
             animation: slideUp 0.7s ease-out;
@@ -111,22 +110,12 @@
             display: flex;
             justify-content: center;
             align-items: center;
-            box-shadow: 0 6px 20px rgba(199, 0, 57, 0.28);
+            box-shadow: none;
             margin-bottom: clamp(6px, 1vh, 10px);
-            animation: pulse 3s ease-in-out infinite;
             overflow: hidden;
         }
 
-        @keyframes pulse {
-            0%, 100% {
-                transform: scale(1);
-                box-shadow: 0 6px 20px rgba(199, 0, 57, 0.28);
-            }
-            50% {
-                transform: scale(1.04);
-                box-shadow: 0 8px 24px rgba(199, 0, 57, 0.42);
-            }
-        }
+        
 
         .logo-icon svg {
             width: clamp(36px, 5vw, 42px);
@@ -299,7 +288,7 @@
         .role-option input[type="radio"]:checked + .role-label {
             background: linear-gradient(135deg, #c70039, #ff6b35);
             border-color: transparent;
-            box-shadow: 0 4px 12px rgba(199, 0, 57, 0.28);
+            box-shadow: none;
         }
 
         .role-option input[type="radio"]:checked + .role-label svg,
@@ -345,7 +334,7 @@
             transition: all 0.3s ease;
             letter-spacing: 0.8px;
             text-transform: uppercase;
-            box-shadow: 0 6px 16px rgba(199, 0, 57, 0.28);
+            box-shadow: none;
             animation: btnGradient 4s ease infinite;
         }
 
@@ -357,7 +346,7 @@
 
         .login-btn:hover {
             transform: translateY(-2px);
-            box-shadow: 0 8px 20px rgba(199, 0, 57, 0.42);
+            box-shadow: none;
         }
 
         .login-btn:active {
@@ -416,7 +405,7 @@
             background: white;
             padding: clamp(10px, 2vh, 12px) clamp(16px, 4vw, 20px);
             border-radius: 10px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            box-shadow: 0 6px 16px rgba(36, 26, 38, 0.10);
             display: flex;
             align-items: center;
             gap: 8px;
