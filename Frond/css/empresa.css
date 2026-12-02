@@ -2686,3 +2686,7 @@ html[data-theme="menta"] {
         padding: 16px 14px;
     }
 }
+/* Un aviso sin texto no debe quedar flotando en pantalla */
+.toast:has(#toastMessage:empty) {
+    display: none;
+}

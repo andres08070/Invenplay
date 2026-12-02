@@ -1313,3 +1313,7 @@
     accent-color: var(--color-red);
     cursor: pointer;
 }
+/* Un aviso sin texto no debe quedar flotando en pantalla */
+.toast:has(#toastMessage:empty) {
+    display: none;
+}

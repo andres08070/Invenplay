@@ -207,6 +207,12 @@
 
     function mostrarToast(mensaje, tipo = 'success') {
         const toast = $('toast');
+
+        if (!mensaje) {
+            toast.classList.remove('show');
+            return;
+        }
+
         $('toastMessage').textContent = mensaje;
         toast.className = 'toast ' + tipo + ' show';
 

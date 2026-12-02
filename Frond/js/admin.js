@@ -119,6 +119,11 @@ const NOMBRES_TEMAS = {
    3. UTILIDADES
    ------------------------------------------------------------- */
 function mostrarToast(mensaje, tipo = 'success') {
+    if (!mensaje) {
+        toast.classList.remove('show');
+        return;
+    }
+
     toastMessage.textContent = mensaje;
     toast.className = 'toast ' + tipo + ' show';
 

@@ -659,3 +659,8 @@
 .form-error.exito {
     color: #1b7f4b;
 }
+
+/* Un aviso sin texto no debe quedar flotando en pantalla */
+.toast:has(#toastMessage:empty) {
+    display: none;
+}
