@@ -107,8 +107,15 @@
         try {
             await Api.json('/api/registro', { method: 'POST', body: cuerpo });
 
-            // La sesión ya quedó abierta en el servidor.
-            window.location.replace('/empresa');
+            // La sesión ya quedó abierta en el servidor. Con Live Server
+            // las rutas limpias no existen: se abre el archivo del panel.
+            // Si la página no viene del backend, la ruta /empresa no existe:
+            // se abre el archivo del panel directamente.
+            const puerto = window.location.port;
+            const enDesarrollo = puerto !== '' && puerto !== '8080';
+
+            window.location.replace(
+                enDesarrollo ? 'Dashboar-empresa.html' : '/empresa');
 
         } catch (error) {
             mostrarError(error.message || 'No se pudo crear la cuenta.');
