@@ -6,23 +6,17 @@
    ============================================================ */
 
 window.INVENPLAY_LEGAL = {
-    // Nombre o razón social del proveedor (persona natural)
-    razonSocial: "Andrés Iván González Guerrero",
+    // Nombre comercial del proveedor
+    razonSocial: "InvenPlay",
 
-    // Cédula o identificación tributaria
-    nit: "C.C. 1077294332",
-
-    // Direccion completa del domicilio en Colombia
-    direccion: "Calle 12 #43-81-1, La Primavera, Colombia",
+    // País de operación
+    direccion: "Colombia",
 
     // Correo de contacto para asuntos legales y de datos personales
-    correo: "andresivan0807@gmail.com",
+    correo: "invenplay@gmail.com",
 
-    // Correo para reportar incidentes de seguridad (puede ser el mismo)
-    correoSeguridad: "andresivan0807@gmail.com",
-
-    // Telefono de contacto
-    telefono: "+57 324 310 0882"
+    // Correo para reportar incidentes de seguridad
+    correoSeguridad: "invenplay@gmail.com"
 };
 
 document.addEventListener('DOMContentLoaded', function () {

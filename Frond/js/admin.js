@@ -130,7 +130,7 @@ function mostrarToast(mensaje, tipo = 'success') {
     clearTimeout(mostrarToast.temporizador);
     mostrarToast.temporizador = setTimeout(() => {
         toast.classList.remove('show');
-    }, 3200);
+    }, 4500);
 }
 
 function normalizar(texto) {

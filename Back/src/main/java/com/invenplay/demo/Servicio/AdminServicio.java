@@ -161,7 +161,7 @@ public class AdminServicio {
         usuario.setNombreEmpresa(nombre);
         usuario.setCorreo(correo);
         usuario.setContrasena(contrasenaServicio.hashear(contrasena));
-        usuario.setTelefono(textoOpcional(solicitud.getTelefono()));
+        usuario.setTelefono(ValidacionDatos.telefono(solicitud.getTelefono()));
         usuario.setDireccion(textoOpcional(solicitud.getDireccion()));
         usuario.setRol(rol);
         usuario.setEstado(obtenerEstadoUsuario(nombreEstado));
@@ -186,7 +186,7 @@ public class AdminServicio {
                 throw new IllegalArgumentException("El NIT no puede superar 20 caracteres");
             }
             validarNitDisponible(nit, null);
-            usuario.setNit(nit);
+            usuario.setNit(ValidacionDatos.nit(nit));
 
             int dias = solicitud.getDiasSuscripcion() != null
                     ? solicitud.getDiasSuscripcion()
@@ -242,7 +242,7 @@ public class AdminServicio {
         }
 
         if (solicitud.getTelefono() != null) {
-            usuario.setTelefono(textoOpcional(solicitud.getTelefono()));
+            usuario.setTelefono(ValidacionDatos.telefono(solicitud.getTelefono()));
         }
 
         if (solicitud.getDireccion() != null) {
@@ -305,7 +305,7 @@ public class AdminServicio {
                     throw new IllegalArgumentException("El NIT no puede superar 20 caracteres");
                 }
                 validarNitDisponible(nit, idUsuario);
-                usuario.setNit(nit);
+                usuario.setNit(ValidacionDatos.nit(nit));
             }
 
             if (usuario.getNit() == null) {

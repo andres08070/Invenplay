@@ -440,7 +440,7 @@ public class EmpresaEquipoServicio {
             throw new IllegalArgumentException("Ya existe una cuenta con ese correo");
         }
 
-        String telefono = opcional(solicitud.telefono(), 20, "El teléfono");
+        String telefono = ValidacionDatos.telefono(solicitud.telefono());
 
         String clave = solicitud.contrasena();
 

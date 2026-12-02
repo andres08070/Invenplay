@@ -1317,3 +1317,33 @@
 .toast:has(#toastMessage:empty) {
     display: none;
 }
+
+/* ------------------------------------------------------------
+   Membresías y paquetes: botones del mismo tamaño
+   ------------------------------------------------------------ */
+
+/* Botón de cabecera de cada sección (Nuevo plan / Nuevo paquete) */
+.admin-section-header > .btn {
+    min-width: 152px;
+    min-height: 38px;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+/* Acciones de cada tarjeta: dos botones iguales, al pie */
+.plan-admin-acciones {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 10px;
+}
+
+.plan-admin-acciones .btn {
+    width: 100%;
+    min-height: 34px;
+    padding: 6px 10px;
+    justify-content: center;
+    font-size: 12px;
+    white-space: nowrap;
+}

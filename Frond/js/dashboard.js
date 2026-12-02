@@ -11,7 +11,7 @@
 function updateDate() {
     const now = new Date();
     const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-    const formatted = now.toLocaleDateString('es-ES', options);
+    const formatted = now.toLocaleDateString('es-CO', options);
 
     // Capitaliza la primera letra del día de la semana
     document.getElementById('currentDate').textContent =
@@ -1177,28 +1177,28 @@ barcodeBtn.addEventListener('click', () => {
 
 // Formatea cantidades enteras (1.284)
 function formatearNumero(valor) {
-    return Number(valor || 0).toLocaleString('es-ES');
+    return Number(valor || 0).toLocaleString('es-CO');
 }
 
 // Formatea cantidades de inventario, que pueden tener hasta 2 decimales (2,5)
 function formatearCantidad(valor) {
-    return Number(valor || 0).toLocaleString('es-ES', {
+    return Number(valor || 0).toLocaleString('es-CO', {
         maximumFractionDigits: 2
     });
 }
 
 function formatearMoneda(valor) {
-    return Number(valor || 0).toLocaleString('es-ES', {
+    return Number(valor || 0).toLocaleString('es-CO', {
         style: 'currency',
         currency: 'COP',
         minimumFractionDigits: 0,
-        maximumFractionDigits: 2
+        maximumFractionDigits: 0
     });
 }
 
 // Formatea porcentajes con un decimal (24,5 %)
 function formatearPorcentaje(valor) {
-    return Number(valor || 0).toLocaleString('es-ES', {
+    return Number(valor || 0).toLocaleString('es-CO', {
         minimumFractionDigits: 1,
         maximumFractionDigits: 1
     }) + ' %';
@@ -2311,7 +2311,7 @@ function formatearFechaVenta(fecha) {
 
     if (Number.isNaN(valor.getTime())) return '—';
 
-    return valor.toLocaleString('es-ES', {
+    return valor.toLocaleString('es-CO', {
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
@@ -4268,7 +4268,7 @@ function mostrarEstadoReporte(mensaje, esError = false) {
 }
 
 function horaReporte() {
-    return new Date().toLocaleTimeString('es-ES', {
+    return new Date().toLocaleTimeString('es-CO', {
         hour: '2-digit',
         minute: '2-digit'
     });
@@ -4469,12 +4469,12 @@ function formatearMonedaCompacta(valor) {
     const numero = Number(valor) || 0;
 
     if (Math.abs(numero) >= 1000000) {
-        return '$' + (numero / 1000000).toLocaleString('es-ES', {
+        return '$' + (numero / 1000000).toLocaleString('es-CO', {
             maximumFractionDigits: 1
         }) + ' M';
     }
     if (Math.abs(numero) >= 1000) {
-        return '$' + (numero / 1000).toLocaleString('es-ES', {
+        return '$' + (numero / 1000).toLocaleString('es-CO', {
             maximumFractionDigits: 1
         }) + ' mil';
     }
@@ -4487,7 +4487,7 @@ function fechaCortaReporte(fecha) {
     if (partes.length !== 3) return fecha;
 
     const valor = new Date(Number(partes[0]), Number(partes[1]) - 1, Number(partes[2]));
-    return valor.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' });
+    return valor.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' });
 }
 
 function fechaLargaReporte(fecha) {
@@ -4496,7 +4496,7 @@ function fechaLargaReporte(fecha) {
     if (partes.length !== 3) return fecha;
 
     const valor = new Date(Number(partes[0]), Number(partes[1]) - 1, Number(partes[2]));
-    return valor.toLocaleDateString('es-ES', {
+    return valor.toLocaleDateString('es-CO', {
         weekday: 'short', day: '2-digit', month: 'short', year: 'numeric'
     });
 }
@@ -4697,7 +4697,7 @@ function pintarCategoriasReporte(categorias) {
                 <span class="legend-name">${escaparHtml(categoria.categoria)}</span>
                 <span class="legend-value">
                     ${formatearMoneda(ingresos)}
-                    <small>${porcentaje.toLocaleString('es-ES', { maximumFractionDigits: 1 })}%</small>
+                    <small>${porcentaje.toLocaleString('es-CO', { maximumFractionDigits: 1 })}%</small>
                 </span>
             </li>
         `;

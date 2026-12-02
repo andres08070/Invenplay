@@ -103,23 +103,15 @@ public class RegistroServicio {
         String correo = requerido(solicitud.correo(), "El correo")
                 .toLowerCase(Locale.ROOT);
 
-        if (correo.length() > 120 || !CORREO.matcher(correo).matches()) {
-            throw new IllegalArgumentException("Escribe un correo válido");
-        }
+        correo = ValidacionDatos.correo(correo);
 
         String telefono = opcional(solicitud.telefono(), 20, "El teléfono");
 
-        if (telefono != null && !TELEFONO.matcher(telefono).matches()) {
-            throw new IllegalArgumentException(
-                    "El teléfono solo admite números, espacios, +, - y paréntesis");
-        }
+        telefono = ValidacionDatos.telefono(telefono);
 
         String nit = requerido(solicitud.nit(), "El NIT es obligatorio");
 
-        if (nit.length() > 20 || !NIT.matcher(nit).matches()) {
-            throw new IllegalArgumentException(
-                    "El NIT solo admite números y guiones (5 a 20 caracteres)");
-        }
+        nit = ValidacionDatos.nit(nit);
 
         String clave = solicitud.contrasena();
 

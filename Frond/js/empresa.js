@@ -219,7 +219,7 @@
         clearTimeout(mostrarToast.temporizador);
         mostrarToast.temporizador = setTimeout(() => {
             toast.classList.remove('show');
-        }, 3200);
+        }, 4500);
     }
 
     function mensajeConfig(elemento, texto, tipo = '') {
