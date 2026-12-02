@@ -458,9 +458,12 @@ public class AdminServicio {
     }
 
     /**
-     * Elimina la cuenta de la base. Es la vía de limpieza del administrador
-     * (cuentas de prueba, duplicados): se pierde el historial y no se puede
-     * deshacer. La vía normal es {@link #inactivarUsuario}.
+     * Elimina la cuenta de la base junto con todo lo que depende de ella.
+     *
+     * <p>Una empresa se lleva sus locales y sus vendedores; un local se lleva
+     * sus vendedores. Las ventas, inventario, caja, fiados, devoluciones,
+     * licencias y pagos caen en cascada por las claves foráneas. Es la vía de
+     * limpieza del administrador: no se puede deshacer.</p>
      */
     @Transactional
     public void eliminarUsuarioDefinitivo(Integer idUsuario, Integer idAdminActual) {
@@ -476,20 +479,52 @@ public class AdminServicio {
             throw new IllegalArgumentException("No puedes eliminar tu propia cuenta");
         }
 
-        if (repositorioUsuario.countByEmpleado_IdUsuario(idUsuario) > 0) {
-            throw new IllegalArgumentException(
-                    "Ese local todavía tiene vendedores. Elimínalos o reasígnalos antes.");
+        if (esRolEmpresa(usuario.getRol())) {
+            eliminarEmpresaCompleta(usuario);
+            return;
         }
 
-        if (repositorioUsuario.countByEmpresa_IdUsuario(idUsuario) > 0) {
-            throw new IllegalArgumentException(
-                    "Esa empresa todavía tiene locales. Elimínalos antes de borrarla.");
+        if (esRolEmpleado(usuario.getRol())) {
+            eliminarVendedores(usuario.getIdUsuario());
+            borrarCuenta(usuario);
+            return;
         }
 
-        // Cierra sus sesiones antes de que la fila desaparezca.
-        sesionUnica.cerrarSesionesDe(idUsuario);
+        borrarCuenta(usuario);
+    }
+
+    /** Borra los vendedores de un local (o de una empresa) antes que su dueño. */
+    private void eliminarVendedores(Integer idEmpleado) {
+
+        for (Usuario vendedor : repositorioUsuario.findVendedoresDeEmpleado(idEmpleado)) {
+            borrarCuenta(vendedor);
+        }
+    }
+
+    /** Empresa: primero vendedores, luego locales, al final la empresa. */
+    private void eliminarEmpresaCompleta(Usuario empresa) {
+
+        for (Usuario local : repositorioUsuario.findEmpleadosDeEmpresa(
+                empresa.getIdUsuario())) {
+
+            if (!esRolEmpleado(local.getRol())) {
+                continue;
+            }
+
+            eliminarVendedores(local.getIdUsuario());
+            borrarCuenta(local);
+        }
+
+        borrarCuenta(empresa);
+    }
+
+    private void borrarCuenta(Usuario usuario) {
+
+        sesionUnica.cerrarSesionesDe(usuario.getIdUsuario());
 
         repositorioUsuario.delete(usuario);
+        repositorioUsuario.flush();
+
     }
 
     /**

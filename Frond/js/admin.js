@@ -1109,7 +1109,8 @@ async function eliminarDefinitivo(usuario) {
 
     const primero = confirm(
         `¿Eliminar definitivamente a "${usuario.nombreEmpresa}"?\n\n`
-        + 'Se borran la cuenta y su historial de la base de datos. '
+        + 'Se borran la cuenta y todo lo que depende de ella: locales, '
+        + 'vendedores, ventas, inventario, caja, créditos y pagos.\n\n'
         + 'Esta acción no se puede deshacer.'
     );
 
