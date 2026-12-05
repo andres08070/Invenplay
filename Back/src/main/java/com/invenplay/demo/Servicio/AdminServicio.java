@@ -7,10 +7,12 @@ import com.invenplay.demo.BD.Usuario;
 import com.invenplay.demo.BD.UsuarioAdminDto;
 import com.invenplay.demo.BD.UsuarioAdminRequest;
 import com.invenplay.demo.Repositorio.RepositorioEstado;
+import com.invenplay.demo.Repositorio.RepositorioInventario;
 import com.invenplay.demo.Repositorio.RepositorioRol;
 import com.invenplay.demo.Repositorio.RepositorioUsuario;
-import com.invenplay.demo.Repositorio.RepositorioVenta;
 import com.invenplay.demo.config.SesionUnicaServicio;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,7 +51,13 @@ public class AdminServicio {
     private SesionUnicaServicio sesionUnica;
 
     @Autowired
-    private RepositorioVenta repositorioVenta;
+    private RepositorioInventario repositorioInventario;
+
+    @Autowired
+    private ImagenProductoServicio imagenProductoServicio;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     @Transactional(readOnly = true)
     public List<UsuarioAdminDto> listarUsuarios() {
@@ -532,17 +540,73 @@ public class AdminServicio {
 
     private void borrarCuenta(Usuario usuario) {
 
-        sesionUnica.cerrarSesionesDe(usuario.getIdUsuario());
+        Integer id = usuario.getIdUsuario();
 
-        // Las ventas se borran explícitamente: así una cuenta con ventas no
-        // bloquea la eliminación y se va "con todo y ventas", como pidió el
-        // administrador. La base borra el detalle, los fiados y las
-        // devoluciones en cascada.
-        repositorioVenta.eliminarDeCuenta(usuario.getIdUsuario());
+        sesionUnica.cerrarSesionesDe(id);
+
+        // Las fotografías se borran del disco cuando la transacción confirma.
+        imagenProductoServicio.eliminarVariasCuandoSeConfirme(
+                repositorioInventario.findImagenesDeCuenta(id));
+
+        eliminarDependencias(id);
 
         repositorioUsuario.delete(usuario);
         repositorioUsuario.flush();
+    }
 
+    /**
+     * Borra explícitamente las filas que referencian la cuenta.
+     *
+     * <p>No se puede confiar en el borrado en cascada: las bases migradas con
+     * los scripts 09 (caja y fiados) y 11 (cierre de caja) dejaron esas
+     * claves foráneas en {@code ON DELETE RESTRICT}. Al eliminar primero las
+     * filas hijas, la cuenta se puede borrar igual en cualquier versión del
+     * esquema.</p>
+     *
+     * <p>El orden importa: primero lo que referencia ventas y usuarios,
+     * después las ventas, el inventario y por último la cuenta.</p>
+     */
+    private void eliminarDependencias(Integer id) {
+
+        ejecutar("DELETE FROM devoluciones WHERE id_usuario = :id "
+                + "OR id_empleado = :id OR id_vendedor = :id", id);
+
+        ejecutar("DELETE FROM fiados WHERE id_usuario = :id "
+                + "OR id_empleado = :id OR id_vendedor = :id", id);
+
+        ejecutar("DELETE FROM caja_movimientos WHERE id_usuario = :id "
+                + "OR id_empleado = :id", id);
+
+        ejecutar("DELETE FROM caja_sesiones WHERE id_usuario = :id "
+                + "OR id_empleado = :id", id);
+
+        ejecutar("DELETE FROM venta_detalle WHERE id_venta IN ("
+                + "SELECT id_venta FROM ventas WHERE id_usuario = :id "
+                + "OR id_empleado = :id OR id_vendedor = :id)", id);
+
+        ejecutar("DELETE FROM ventas WHERE id_usuario = :id "
+                + "OR id_empleado = :id OR id_vendedor = :id", id);
+
+        ejecutar("DELETE FROM movimientos_inventario WHERE id_usuario = :id "
+                + "OR id_empleado = :id", id);
+
+        // Para un local, sus productos son los que tienen id_empleado = id.
+        // Para una empresa, los que tienen id_usuario = id.
+        ejecutar("DELETE FROM inventario WHERE id_usuario = :id "
+                + "OR id_empleado = :id", id);
+
+        // Licencias antes que pagos: licencias_local.id_pago apunta a ellos.
+        ejecutar("DELETE FROM licencias_local WHERE id_empresa = :id", id);
+        ejecutar("DELETE FROM pagos_suscripcion WHERE id_empresa = :id", id);
+
+        ejecutar("DELETE FROM aceptaciones_legales WHERE id_usuario = :id", id);
+        ejecutar("DELETE FROM recuperacion_contrasena WHERE id_usuario = :id", id);
+    }
+
+    private void ejecutar(String sql, Integer id) {
+        entityManager.createNativeQuery(sql)
+                .setParameter("id", id)
+                .executeUpdate();
     }
 
     /**

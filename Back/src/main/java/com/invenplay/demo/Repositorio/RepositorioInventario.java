@@ -65,4 +65,18 @@ public interface RepositorioInventario extends JpaRepository<Inventario, Integer
             + "LEFT JOIN FETCH i.empleado "
             + "WHERE i.idProducto = :idProducto")
     Optional<Inventario> findConRelaciones(@Param("idProducto") Integer idProducto);
+
+    // Fotografías de los productos de una cuenta (empresa o local), para
+    // borrar los archivos cuando se elimina la cuenta.
+    @Query("SELECT i.imagenRuta FROM Inventario i "
+            + "JOIN i.usuario u "
+            + "LEFT JOIN i.empleado e "
+            + "WHERE i.imagenRuta IS NOT NULL "
+            + "AND (u.idUsuario = :idCuenta OR e.idUsuario = :idCuenta)")
+    List<String> findImagenesDeCuenta(@Param("idCuenta") Integer idCuenta);
+
+    // De una lista de archivos, los que todavía usa algún producto.
+    @Query("SELECT DISTINCT i.imagenRuta FROM Inventario i "
+            + "WHERE i.imagenRuta IN :claves")
+    List<String> findImagenesEnUso(@Param("claves") java.util.Collection<String> claves);
 }

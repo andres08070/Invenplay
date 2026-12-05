@@ -4,6 +4,8 @@ import com.invenplay.demo.BD.UsuarioAdminDto;
 import com.invenplay.demo.BD.UsuarioAdminRequest;
 import com.invenplay.demo.Servicio.AdminServicio;
 import com.invenplay.demo.config.SesionActual;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -31,6 +33,8 @@ import java.util.NoSuchElementException;
 @RestController
 @RequestMapping("/api/admin")
 public class Controlador_Admin {
+
+    private static final Logger log = LoggerFactory.getLogger(Controlador_Admin.class);
 
     @Autowired
     private AdminServicio adminServicio;
@@ -228,6 +232,12 @@ public class Controlador_Admin {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<?> manejarIntegridad(DataIntegrityViolationException error) {
+
+        // La causa real queda en el log: el mensaje al panel es genérico para
+        // no exponer nombres de tablas ni detalles del esquema.
+        log.warn("No se pudo completar la operación por integridad de datos: {}",
+                error.getMostSpecificCause().getMessage());
+
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
                 "success", false,
                 "message", "La cuenta tiene datos asociados (locales, vendedores o ventas). "

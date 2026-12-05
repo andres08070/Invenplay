@@ -241,7 +241,9 @@ Para limpiar cuentas de prueba o duplicadas hay una segunda acción, **Eliminar 
 - No deja borrar la cuenta de administrador ni la propia.
 - Borra la cuenta **con todo y sus ventas**: las ventas se eliminan explícitamente antes de la fila del usuario, así que una cuenta con una o muchas ventas ya no bloquea la operación.
 - Una empresa se lleva sus locales y sus vendedores, incluso si algún vendedor quedó suelto sin local; no hay que vaciar la jerarquía a mano.
-- Inventario, caja, créditos, devoluciones, licencias y pagos también se borran. No se puede deshacer.
+- Caja, créditos, devoluciones, venta_detalle, movimientos de inventario, licencias, pagos, aceptaciones y recuperaciones se borran explícitamente, **sin depender de que las claves foráneas estén en cascada**. Esto es necesario porque las migraciones 09 y 11 dejan caja y fiados con `ON DELETE RESTRICT`; con esa regla el borrado fallaba con "la cuenta tiene datos asociados".
+- Las **fotografías** de los productos se eliminan del disco cuando la transacción confirma.
+- No se puede deshacer.
 
 ## Panel Empresa
 

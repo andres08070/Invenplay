@@ -138,4 +138,53 @@ public class ImagenProductoServicio {
             tarea.run();
         }
     }
+
+    /**
+     * Igual que {@link #eliminarCuandoSeConfirme(String)} pero para muchos
+     * archivos a la vez (por ejemplo, al eliminar una empresa con cientos de
+     * productos). Se registra una sola sincronización y se comprueba el uso
+     * con una única consulta.
+     */
+    public void eliminarVariasCuandoSeConfirme(java.util.List<String> claves) {
+
+        if (claves == null || claves.isEmpty()) {
+            return;
+        }
+
+        java.util.List<String> archivos = claves.stream()
+                .filter(clave -> clave != null && !clave.isBlank())
+                .distinct()
+                .toList();
+
+        if (archivos.isEmpty()) {
+            return;
+        }
+
+        Runnable tarea = () -> {
+            try {
+                java.util.Set<String> enUso = new java.util.HashSet<>(
+                        repositorioInventario.findImagenesEnUso(archivos));
+
+                archivos.stream()
+                        .filter(clave -> !enUso.contains(clave))
+                        .forEach(almacen::eliminar);
+
+            } catch (RuntimeException e) {
+                log.warn("No se pudieron borrar las fotografías de la cuenta: {}",
+                        e.getMessage());
+            }
+        };
+
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            tarea.run();
+                        }
+                    });
+        } else {
+            tarea.run();
+        }
+    }
 }
