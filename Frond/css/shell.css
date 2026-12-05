@@ -324,7 +324,7 @@
 }
 
 /* Tablas de empresa como tarjetas en pantallas pequeñas */
-@media (max-width: 700px) {
+@media (max-width: 900px) {
     .table-wrapper {
         overflow: visible;
     }
@@ -418,6 +418,350 @@
 @supports (overflow: clip) {
     body {
         overflow-x: clip;
+    }
+}
+
+/* ------------------------------------------------------------
+   4. CABECERA Y BURBUJA DE USUARIO
+   ------------------------------------------------------------
+   La burbuja se deformaba en celular: el avatar se encogía y el
+   texto se salía del borde redondeado. Aquí el avatar conserva su
+   tamaño, el texto se recorta con puntos suspensivos y la burbuja
+   nunca supera el ancho de la pantalla.
+   ------------------------------------------------------------ */
+.header,
+.header-left,
+.header-right {
+    min-width: 0;
+}
+
+.header-left h1,
+.header-left p {
+    overflow-wrap: anywhere;
+}
+
+.header-right {
+    flex-wrap: wrap;
+    max-width: 100%;
+    margin-left: auto;
+}
+
+.subscription-info,
+.subscription-chip {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.subscription-info .subscription-label,
+.subscription-info .subscription-time,
+.subscription-chip span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.user-profile {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.user-avatar {
+    flex: 0 0 auto;
+}
+
+.user-info {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.user-info .name,
+.user-info .role,
+.user-info .company {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* El atributo hidden debe seguir mandando sobre el display:block. */
+.user-info [hidden] {
+    display: none !important;
+}
+
+@media (max-width: 900px) {
+    .header {
+        align-items: flex-start;
+    }
+
+    .header-left {
+        flex: 1 1 100%;
+    }
+
+    .header-right {
+        flex: 1 1 100%;
+        width: 100%;
+        justify-content: flex-start;
+        gap: 10px;
+    }
+
+    .user-profile {
+        margin-left: auto;
+    }
+}
+
+@media (max-width: 600px) {
+    .header {
+        gap: 10px;
+        margin-bottom: 20px;
+    }
+
+    .header-right {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+    }
+
+    .subscription-info,
+    .subscription-chip {
+        align-self: flex-start;
+    }
+
+    /* Burbuja de ancho completo: mantiene la forma de píldora sin
+       estirarse en vertical ni recortar el nombre. */
+    .user-profile {
+        width: 100%;
+        margin-left: 0;
+        padding: 7px 16px 7px 8px;
+        border-radius: 999px;
+        gap: 11px;
+    }
+
+    .user-avatar {
+        width: 40px;
+        height: 40px;
+        flex-basis: 40px;
+        font-size: 14px;
+    }
+
+    .user-info .name {
+        font-size: 13px;
+    }
+
+    .user-info .role,
+    .user-info .company {
+        font-size: 10.5px;
+        line-height: 1.3;
+    }
+}
+
+/* ------------------------------------------------------------
+   5. CONTENEDORES FLEXIBLES
+   ------------------------------------------------------------
+   Un elemento de grid o flex se niega a bajar de su ancho mínimo
+   por defecto (min-width:auto). Eso hacía que una tabla ancha
+   empujara el panel completo y recortara la página en el celular.
+   ------------------------------------------------------------ */
+.main-content,
+.main-content > *,
+.inventario-layout,
+.inventario-layout > *,
+.ventas-layout,
+.ventas-layout > *,
+.caja-layout,
+.caja-layout > *,
+.reportes-grid,
+.reportes-grid > *,
+.stats-grid > *,
+.cards-grid > *,
+.panel,
+.chart-panel {
+    min-width: 0;
+}
+
+.main-content {
+    max-width: 100%;
+}
+
+.panel,
+.chart-panel,
+.table-wrap {
+    max-width: 100%;
+}
+
+.table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+}
+
+/* ------------------------------------------------------------
+   6. TABLAS DENSAS COMO TARJETAS EN CELULAR
+   ------------------------------------------------------------
+   Las tablas .inventory-table (inventario, caja, cierres y
+   créditos) tienen 5 a 10 columnas; en un teléfono no caben.
+   shell.js copia el encabezado a cada celda (data-label) y aquí
+   se pintan como tarjetas legibles.
+   ------------------------------------------------------------ */
+@media (max-width: 700px) {
+    table.inventory-table:not(.cart-table):not(.sales-table) {
+        display: block;
+        width: 100%;
+        min-width: 0;
+    }
+
+    table.inventory-table:not(.cart-table):not(.sales-table) thead {
+        display: none;
+    }
+
+    table.inventory-table:not(.cart-table):not(.sales-table) tbody {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    table.inventory-table:not(.cart-table):not(.sales-table) tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px 14px;
+        padding: 12px 14px;
+        border: 1px solid var(--color-border-soft);
+        border-radius: 14px;
+        background: var(--color-surface-soft);
+    }
+
+    table.inventory-table:not(.cart-table):not(.sales-table) tbody tr:hover {
+        background: var(--color-surface-soft);
+    }
+
+    table.inventory-table:not(.cart-table):not(.sales-table) td {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        font-size: 12.5px;
+        overflow-wrap: anywhere;
+    }
+
+    table.inventory-table:not(.cart-table):not(.sales-table) td::before {
+        content: attr(data-label);
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--color-text-light);
+    }
+
+    table.inventory-table:not(.cart-table):not(.sales-table) td[data-label=""]::before,
+    table.inventory-table:not(.cart-table):not(.sales-table) td:not([data-label])::before {
+        display: none;
+    }
+
+    table.inventory-table:not(.cart-table):not(.sales-table) td:first-child {
+        grid-column: 1 / -1;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--color-purple);
+    }
+
+    table.inventory-table:not(.cart-table):not(.sales-table) td:last-child {
+        grid-column: 1 / -1;
+    }
+
+    table.inventory-table:not(.cart-table):not(.sales-table) td[colspan],
+    table.inventory-table:not(.cart-table):not(.sales-table) .empty-row {
+        grid-column: 1 / -1;
+        align-items: center;
+        text-align: center;
+    }
+
+    table.inventory-table:not(.cart-table):not(.sales-table) .table-actions {
+        width: 100%;
+        justify-content: flex-start;
+    }
+
+    table.inventory-table:not(.cart-table):not(.sales-table) .table-actions .btn {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+
+    table.inventory-table:not(.cart-table):not(.sales-table) .producto-con-miniatura {
+        align-items: center;
+    }
+
+    table.inventory-table:not(.cart-table):not(.sales-table) .low-stock {
+        background: transparent;
+        padding: 2px 8px;
+        border-radius: 8px;
+    }
+}
+
+/* Modales cómodos en pantallas muy pequeñas */
+@media (max-width: 480px) {
+    .modal {
+        max-height: 92dvh;
+    }
+
+    .modal-header {
+        padding: 18px;
+    }
+
+    .modal-body {
+        padding: 18px;
+    }
+
+    .modal-header h2 {
+        font-size: 17px;
+    }
+
+    .form-actions {
+        flex-wrap: wrap;
+    }
+
+    .form-actions .btn {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+}
+
+/* En pantallas anchas pero táctiles el menú también se recoge:
+   dejar 260 px fijos quitaba demasiado espacio al panel. */
+@media (min-width: 901px) and (hover: none) {
+    :root {
+        --sidebar-width: 84px;
+    }
+
+    .sidebar {
+        width: 84px;
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+
+    .sidebar-logo {
+        justify-content: center;
+    }
+
+    .sidebar-logo-text,
+    .sidebar-legal {
+        display: none;
+    }
+
+    .sidebar-menu a,
+    .sidebar-footer a {
+        justify-content: center;
+        gap: 0;
+        padding-left: 0;
+        padding-right: 0;
+        font-size: 0;
+    }
+
+    .main-content {
+        margin-left: 84px;
     }
 }
 

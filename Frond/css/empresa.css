@@ -1476,6 +1476,8 @@ body {
     font-family: monospace;
     font-size: 12px;
     color: var(--color-text-light);
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .data-table .empty-row td {
@@ -2718,11 +2720,12 @@ html[data-theme="menta"] {
     }
 
     .planes-grid {
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 12px;
     }
 
     .plan-card {
+        min-width: 0;
         padding: 16px 14px;
     }
 }
@@ -2742,7 +2745,7 @@ html[data-theme="menta"] .plan-etiqueta {
 }
 
 /* -------------------------------------------------------------
-   Fotografías de producto en el inventario del local
+   FotografÃ­as de producto en el inventario del local
    ------------------------------------------------------------- */
 .producto-con-miniatura {
     display: flex;

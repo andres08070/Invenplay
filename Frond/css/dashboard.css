@@ -1583,7 +1583,7 @@ body {
     }
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1200px) {
     .ventas-layout {
         grid-template-columns: 1fr;
     }
@@ -2168,7 +2168,7 @@ body {
     opacity: 0.35;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1200px) {
     .caja-layout {
         grid-template-columns: 1fr;
     }
@@ -3832,5 +3832,20 @@ html[data-theme="menta"] {
 
     .selector-acciones {
         grid-template-columns: 1fr;
+    }
+}
+
+/* En pantallas muy angostas el botón del welcome no debe partir
+   el texto en dos líneas. */
+@media (max-width: 380px) {
+    .welcome-card {
+        padding: 24px 18px;
+    }
+
+    .welcome-btn {
+        gap: 6px;
+        padding: 11px 16px;
+        font-size: 13px;
+        white-space: nowrap;
     }
 }

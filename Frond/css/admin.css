@@ -801,7 +801,6 @@
     }
 }
 
-
 /* ============================================================
    Enlaces legales del panel
    ============================================================ */
@@ -1474,4 +1473,86 @@ html[data-theme="claro"] .plan-admin-etiqueta,
 html[data-theme="grafito"] .plan-admin-etiqueta,
 html[data-theme="menta"] .plan-admin-etiqueta {
     color: #ffffff;
+}
+
+/* Pagos y planes como tarjetas en el celular: son tablas de 7
+   columnas y en horizontal quedaban recortadas. */
+@media (max-width: 760px) {
+    .planes-table-wrapper {
+        overflow: visible;
+        border: 0;
+        border-radius: 0;
+    }
+
+    .planes-table {
+        display: block;
+        min-width: 0;
+    }
+
+    .planes-table thead {
+        display: none;
+    }
+
+    .planes-table tbody {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .planes-table tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px 12px;
+        padding: 12px 14px;
+        border: 1px solid var(--color-border-soft);
+        border-radius: 14px;
+        background: var(--color-surface-soft);
+    }
+
+    .planes-table tbody tr:hover {
+        background: var(--color-surface-soft);
+    }
+
+    .planes-table td {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        font-size: 12px;
+        overflow-wrap: anywhere;
+    }
+
+    .planes-table td::before {
+        content: attr(data-label);
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--color-text-light);
+    }
+
+    .planes-table td:first-child {
+        grid-column: 1 / -1;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--color-purple);
+    }
+
+    .planes-table td:last-child {
+        grid-column: 1 / -1;
+    }
+
+    .planes-table td[colspan],
+    .planes-table .empty-row {
+        grid-column: 1 / -1;
+        align-items: center;
+        text-align: center;
+    }
+
+    .planes-table td .btn {
+        width: 100%;
+        justify-content: center;
+    }
 }

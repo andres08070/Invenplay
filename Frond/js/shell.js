@@ -180,9 +180,13 @@
 
     /* --------------------------------------------------------
        Tablas: etiquetas para la vista de tarjetas
+       --------------------------------------------------------
+       Se aplica a todas las tablas con encabezado, no solo a
+       .data-table: inventario, caja, cierres y créditos también
+       se muestran como tarjetas en el celular.
        -------------------------------------------------------- */
     function prepararTablas() {
-        var tablas = document.querySelectorAll('table.data-table');
+        var tablas = document.querySelectorAll('table');
 
         if (!tablas.length) {
             return;

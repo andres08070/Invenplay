@@ -38,14 +38,14 @@
             width: clamp(320px, 40vw, 420px);
             height: clamp(320px, 40vw, 420px);
             top: -160px;
-            right: -120px;
+            right: 0;
         }
 
         body::after {
             width: clamp(280px, 35vw, 360px);
             height: clamp(280px, 35vw, 360px);
             bottom: -130px;
-            left: -90px;
+            left: 0;
         }
 
         .login-container {
