@@ -1,8 +1,9 @@
 """Servidor de desarrollo con las mismas rutas limpias de producción.
 
-En el sitio real, /empresa, /dashboard, /administracion, /registro y
-/recuperar las resuelve Spring. Un servidor estático normal no las conoce y
-devuelve 404, que es lo que rompía el registro al redirigir a /empresa.
+En el sitio real, /inicio, /empresa, /dashboard, /administracion, /registro,
+/recuperar y las páginas legales las resuelve Spring. Un servidor estático
+normal no las conoce y devuelve 404, que es lo que rompía el registro al
+redirigir a /empresa.
 
 Uso:
     python dev-server.py <carpeta-frond> [puerto]
@@ -14,11 +15,16 @@ import sys
 
 RUTAS = {
     "/": "/Index.html",
+    "/inicio": "/Inicio.html",
     "/empresa": "/Dashboar-empresa.html",
     "/dashboard": "/Dashboar-inicio.html",
     "/administracion": "/Dashboard-admin.html",
     "/registro": "/Registro.html",
     "/recuperar": "/Recuperar.html",
+    "/contacto": "/Contacto.html",
+    "/terminos": "/Terminos.html",
+    "/privacidad": "/Privacidad.html",
+    "/cookies": "/Cookies.html",
 }
 
 RAIZ = sys.argv[1] if len(sys.argv) > 1 else "."

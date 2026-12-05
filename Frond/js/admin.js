@@ -220,6 +220,11 @@ function claseRol(rol) {
     }
 }
 
+/** En la interfaz el rol Empleado se llama Local; el valor interno no cambia. */
+function nombreRolVisible(rol) {
+    return rol === 'Empleado' ? 'Local' : (rol || 'Sin rol');
+}
+
 // Empleado y vendedor son cuentas de local: se asocian a una empresa y
 // heredan de ella el NIT y la suscripción.
 function esRolLocal(rol) {
@@ -262,7 +267,7 @@ function pintarPerfil() {
     const nombre = getDisplayName(nombreActual, emailActual);
 
     document.getElementById('userName').textContent = nombre;
-    document.getElementById('userRole').textContent = rolActual;
+    document.getElementById('userRole').textContent = nombreRolVisible(rolActual);
     document.getElementById('userAvatar').textContent = iniciales(nombre, emailActual);
     configUserName.textContent = nombre;
     configUserEmail.textContent = emailActual;
@@ -337,7 +342,7 @@ function pintarSelects() {
         const filtroRol = roleFilter.value;
         roleFilter.innerHTML = '';
         roleFilter.appendChild(new Option('Todos los roles', ''));
-        roles.forEach(rol => roleFilter.appendChild(new Option(rol, rol)));
+        roles.forEach(rol => roleFilter.appendChild(new Option(nombreRolVisible(rol), rol)));
         roleFilter.value = roles.includes(filtroRol) ? filtroRol : '';
 
         // La cuenta de administrador está protegida: no se crean ni se
@@ -346,7 +351,7 @@ function pintarSelects() {
         const valorRol = userRol.value;
 
         userRol.innerHTML = '';
-        rolesDisponibles.forEach(rol => userRol.appendChild(new Option(rol, rol)));
+        rolesDisponibles.forEach(rol => userRol.appendChild(new Option(nombreRolVisible(rol), rol)));
         userRol.value = rolesDisponibles.includes(valorRol)
             ? valorRol
             : (rolesDisponibles.includes('Empresa') ? 'Empresa' : rolesDisponibles[0]);
@@ -543,7 +548,7 @@ function crearFilaUsuario(usuario) {
     if (usuario.empleadoNombre) {
         const empleado = document.createElement('div');
         empleado.className = 'ucompany';
-        empleado.textContent = `Empleado: ${usuario.empleadoNombre}`;
+        empleado.textContent = `Local: ${usuario.empleadoNombre}`;
         info.appendChild(empleado);
     }
 
@@ -572,7 +577,7 @@ function crearFilaUsuario(usuario) {
     const rolBadge = document.createElement('span');
     rolBadge.className = `role-badge ${claseRol(usuario.rol)}`;
     rolBadge.innerHTML = iconoRol(usuario.rol);
-    rolBadge.appendChild(document.createTextNode(usuario.rol || 'Sin rol'));
+    rolBadge.appendChild(document.createTextNode(nombreRolVisible(usuario.rol)));
     celdaRol.appendChild(rolBadge);
     fila.appendChild(celdaRol);
 
@@ -768,7 +773,7 @@ function actualizarCamposRol() {
         userNombreLabel.textContent = esVendedor
             ? 'Nombre del vendedor *'
             : esLocal
-                ? 'Nombre del empleado *'
+                ? 'Nombre del local *'
                 : 'Nombre / empresa *';
     }
 
@@ -822,7 +827,7 @@ function pintarEmpresas(valorSeleccionado = '') {
         }
         if (Number(empresa.empleados) > 0) {
             etiqueta.push(`${empresa.empleados} `
-                + (Number(empresa.empleados) === 1 ? 'empleado' : 'empleados'));
+                + (Number(empresa.empleados) === 1 ? 'local' : 'locales'));
         }
         if (empresa.estado && empresa.estado !== 'Activo') {
             etiqueta.push(empresa.estado.toLowerCase());
@@ -864,12 +869,12 @@ function pintarEmpleadosDeEmpresa(valorSeleccionado = '') {
 
     if (!empleados.length) {
         userEmpleado.appendChild(
-            new Option('Esa empresa no tiene empleados. Crea uno primero.', '')
+            new Option('Esa empresa no tiene locales. Crea uno primero.', '')
         );
         return;
     }
 
-    userEmpleado.appendChild(new Option('Selecciona un empleado', ''));
+    userEmpleado.appendChild(new Option('Selecciona un local', ''));
 
     empleados.forEach(empleado => {
         const etiqueta = empleado.nombreEmpresa || empleado.correo;
@@ -984,7 +989,7 @@ async function guardarUsuario(evento) {    evento.preventDefault();
     }
 
     if (esVendedor && !idEmpleado) {
-        mostrarMensajeUsuario('Selecciona el empleado del que depende el vendedor.');
+        mostrarMensajeUsuario('Selecciona el local del que depende el vendedor.');
         return;
     }
 
@@ -1060,8 +1065,8 @@ async function guardarUsuario(evento) {    evento.preventDefault();
 
             mostrarToast(
                 destino
-                    ? `${rol} creado y asociado a ${destino}`
-                    : (datos.message || `${rol} creado correctamente`),
+                    ? `${nombreRolVisible(rol)} creado y asociado a ${destino}`
+                    : (datos.message || `${nombreRolVisible(rol)} creado correctamente`),
                 'success'
             );
         } else {

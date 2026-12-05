@@ -63,7 +63,7 @@ public class FiadoServicio {
         }
 
         String nombre = exigir(solicitud.getDeudorNombre(),
-                "Escribe el nombre de quien pide el fiado", 120);
+                "Escribe el nombre de quien pide el crédito", 120);
 
         Fiado fiado = new Fiado();
         fiado.setUsuario(venta.getUsuario());
@@ -103,20 +103,20 @@ public class FiadoServicio {
 
         Fiado fiado = repositorioFiado.findConRelaciones(idFiado)
                 .orElseThrow(() -> new IllegalArgumentException(
-                        "El fiado no existe"));
+                        "El crédito no existe"));
 
         if (!fiado.getUsuario().getIdUsuario().equals(idEmpresa)) {
-            throw new IllegalArgumentException("El fiado no pertenece a tu empresa");
+            throw new IllegalArgumentException("El crédito no pertenece a tu empresa");
         }
 
         if (idLocalPermitido != null
                 && !fiado.getEmpleado().getIdUsuario().equals(idLocalPermitido)) {
             throw new IllegalArgumentException(
-                    "El fiado no pertenece a tu local");
+                    "El crédito no pertenece a tu local");
         }
 
         if (!ESTADO_PENDIENTE.equalsIgnoreCase(fiado.getEstado())) {
-            throw new IllegalArgumentException("Ese fiado ya está pagado");
+            throw new IllegalArgumentException("Ese crédito ya está pagado");
         }
 
         String medio = medioPago == null ? "" : medioPago.trim().toUpperCase();
@@ -136,7 +136,7 @@ public class FiadoServicio {
         BigDecimal saldo = total.subtract(pagado).setScale(2);
 
         if (saldo.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("Ese fiado ya no tiene saldo");
+            throw new IllegalArgumentException("Ese crédito ya no tiene saldo");
         }
 
         BigDecimal pago = montoSolicitado != null

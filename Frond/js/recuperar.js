@@ -24,7 +24,7 @@
     // En producción la página la sirve el backend: se usa /recuperar.
     if (typeof ES_DESARROLLO === 'boolean' && !ES_DESARROLLO) {
         const volver = $('volverLink');
-        if (volver) volver.setAttribute('href', '/');
+        if (volver) volver.setAttribute('href', '/inicio');
     }
 
     function error(caja, texto) {

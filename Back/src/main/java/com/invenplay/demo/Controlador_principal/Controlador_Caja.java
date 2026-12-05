@@ -94,7 +94,7 @@ public class Controlador_Caja {
         if (!sesion.esEmpleado()) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
                     "success", false,
-                    "message", "Solo el empleado puede mover la caja de su local"));
+                    "message", "Solo el local puede mover su caja"));
         }
 
         try {
@@ -125,7 +125,7 @@ public class Controlador_Caja {
         if (!sesion.esEmpleado()) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
                     "success", false,
-                    "message", "Solo el empleado puede abrir su caja"));
+                    "message", "Solo el local puede abrir su caja"));
         }
 
         try {
@@ -155,7 +155,7 @@ public class Controlador_Caja {
         if (!sesion.esEmpleado()) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
                     "success", false,
-                    "message", "Solo el empleado puede cerrar su caja"));
+                    "message", "Solo el local puede cerrar su caja"));
         }
 
         try {

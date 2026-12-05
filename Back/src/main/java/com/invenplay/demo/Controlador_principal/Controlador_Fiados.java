@@ -94,7 +94,7 @@ public class Controlador_Fiados {
         if (!(sesion.esEmpresa() || sesion.esEmpleado())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
                     "success", false,
-                    "message", "Solo el local o la empresa pueden cobrar un fiado"));
+                    "message", "Solo el local o la empresa pueden cobrar un crédito"));
         }
 
         Integer idLocal = sesion.esEmpleado() ? sesion.idUsuario() : null;
@@ -109,7 +109,7 @@ public class Controlador_Fiados {
             respuesta.put("success", true);
             respuesta.put("message",
                     "PAGADO".equalsIgnoreCase(fiado.getEstado())
-                            ? "Fiado cobrado completamente"
+                            ? "Crédito cobrado completamente"
                             : "Abono registrado. Todavía queda saldo");
             respuesta.put("idFiado", fiado.getIdFiado());
             respuesta.put("estado", fiado.getEstado());
@@ -146,7 +146,7 @@ public class Controlador_Fiados {
             String filtro = estado == null || estado.isBlank()
                     ? "todos"
                     : estado.trim().toLowerCase();
-            String archivo = "reporte-fiados-"
+            String archivo = "reporte-creditos-"
                     + zonaNegocio.hoy() + "-" + filtro + ".pdf";
 
             HttpHeaders cabeceras = new HttpHeaders();
@@ -186,7 +186,7 @@ public class Controlador_Fiados {
             String filtro = estado == null || estado.isBlank()
                     ? "todos"
                     : estado.trim().toLowerCase();
-            String archivo = "reporte-fiados-"
+            String archivo = "reporte-creditos-"
                     + zonaNegocio.hoy() + "-" + filtro + ".xlsx";
 
             HttpHeaders cabeceras = new HttpHeaders();
@@ -225,12 +225,12 @@ public class Controlador_Fiados {
         }
 
         if (sesion.esVendedor()) {
-            // El vendedor solo ve los fiados que él registró.
+            // El vendedor solo ve los créditos que él registró.
             return new Alcance(null, sesion.idUsuario());
         }
 
         throw new org.springframework.security.access.AccessDeniedException(
-                "No puedes consultar los fiados");
+                "No puedes consultar los créditos");
     }
 
     private void validarLocal(Integer idEmpresa, Integer idEmpleado) {

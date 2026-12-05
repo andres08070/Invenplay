@@ -33,7 +33,7 @@ Antes de publicar o vender la aplicación:
 
   `DB_PASSWORD` no tiene valor por defecto en `application.properties`: si falta, la aplicación falla al arrancar en lugar de usar una credencial escrita en el repositorio. Opcionalmente puedes definir `DB_URL` y `DB_USERNAME`. Las pruebas usan la misma base: exporta `DB_PASSWORD` antes de `.\mvnw.cmd test`.
 
-- Frontend: abre `Frond/Index.html` con Live Server (`http://127.0.0.1:5500`). El backend también entrega las páginas en `http://localhost:8080`, pero en desarrollo los estilos y scripts se sirven con Live Server.
+- Frontend: abre `Frond/Index.html` con Live Server (`http://127.0.0.1:5500`). Es la **página informativa de inicio** (qué hace InvenPlay, cómo funciona, funcionalidades, roles y preguntas); el **inicio de sesión** es `Frond/Inicio.html`. El backend también entrega las páginas en `http://localhost:8080`, pero en desarrollo los estilos y scripts se sirven con Live Server. Si prefieres las rutas limpias (`/`, `/inicio`, `/registro`, `/dashboard`…) en local, ejecuta `python deploy/dev-server.py Frond 5500`.
 
 Los tres paneles comparten `Frond/css/shell.css` y `Frond/js/shell.js`. En escritorio el menú lateral queda como una barra de iconos de 84 px y se expande al pasar el cursor o al enfocar con el teclado; en móvil (≤900 px) funciona como panel deslizante con fondo oscuro, cierre con Escape o botón, bloqueo del scroll y foco atrapado. Si se agrega o cambia un enlace del menú, hay que replicarlo en `Dashboar-inicio.html`, `Dashboar-empresa.html` y `Dashboard-admin.html`.
 
@@ -45,14 +45,16 @@ Las páginas **no se publican como archivos sueltos**. El build de `Back/` copia
 
 | Ruta | Acceso |
 |---|---|
-| `/` | Público (login). Si ya hay sesión, redirige al panel |
+| `/` | Público. Página informativa de inicio (producto, cómo funciona, roles, preguntas) |
+| `/inicio` | Público (inicio de sesión). Si ya hay sesión, redirige al panel |
 | `/contacto`, `/terminos`, `/privacidad`, `/cookies` | Público |
 | `/registro` | Público (crea cuenta de empresa) |
+| `/recuperar` | Público (recuperación de contraseña) |
 | `/dashboard` | Sesión con rol `Empleado` o `Vendedor` |
 | `/empresa` | Sesión con rol `Empresa` |
 | `/administracion` | Sesión con rol `Administrador` |
 
-La comprobación la hace Spring Security **antes** de entregar el HTML. Un usuario sin sesión que abra `/dashboard` recibe una redirección al login; una cuenta con rol equivocado recibe una redirección a su propio panel. Ya no existe `invenplay.com/dashboard.html` ni `invenplay.com/Index.html`: Nginx bloquea cualquier `.html` y los nombres antiguos redirigen 301 a la ruta limpia. El resto de rutas desconocidas también se rechaza.
+La comprobación la hace Spring Security **antes** de entregar el HTML. Un usuario sin sesión que abra `/dashboard` recibe una redirección al login (`/inicio`); una cuenta con rol equivocado recibe una redirección a su propio panel. Ya no existe `invenplay.com/dashboard.html`, `invenplay.com/Index.html` ni `invenplay.com/Inicio.html`: Nginx bloquea cualquier `.html` y los nombres antiguos redirigen 301 a la ruta limpia. El resto de rutas desconocidas también se rechaza.
 
 Ventajas de este esquema:
 
@@ -60,6 +62,16 @@ Ventajas de este esquema:
 - Los archivos `.sql`, `.env`, respaldos o documentación no son accesibles desde el navegador.
 - Las URLs del navegador no exponen nombres internos de archivo.
 - La sesión se revalida también al cargar una página privada, no solo al llamar a la API.
+
+## Página de inicio informativa
+
+`Frond/Index.html` es la portada pública (`/`). Explica qué hace InvenPlay, cómo funciona, las funcionalidades por módulo, **los planes mensuales vigentes**, los roles (empresa, local, vendedor y administrador), las condiciones de la membresía y una sección de preguntas frecuentes. El acceso y el registro quedan como llamadas a la acción hacia `/inicio` y `/registro`.
+
+- Estilos en `Frond/css/home.css` y comportamiento en `Frond/js/home.js` (menú móvil, barra con sombra al desplazarse, planes desde `/api/planes` y cambio de enlaces `.html` a rutas limpias en producción).
+- La sección **Planes** se pinta con los planes activos que administra la plataforma (`GET /api/planes`, público). Un plan marcado “En promoción” aparece con borde degradado, costura interior y el distintivo correspondiente.
+- La vista previa del panel, los íconos y la gráfica son CSS y SVG en línea: no hay imágenes que mantener.
+- El revelado al hacer scroll lo aporta `Frond/js/motion.js` con `[data-reveal]`, y todo el movimiento se apaga con `prefers-reduced-motion`.
+- Si cambias un texto o una cifra de ejemplo (productos, ventas, caja), hazlo en `Index.html`; no hay datos reales en la portada.
 
 ## Empleados
 
@@ -137,19 +149,21 @@ El apartado **Cierres** (empleado y empresa) compara los cierres del periodo:
 - Tabla por cierre: fecha, local, apertura, cierre, esperado/contado/diferencia física y digital, y notas.
 - **Reporte PDF** comparativo (`GET /api/caja/{empresa}/cierres/pdf`), con filtros de 7/30/90 días y, para la empresa, por local.
 
-## Fiados
+## Créditos (fiados)
+
+En la interfaz los fiados se llaman **créditos**: el código, la API (`/api/fiados`) y la base de datos (`fiados`, columnas `deudor_*`) conservan el nombre técnico.
 
 En **Ventas** se puede elegir **Fiar**: la venta descuenta el inventario pero no entra a la caja. Se piden los datos de quien pide el fiado:
 
 - Nombre del deudor (obligatorio), documento, teléfono, nota y fecha límite de pago.
 - La venta queda en estado `PENDIENTE` y se crea una deuda en `fiados`.
 - El **empleado** ve los fiados de su local (incluidos los de sus vendedores); el **vendedor** solo los que él registró.
-- La **empresa** tiene su propio apartado de **Fiados** con búsqueda, filtros por local/estado y orden, y puede **cobrar** la deuda desde el botón de cada fila.
+- La **empresa** tiene su propio apartado de **Créditos** con búsqueda, filtros por local/estado y orden, y puede **cobrar** la deuda desde el botón de cada fila.
 - El cobro abre una ventana donde se elige **por dónde paga** (físico o digital) y **cuánto paga**. Se puede cobrar todo o un **abono parcial**; el fiado muestra el abonado y el saldo pendiente.
 - Al completar el saldo, el fiado pasa a `PAGADO`, la venta a `PAGADA` y cada abono entra a la caja del local en el medio elegido.
 - La empresa puede descargar un **reporte PDF de fiados** (`GET /api/fiados/{empresa}/pdf`) filtrado por local y estado. El empleado también puede generarlo desde su panel.
 
-El rol `Vendedor` no puede cobrar fiados: solo vender y consultar los suyos.
+El rol `Vendedor` no puede cobrar créditos: solo vender y consultar los suyos.
 
 ## Recibo de venta
 
@@ -172,11 +186,13 @@ El recibo se arma en el navegador con los datos de la venta y de la sesión; no 
 
 Al cambiar entre 7, 30 y 90 días el reporte se actualiza con una transición corta en lugar de repintar todo de golpe. Así se evita el “pantallazo” que mostraba el cambio de cifras y gráficas frente al cliente.
 
-Los reportes de **ventas**, **fiados** y **cierres de caja** se pueden descargar en **PDF** o **Excel (.xlsx)**; en los botones de cada reporte aparecen las dos opciones. El PDF de fiados es horizontal y ajusta el texto de cada celda para mostrar completos el deudor, documento, teléfono, local, vendedor, montos, abonos, saldo y nota. En Excel, la primera hoja lleva el detalle completo con título y metadatos separados, y el resumen va en una hoja aparte.
+Los reportes de **ventas**, **créditos** y **cierres de caja** se pueden descargar en **PDF** o **Excel (.xlsx)**; en los botones de cada reporte aparecen las dos opciones. El PDF de créditos es horizontal y ajusta el texto de cada celda para mostrar completos el cliente, documento, teléfono, local, vendedor, montos, abonos, saldo y nota. En Excel, la primera hoja lleva el detalle completo con título y metadatos separados, y el resumen va en una hoja aparte.
 
 En **Reportes** también hay un bloque de **Reporte diario**: se elige una fecha y se descarga el detalle de ese día en **PDF** o **Excel**. Incluye ventas, ingresos, ganancia, ticket promedio, unidades, productos y categorías del día.
 
 ## Inicio de sesión
+
+La página es `Frond/Inicio.html` y se publica en `/inicio`. Enlaza de vuelta a la portada informativa (`/`), a `Terminos.html` y a `Registro.html`.
 
 El login solo pide **correo y contraseña**. El rol y el panel de destino se toman de la base de datos; ya no hay que elegir el rol en el formulario.
 
@@ -217,8 +233,9 @@ La acción de la papelera en **Administración → Usuarios** ya **no borra**: i
 Para limpiar cuentas de prueba o duplicadas hay una segunda acción, **Eliminar definitivamente** (icono de papelera), que sí borra la fila de la base y pide **dos confirmaciones**.
 
 - No deja borrar la cuenta de administrador ni la propia.
-- Una empresa con locales, o un local con vendedores, debe limpiarse primero desde abajo (vendedores → locales → empresa); si no, responde `409` con el motivo.
-- Lo que cuelga de la cuenta se va en cascada (ventas, inventario, caja, fiados, pagos). No se puede deshacer.
+- Borra la cuenta **con todo y sus ventas**: las ventas se eliminan explícitamente antes de la fila del usuario, así que una cuenta con una o muchas ventas ya no bloquea la operación.
+- Una empresa se lleva sus locales y sus vendedores, incluso si algún vendedor quedó suelto sin local; no hay que vaciar la jerarquía a mano.
+- Inventario, caja, créditos, devoluciones, licencias y pagos también se borran. No se puede deshacer.
 
 ## Panel Empresa
 
@@ -228,7 +245,7 @@ Es un panel **solo de consulta**: la empresa no vende, no registra productos y n
 
 - **Dashboard**: número de locales, productos y stock bajo en total, ventas de los últimos 30 días, **ganancia neta** y una **gráfica de ventas por local** para ver cuál vendió más. La cabecera muestra el **tiempo restante de la suscripción**.
 - **Resumen por local**: una fila por local con productos, stock, stock bajo, **caja física**, **caja digital**, ventas de 30 días y **ganancia de 30 días**; el botón **Ver inventario** abre el inventario de ese local.
-- **Fiados**: deudas de todos los locales, con filtros por local y estado, cobro en físico/digital y **reporte PDF** aparte.
+- **Créditos**: deudas de todos los locales, con filtros por local y estado, cobro en físico/digital y **reporte PDF** aparte.
 - **Locales**: tarjetas por empleado con su inventario y sus ventas; el inventario de cada local se consulta en un modal con búsqueda.
 - **Ventas**: todas las ventas de los locales (o de uno concreto), con filtros de 7/30/90 días y por local, total vendido, **ganancia neta**, cantidad de ventas, ticket promedio y la ganancia de cada venta. Endpoint `GET /api/empresa/ventas`. Si la venta la hizo un vendedor, la fila muestra el local y “Vendió: …”.
 - **Configuración**: nombre y correo (se guardan en `/api/auth/perfil`), cambio de contraseña, estado de la suscripción y **temas de color**: clásico, océano, bosque, atardecer, lavanda y los temas planos **Claro**, **Grafito** y **Menta** (sin degradados).
@@ -344,6 +361,13 @@ Reglas:
 
 Los precios se editan en **Administración → Planes y pagos** (`/api/admin/planes`), sin volver a compilar. El campo "IVA incluido (%)" es informativo: el precio del plan **ya incluye** ese IVA; no se suma al total. Los pagos ya hechos conservan sus días y su valor.
 
+Cada plan tiene además la casilla **“En promoción”**. Al activarla, la tarjeta se resalta con un borde degradado, una costura interior y el distintivo **“En promoción”** en la página de inicio, en la pestaña de suscripción de la empresa y en la lista de la administración. La marca se guarda en `planes_suscripcion.promocion` (ver `deploy/migraciones-produccion/19-planes-promocion.sql`).
+
+La página de inicio muestra los planes activos sin exigir sesión:
+
+- `GET /api/planes` es **público** y devuelve `{ success, planes }` con los planes activos (`idPlan`, `dias`, `precio`, `precioDia`, `ivaPorcentaje`, `descripcion`, `etiqueta`, `promocion`, `orden`). No expone empresas, pagos ni llaves de Wompi.
+- `Frond/js/home.js` pide ese endpoint al cargar la portada, pinta las tarjetas y, si la API no responde, deja un mensaje con enlace a WhatsApp en lugar de precios desactualizados.
+
 Configuración (variables de entorno; ver `deploy/invenplay.env.example`):
 
 | Variable | Para qué |
@@ -369,7 +393,7 @@ La pantalla de acceso dejó el degradado arcoíris animado y usa una sola luz de
 
 La administración tiene cuatro vistas (menú lateral): **Usuarios**, **Membresías**, **Pagos** y **Llaves Wompi**.
 
-- **Membresías**: tarjetas con los planes activos e inactivos, con "Nuevo plan" y atajos de 1 mes / 3 meses / 6 meses / 1 año. Mientras se escribe el precio muestra el valor por día y cuánto ahorra frente al plan mensual. IVA y orden quedan en "Opciones avanzadas" para no estorbar.
+- **Membresías**: tarjetas con los planes activos e inactivos, con "Nuevo plan" y atajos de 1 mes / 3 meses / 6 meses / 1 año. Mientras se escribe el precio muestra el valor por día y cuánto ahorra frente al plan mensual. IVA y orden quedan en "Opciones avanzadas" para no estorbar. El interruptor **“En promoción”** resalta la tarjeta con borde especial y el distintivo, y se guarda con el plan.
 - **Pagos**: filtros por estado, por empresa (nombre, correo, NIT o referencia) y por periodo (7/30/90 días, un año o todo), con resumen de lo cobrado y lo pendiente.
 - **Llaves Wompi**: ambiente, llave pública, secreto de integridad, secreto de eventos, llave privada, URL de retorno y vigencia del checkout.
 

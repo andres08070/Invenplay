@@ -156,7 +156,9 @@
 
         planes.forEach(plan => {
             const tarjeta = crearNodo('article',
-                'plan-admin' + (plan.activo ? '' : ' inactivo'));
+                'plan-admin'
+                + (plan.activo ? '' : ' inactivo')
+                + (plan.promocion ? ' es-promo' : ''));
 
             const cabecera = crearNodo('div', 'plan-admin-header');
             cabecera.appendChild(crearNodo('h3', 'plan-admin-titulo',
@@ -165,6 +167,11 @@
                 'plan-estado ' + (plan.activo ? 'activo' : 'inactivo'),
                 plan.activo ? 'Activo' : 'Inactivo'));
             tarjeta.appendChild(cabecera);
+
+            if (plan.promocion) {
+                tarjeta.appendChild(crearNodo('span', 'plan-promo-badge',
+                    'En promoción'));
+            }
 
             tarjeta.appendChild(crearNodo('div', 'plan-admin-precio',
                 dinero(plan.precio)));
@@ -208,8 +215,11 @@
         $('planDescripcion').value = plan ? (plan.descripcion || '') : '';
         $('planEtiqueta').value = plan ? (plan.etiqueta || '') : '';
         $('planActivo').checked = plan ? Boolean(plan.activo) : true;
+        $('planPromocion').checked = plan ? Boolean(plan.promocion) : false;
         $('planIva').value = plan ? Number(plan.ivaPorcentaje) : 0;
         $('planOrden').value = plan ? plan.orden : 0;
+
+        actualizarPreviewPromo();
 
         $('planFormTitle').textContent = plan ? 'Editar plan' : 'Nuevo plan';
         mensaje($('planMensaje'), '');
@@ -225,6 +235,16 @@
         const modal = $('planModal');
         if (modal) modal.classList.remove('show');
         mensaje($('planMensaje'), '');
+    }
+
+    /** Refleja el estado de la promoción en el distintivo de la vista previa. */
+    function actualizarPreviewPromo() {
+        const caja = $('planPromoBox');
+        const casilla = $('planPromocion');
+
+        if (caja && casilla) {
+            caja.classList.toggle('activo', casilla.checked);
+        }
     }
 
     function marcarPreset(dias) {
@@ -299,6 +319,7 @@
             ivaPorcentaje: iva,
             descripcion: $('planDescripcion').value.trim(),
             etiqueta: $('planEtiqueta').value.trim(),
+            promocion: $('planPromocion').checked,
             activo: $('planActivo').checked,
             orden: Number.isFinite(orden) ? Math.max(0, Math.trunc(orden)) : 0
         };
@@ -839,6 +860,8 @@
         $('cancelarPlanBtn').addEventListener('click', cerrarFormularioPlan);
 
         $('planForm').addEventListener('submit', guardarPlan);
+
+        $('planPromocion').addEventListener('change', actualizarPreviewPromo);
 
         ['planDias', 'planPrecio'].forEach(id => {
             $(id).addEventListener('input', actualizarResumenPlan);

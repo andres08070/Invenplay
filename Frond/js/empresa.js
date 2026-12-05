@@ -10,7 +10,7 @@
         dashboard: 'Dashboard',
         locales: 'Locales',
         ventas: 'Ventas',
-        fiados: 'Fiados',
+        fiados: 'Créditos',
         cierres: 'Cierres',
         suscripcion: 'Suscripción',
         config: 'Configuración'
@@ -553,6 +553,11 @@
         }
     }
 
+    /** En la interfaz el rol Empleado se llama Local. */
+    function nombreRolVisible(rol) {
+        return rol === 'Empleado' ? 'Local' : (rol || 'Sin rol');
+    }
+
     /* ---------------------------------------------------------
        4. Sesion
        --------------------------------------------------------- */
@@ -570,7 +575,7 @@
         const nombre = usuario.nombre || usuario.nombreEmpresa || 'Empresa';
 
         $('userName').textContent = nombre;
-        $('userRole').textContent = usuario.rol || 'Empresa';
+        $('userRole').textContent = nombreRolVisible(usuario.rol || 'Empresa');
         $('userAvatar').textContent = iniciales(nombre, usuario.email);
         $('welcomeTitle').textContent = '¡Bienvenido, ' + nombre + '!';
         $('welcomeSubtitle').textContent = usuario.nit
@@ -676,7 +681,7 @@
             const celda = document.createElement('td');
             celda.colSpan = 9;
             celda.className = 'empty-row';
-            celda.textContent = 'Aún no hay locales. El administrador debe crear empleados y asignarlos a tu empresa.';
+            celda.textContent = 'Aún no hay locales. El administrador debe crear locales y asignarlos a tu empresa.';
             fila.appendChild(celda);
             cuerpo.appendChild(fila);
             return;
@@ -740,7 +745,7 @@
             const vacio = document.createElement('p');
             vacio.className = 'empty-state';
             vacio.innerHTML = '<strong>Sin locales todavía</strong>'
-                + 'Crea empleados desde el panel del administrador para ver sus ventas.';
+                + 'Crea locales desde el panel del administrador para ver sus ventas.';
             contenedor.appendChild(vacio);
             return;
         }
@@ -1024,11 +1029,11 @@
             fiadosEmpresa = datos.fiados || [];
             pintarFiadosEmpresa();
         } catch (error) {
-            console.error('Error al cargar los fiados:', error);
+            console.error('Error al cargar los créditos:', error);
             $('fiadosBody').innerHTML =
-                '<tr><td colspan="9" class="empty-row">No se pudieron cargar los fiados.</td></tr>';
+                '<tr><td colspan="9" class="empty-row">No se pudieron cargar los créditos.</td></tr>';
             mostrarMensajeFiadoEmpresa(
-                error.message || 'No se pudieron cargar los fiados.', 'error');
+                error.message || 'No se pudieron cargar los créditos.', 'error');
         }
     }
 
@@ -1093,12 +1098,12 @@
             celda.colSpan = 9;
             celda.className = 'empty-row';
             celda.textContent = consulta
-                ? 'No hay fiados que coincidan con la búsqueda.'
+                ? 'No hay créditos que coincidan con la búsqueda.'
                 : (fiadosEstado === 'PAGADO'
-                    ? 'No hay fiados pagados todavía.'
+                    ? 'No hay créditos pagados todavía.'
                     : (fiadosEstado === 'PENDIENTE'
-                        ? 'No hay fiados pendientes. ¡Todo al día!'
-                        : 'Todavía no hay fiados registrados.'));
+                        ? 'No hay créditos pendientes. ¡Todo al día!'
+                        : 'Todavía no hay créditos registrados.'));
             fila.appendChild(celda);
             cuerpo.appendChild(fila);
         } else {
@@ -1298,7 +1303,7 @@
             pintarOpcionesFiadosLocal();
 
         } catch (error) {
-            console.error('Error al cobrar el fiado:', error);
+            console.error('Error al cobrar el crédito:', error);
             mostrarMensajePagoFiadoEmpresa(
                 error.message || 'No se pudo registrar el cobro.', 'error');
         } finally {
@@ -1332,7 +1337,7 @@
             const coincidencia = disposicion.match(/filename="?([^";]+)"?/i);
             const archivo = coincidencia
                 ? coincidencia[1]
-                : `reporte-fiados-${fiadosEstado.toLowerCase() || 'todos'}.pdf`;
+                : `reporte-creditos-${fiadosEstado.toLowerCase() || 'todos'}.pdf`;
 
             const url = URL.createObjectURL(blob);
             const enlace = document.createElement('a');
@@ -1344,9 +1349,9 @@
             setTimeout(() => URL.revokeObjectURL(url), 5000);
 
             mostrarMensajeFiadoEmpresa(
-                'Reporte de fiados descargado.', 'success');
+                'Reporte de créditos descargado.', 'success');
         } catch (error) {
-            console.error('Error al descargar el reporte de fiados:', error);
+            console.error('Error al descargar el reporte de créditos:', error);
             mostrarMensajeFiadoEmpresa(
                 error.message || 'No se pudo descargar el reporte.', 'error');
         } finally {
@@ -1399,12 +1404,12 @@
             await descargarExcelEmpresa(
                 `/api/fiados/${usuario.idUsuario}/excel?${params.toString()}`,
                 fiadosExcelBtn,
-                `reporte-fiados-${fiadosEstado.toLowerCase() || 'todos'}.xlsx`);
+                `reporte-creditos-${fiadosEstado.toLowerCase() || 'todos'}.xlsx`);
 
             mostrarMensajeFiadoEmpresa(
-                'Reporte de fiados en Excel descargado.', 'success');
+                'Reporte de créditos en Excel descargado.', 'success');
         } catch (error) {
-            console.error('Error al descargar fiados en Excel:', error);
+            console.error('Error al descargar créditos en Excel:', error);
             mostrarMensajeFiadoEmpresa(
                 error.message || 'No se pudo descargar el Excel.', 'error');
         }
@@ -2221,7 +2226,7 @@
         const confirmado = confirm(
             '¿Desactivar a "' + (vendedor.nombre || 'este vendedor') + '"?\n\n'
             + 'No se borra la cuenta: deja de tener acceso y no aparece más en '
-            + 'la lista. Sus ventas y fiados se conservan.');
+            + 'la lista. Sus ventas y créditos se conservan.');
 
         if (!confirmado) return;
 
@@ -2469,7 +2474,14 @@
 
         planesSuscripcion.forEach(plan => {
             const tarjeta = crearNodo('article',
-                'plan-card' + (plan.etiqueta ? ' destacado' : ''));
+                'plan-card'
+                + (plan.etiqueta ? ' destacado' : '')
+                + (plan.promocion ? ' es-promo' : ''));
+
+            if (plan.promocion) {
+                tarjeta.appendChild(crearNodo('span', 'plan-promo-badge',
+                    'En promoción'));
+            }
 
             if (plan.etiqueta) {
                 tarjeta.appendChild(crearNodo('span', 'plan-etiqueta', plan.etiqueta));

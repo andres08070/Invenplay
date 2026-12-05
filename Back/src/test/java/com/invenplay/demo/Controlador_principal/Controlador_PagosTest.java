@@ -229,7 +229,7 @@ class Controlador_PagosTest {
 
         pagoServicio.planes = List.of(new PlanDto(1, 30,
                 new BigDecimal("50000.00"), new BigDecimal("1666.67"),
-                BigDecimal.ZERO, "1 mes", "Mensual", true, 1));
+                BigDecimal.ZERO, "1 mes", "Mensual", false, true, 1));
 
         mvc.perform(get("/api/pagos/planes"))
                 .andExpect(status().isOk())

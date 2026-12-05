@@ -20,6 +20,12 @@ if (!(typeof ES_DESARROLLO === 'boolean' && ES_DESARROLLO)) {
     if (enlaceRecuperar) {
         enlaceRecuperar.setAttribute('href', '/recuperar');
     }
+
+    const enlaceInicio = document.getElementById('homeLink');
+
+    if (enlaceInicio) {
+        enlaceInicio.setAttribute('href', '/');
+    }
 }
 
 /** Indica si la página se abrió con Live Server (puerto distinto al backend). */

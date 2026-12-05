@@ -12,15 +12,37 @@
 
     const formulario = $('registroForm');
     const boton = $('registrarBtn');
-    const cajaError = $('registroError');
+    const toast = $('toast');
+    const toastMessage = $('toastMessage');
 
     const CORREO = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
     const TELEFONO = /^[0-9+()\-\s]{7,20}$/;
     const NIT = /^[0-9-]{5,20}$/;
 
-    function mostrarError(texto) {
-        cajaError.textContent = texto || '';
-        cajaError.classList.toggle('visible', Boolean(texto));
+    let temporizadorToast = null;
+
+    /**
+     * Aviso flotante, igual que en los paneles ("Local creado",
+     * "Membresía creada"...). Reemplaza al texto pequeño que quedaba
+     * escondido debajo del formulario.
+     */
+    function mostrarToast(texto, tipo = 'error') {
+
+        if (!toast || !toastMessage) return;
+
+        toastMessage.textContent = texto || '';
+        toast.className = 'toast ' + tipo + ' show';
+
+        clearTimeout(temporizadorToast);
+        temporizadorToast = setTimeout(() => {
+            toast.classList.remove('show');
+        }, 5500);
+    }
+
+    function ocultarToast() {
+        if (!toast) return;
+        clearTimeout(temporizadorToast);
+        toast.classList.remove('show');
     }
 
     function valor(id) {
@@ -82,12 +104,12 @@
     async function registrar(evento) {
 
         evento.preventDefault();
-        mostrarError('');
+        ocultarToast();
 
         const problema = validar();
 
         if (problema) {
-            mostrarError(problema);
+            mostrarToast(problema, 'error');
             return;
         }
 
@@ -118,7 +140,7 @@
                 enDesarrollo ? 'Dashboar-empresa.html' : '/empresa');
 
         } catch (error) {
-            mostrarError(error.message || 'No se pudo crear la cuenta.');
+            mostrarToast(error.message || 'No se pudo crear la cuenta.', 'error');
             boton.disabled = false;
             boton.textContent = 'Crear cuenta';
         }
@@ -138,5 +160,5 @@
     $('toggleContrasena').addEventListener('click', alternarContrasena);
 
     // Quita el error en cuanto la persona corrige algo.
-    formulario.addEventListener('input', () => mostrarError(''));
+    formulario.addEventListener('input', ocultarToast);
 })();

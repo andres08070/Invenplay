@@ -6,6 +6,7 @@ import com.invenplay.demo.BD.VentaDetalle;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -32,6 +33,18 @@ import java.util.Optional;
  */
 @Repository
 public interface RepositorioVenta extends JpaRepository<Venta, Integer> {
+
+    /**
+     * Borra las ventas de una cuenta antes de eliminarla: las que tiene como
+     * empresa dueña, como local o como vendedor. La base borra en cascada el
+     * detalle, los fiados y las devoluciones, y deja sin venta los
+     * movimientos de caja.
+     */
+    @Modifying
+    @Query(value = "DELETE FROM ventas "
+            + "WHERE id_usuario = :id OR id_empleado = :id OR id_vendedor = :id",
+            nativeQuery = true)
+    int eliminarDeCuenta(@Param("id") Integer id);
 
     /**
      * La venta es de la empresa indicada: porque la empresa es la dueña o

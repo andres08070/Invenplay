@@ -194,7 +194,7 @@ public class VentaServicio {
                     || local.getEmpresa() == null
                     || !local.getEmpresa().getIdUsuario().equals(idEmpresa)) {
                 throw new IllegalArgumentException(
-                        "Tu cuenta de vendedor no tiene un empleado válido asignado");
+                        "Tu cuenta de vendedor no tiene un local válido asignado");
             }
         }
 
@@ -210,7 +210,7 @@ public class VentaServicio {
                 || request.getFiado().getDeudorNombre() == null
                 || request.getFiado().getDeudorNombre().isBlank())) {
             throw new IllegalArgumentException(
-                    "Escribe el nombre de quien pide el fiado");
+                    "Escribe el nombre de quien pide el crédito");
         }
 
         // Los productos se cargan dentro de la misma transacción para que dos
@@ -376,7 +376,7 @@ public class VentaServicio {
                 && !"DIGITAL".equals(valor)
                 && !"FIADO".equals(valor)) {
             throw new IllegalArgumentException(
-                    "La forma de pago debe ser efectivo, digital o fiado");
+                    "La forma de pago debe ser efectivo, digital o crédito");
         }
 
         return valor;

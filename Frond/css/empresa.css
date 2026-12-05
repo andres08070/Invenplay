@@ -2605,6 +2605,46 @@ html[data-theme="menta"] {
     font-weight: 700;
 }
 
+/* Plan en promoción: borde degradado y costura interior. */
+.plan-promo-badge {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #ffc300, #ff8a00);
+    color: #3a1c00;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    box-shadow: 0 8px 18px -12px rgba(255, 138, 0, 0.9);
+}
+
+.plan-card.es-promo {
+    border-color: transparent;
+    background:
+        linear-gradient(var(--color-surface), var(--color-surface)) padding-box,
+        linear-gradient(135deg, #ffc300, #c70039 58%, #a8002f) border-box;
+    box-shadow: 0 20px 42px -34px rgba(199, 0, 57, 0.6);
+}
+
+.plan-card.es-promo::before {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border: 1px dashed rgba(199, 0, 57, 0.26);
+    border-radius: 12px;
+    pointer-events: none;
+}
+
+.plan-card.es-promo > * {
+    position: relative;
+    z-index: 1;
+}
+
 .plan-titulo {
     font-size: 15px;
     font-weight: 700;
@@ -2689,4 +2729,14 @@ html[data-theme="menta"] {
 /* Un aviso sin texto no debe quedar flotando en pantalla */
 .toast:has(#toastMessage:empty) {
     display: none;
+}
+
+/* Suscripción: la etiqueta del plan usa el mismo criterio que en
+   Administración → Membresías. En los temas planos el fondo es oscuro y
+   la letra pasa a blanco; en los temas con degradado claro se conserva el
+   color original para que no se pierda. */
+html[data-theme="claro"] .plan-etiqueta,
+html[data-theme="grafito"] .plan-etiqueta,
+html[data-theme="menta"] .plan-etiqueta {
+    color: #ffffff;
 }

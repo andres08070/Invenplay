@@ -723,6 +723,7 @@ public class PagoServicio {
         plan.setIvaPorcentaje(iva.setScale(2, RoundingMode.HALF_UP));
         plan.setDescripcion(textoONulo(solicitud.descripcion()));
         plan.setEtiqueta(textoONulo(solicitud.etiqueta()));
+        plan.setPromocion(Boolean.TRUE.equals(solicitud.promocion()));
         plan.setActivo(solicitud.activo() == null || solicitud.activo());
         plan.setOrden(solicitud.orden() != null ? Math.max(0, solicitud.orden()) : 0);
     }

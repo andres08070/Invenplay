@@ -28,13 +28,19 @@
     }
 
     function enPaginaDeLogin() {
-        const ruta = (window.location.pathname || '/').toLowerCase();
-        return ruta === '/' || ruta === '/index.html';
+        const ruta = (window.location.pathname || '').toLowerCase();
+        return ruta === '/inicio' || ruta === '/inicio.html';
+    }
+
+    /** Destino del login: ruta limpia en producción, archivo con Live Server. */
+    function rutaDeLogin() {
+        const desarrollo = typeof ES_DESARROLLO === 'boolean' && ES_DESARROLLO;
+        return desarrollo ? 'Inicio.html' : '/inicio';
     }
 
     function redirigirAlLogin() {
         if (enPaginaDeLogin()) return;
-        window.location.replace('/');
+        window.location.replace(rutaDeLogin());
     }
 
     /**
@@ -208,7 +214,7 @@
         } finally {
             limpiarDatosLocales();
             limpiarTokenCsrf();
-            window.location.replace('/');
+            window.location.replace(rutaDeLogin());
         }
     }
 
@@ -269,7 +275,7 @@
                 }
             }).then(respuesta => {
                 if (respuesta.status === 401) {
-                    window.location.replace('/');
+                    window.location.replace(rutaDeLogin());
                 }
             }).catch(() => {
                 // Se reintenta en el siguiente latido.

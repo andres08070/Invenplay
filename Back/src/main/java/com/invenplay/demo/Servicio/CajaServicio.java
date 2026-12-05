@@ -308,7 +308,7 @@ public class CajaServicio {
 
         registrar(fiado.getUsuario(), fiado.getEmpleado(), fiado.getVenta(),
                 TIPO_PAGO_FIADO, medio, monto,
-                "Pago fiado #" + fiado.getIdFiado()
+                "Pago crédito #" + fiado.getIdFiado()
                         + " · " + fiado.getDeudorNombre(),
                 OffsetDateTime.now(zonaNegocio.zona()));
     }

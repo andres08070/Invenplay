@@ -59,7 +59,7 @@ public class ReporteFiadosPdfServicio {
     };
 
     private static final String[] CABECERAS = {
-            "Fecha", "Deudor", "Documento", "Teléfono", "Local", "Vendedor",
+            "Fecha", "Cliente", "Documento", "Teléfono", "Local", "Vendedor",
             "Vence", "Monto", "Abonado", "Saldo", "Estado", "Nota"
     };
 
@@ -85,7 +85,7 @@ public class ReporteFiadosPdfServicio {
 
         } catch (IOException error) {
             throw new IllegalStateException(
-                    "No se pudo generar el PDF de fiados", error);
+                    "No se pudo generar el PDF de créditos", error);
         }
     }
 
@@ -100,7 +100,7 @@ public class ReporteFiadosPdfServicio {
         dibujarCabeceraTabla(lienzo);
 
         if (fiados.isEmpty()) {
-            lienzo.texto("No hay fiados para este filtro.", MARGEN + 8,
+            lienzo.texto("No hay créditos para este filtro.", MARGEN + 8,
                     lienzo.y - 18, lienzo.regular, 10, GRIS);
             lienzo.y -= 34;
         }
@@ -145,7 +145,7 @@ public class ReporteFiadosPdfServicio {
                 lienzo.regular, 9, new Color(0xf0dfe8));
 
         if (primera) {
-            lienzo.texto("Reporte de fiados", MARGEN + 14, lienzo.y - 60,
+            lienzo.texto("Reporte de créditos", MARGEN + 14, lienzo.y - 60,
                     lienzo.negrita, 11, BLANCO);
         }
 
@@ -163,11 +163,11 @@ public class ReporteFiadosPdfServicio {
         float ancho = (CONTENIDO - 24) / 4;
 
         tarjeta(lienzo, MARGEN, alto, ancho,
-                "PENDIENTES", resumen.pendientes() + " fiado(s)", ROJO);
+                "PENDIENTES", resumen.pendientes() + " crédito(s)", ROJO);
         tarjeta(lienzo, MARGEN + ancho + 8, alto, ancho,
                 "POR COBRAR", moneda(resumen.montoPendiente()), ROJO);
         tarjeta(lienzo, MARGEN + (ancho + 8) * 2, alto, ancho,
-                "PAGADOS", resumen.pagados() + " fiado(s)", VERDE);
+                "PAGADOS", resumen.pagados() + " crédito(s)", VERDE);
         tarjeta(lienzo, MARGEN + (ancho + 8) * 3, alto, ancho,
                 "COBRADO", moneda(resumen.montoPagado()), VERDE);
 
@@ -414,7 +414,7 @@ public class ReporteFiadosPdfServicio {
             contenido.setFont(regular, 7);
             contenido.setNonStrokingColor(GRIS);
             contenido.newLineAtOffset(MARGEN, 16);
-            contenido.showText("InvenPlay · Reporte de fiados");
+            contenido.showText("InvenPlay · Reporte de créditos");
             contenido.endText();
             contenido.close();
             contenido = null;

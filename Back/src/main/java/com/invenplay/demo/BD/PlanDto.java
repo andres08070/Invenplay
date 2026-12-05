@@ -2,7 +2,11 @@ package com.invenplay.demo.BD;
 
 import java.math.BigDecimal;
 
-/** Plan de suscripción tal como se muestra en el panel de la empresa. */
+/**
+ * Plan de suscripción tal como se muestra en la página de inicio y en el
+ * panel de la empresa. {@code promocion} es el indicador que resalta la
+ * tarjeta con el distintivo "En promoción".
+ */
 public record PlanDto(
         Integer idPlan,
         int dias,
@@ -11,6 +15,7 @@ public record PlanDto(
         BigDecimal ivaPorcentaje,
         String descripcion,
         String etiqueta,
+        boolean promocion,
         boolean activo,
         int orden
 ) {
@@ -24,6 +29,7 @@ public record PlanDto(
                 plan.getIvaPorcentaje(),
                 plan.getDescripcion(),
                 plan.getEtiqueta(),
+                plan.isPromocion(),
                 plan.isActivo(),
                 plan.getOrden()
         );

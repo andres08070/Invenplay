@@ -4,234 +4,894 @@
     <link rel="icon" type="image/png" href="/logo-invenplay.png?v=2">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>InvenPlay - Inicio de sesión</title>
+    <title>InvenPlay - Inventario y ventas para tu tienda</title>
+    <meta name="description"
+          content="InvenPlay es el sistema de inventario y ventas para tiendas y locales: controla productos, caja física y digital, créditos y reportes por local desde el navegador.">
+    <meta name="theme-color" content="#a8002f">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="InvenPlay - Inventario y ventas para tu tienda">
+    <meta property="og:description"
+          content="Saber qué tienes, qué vendiste y cuánto dinero hay en caja. Inventario por local, ventas, créditos y reportes en PDF o Excel.">
+    <meta property="og:image" content="/logo-invenplay.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/poppins@5.0.0/index.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.0/index.min.css">
-    <link rel="stylesheet" href="css/auth.css?v=20261202-1">
+    <link rel="stylesheet" href="css/home.css?v=20261204-4">
 </head>
-<body class="auth-body">
-    <main class="auth">
+<body class="home">
 
-        <!-- Panel de presentación: solo escritorio -->
-        <section class="auth-brand" aria-hidden="true">
-            <header class="brand">
-                <svg class="brand-mark" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <a class="skip-link" href="#contenido">Saltar al contenido</a>
+
+    <!-- ============================================================
+         Barra superior
+         ============================================================ -->
+    <header class="topbar" id="topbar">
+        <div class="wrap topbar-inner">
+
+            <a class="logo" href="Index.html" data-ruta="/" aria-label="InvenPlay, ir al inicio">
+                <svg class="logo-mark" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"
+                     aria-hidden="true">
                     <rect x="1" y="1" width="30" height="30" rx="8" fill="#A8002F"/>
                     <path d="M9 12.5h14M9 16h14M9 19.5h9" stroke="#fff" stroke-width="1.6"
                           stroke-linecap="round"/>
                     <path d="M9 8.5h14" stroke="#fff" stroke-opacity="0.45" stroke-width="1.6"
                           stroke-linecap="round"/>
                 </svg>
-                <span class="brand-name">InvenPlay</span>
-            </header>
+                <span class="logo-name">InvenPlay</span>
+            </a>
 
-            <div class="brand-copy">
-                <h1>Todo tu inventario, bajo control.</h1>
-                <p>Gestiona productos, existencias, ventas y movimientos desde una sola plataforma.</p>
+            <nav class="nav" id="nav" aria-label="Secciones del sitio">
+                <a href="#que-hacemos">Qué hacemos</a>
+                <a href="#como-funciona">Cómo funciona</a>
+                <a href="#funcionalidades">Funcionalidades</a>
+                <a href="#planes">Planes</a>
+                <a href="#roles">Roles</a>
+                <a href="#preguntas">Preguntas</a>
+                <a href="Contacto.html" data-ruta="/contacto">Contacto</a>
+                <a class="nav-cta" href="Registro.html" data-ruta="/registro">Crear cuenta</a>
+            </nav>
+
+            <div class="topbar-actions">
+                <a class="btn btn-ghost" href="Inicio.html" data-ruta="/inicio">Iniciar sesión</a>
+                <a class="btn btn-solid" href="Registro.html" data-ruta="/registro">Crear cuenta</a>
+                <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false"
+                        aria-controls="nav" aria-label="Abrir menú de navegación">
+                    <span class="nav-toggle-bars" aria-hidden="true">
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                    </span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main id="contenido">
+
+        <!-- ============================================================
+             Portada
+             ============================================================ -->
+        <section class="hero" aria-labelledby="hero-title">
+            <div class="hero-bg" aria-hidden="true">
+                <span class="hero-glow hero-glow-brand"></span>
+                <span class="hero-glow hero-glow-amber"></span>
+                <span class="hero-grid"></span>
             </div>
 
-            <div class="scene" aria-hidden="true">
-                <span class="scene-stars"></span>
-                <span class="scene-stars-2"></span>
+            <div class="wrap hero-inner">
+                <div class="hero-copy">
+                    <p class="eyebrow">
+                        <span class="eyebrow-dot" aria-hidden="true"></span>
+                        Inventario y ventas para tiendas
+                    </p>
 
-                <svg class="scene-ridge" viewBox="0 0 800 400" preserveAspectRatio="none">
-                    <path d="M0,282 C90,246 150,296 240,266 C330,236 400,296 500,262 C600,228 700,282 800,248 L800,400 L0,400 Z"
-                          fill="#0b0a26"/>
-                    <path d="M0,330 C120,300 200,346 300,320 C420,290 500,340 620,310 C700,292 760,326 800,316 L800,400 L0,400 Z"
-                          fill="#050618"/>
-                </svg>
+                    <h1 id="hero-title">
+                        Tu inventario, tu caja y tus ventas
+                        <span class="accent">en un solo lugar.</span>
+                    </h1>
 
-                <svg class="scene-constellation" viewBox="0 0 800 600" preserveAspectRatio="none">
-                    <g fill="none" stroke="rgba(255, 255, 255, 0.28)" stroke-width="1">
-                        <path class="constel-line" d="M110,118 L206,86 L298,138"/>
-                        <path class="constel-line" d="M516,86 L598,138 L684,104"/>
-                        <path class="constel-line" d="M298,138 L424,108"/>
-                    </g>
-                    <g fill="#ffffff">
-                        <circle cx="110" cy="118" r="1.5"/>
-                        <circle cx="206" cy="86" r="1.9"/>
-                        <circle cx="298" cy="138" r="1.4"/>
-                        <circle cx="424" cy="108" r="1.6"/>
-                        <circle cx="516" cy="86" r="1.5"/>
-                        <circle cx="598" cy="138" r="1.8"/>
-                        <circle cx="684" cy="104" r="1.4"/>
-                    </g>
-                </svg>
+                    <p class="hero-lede">
+                        InvenPlay es el sistema que usa tu tienda para saber qué productos
+                        tiene, qué se vendió hoy y cuánto dinero hay en caja. Por local,
+                        al día y sin hojas de cálculo.
+                    </p>
 
-                <span class="scene-fog"></span>
-                <span class="scene-horizon"></span>
-                <span class="scene-floor"></span>
-                <span class="scene-dust"></span>
-                <span class="scene-dust scene-dust-2"></span>
-                <span class="scene-glow"></span>
-                <span class="scene-sun"></span>
-                <span class="scene-reflection"></span>
-                <svg class="scene-logo-sun" viewBox="0 0 512 300" aria-hidden="true" focusable="false">
-                    <circle cx="256" cy="152" r="128" fill="#FFC300" opacity="0.16"/>
-                    <circle cx="256" cy="152" r="94" fill="#FFC300"/>
-                    <path d="M198 152 L256 122 L314 152" fill="none" stroke="#FF9AA8"
-                          stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
-                    <path d="M208 180 L256 154 L304 180" fill="none" stroke="#FF9AA8"
-                          stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity="0.75"/>
-                </svg>
+                    <div class="hero-actions">
+                        <a class="btn btn-solid btn-lg" href="Registro.html" data-ruta="/registro">
+                            Empieza gratis
+                            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"
+                                 aria-hidden="true">
+                                <path d="M4 10h11M11 5.5L15.5 10 11 14.5" stroke-linecap="round"
+                                      stroke-linejoin="round"/>
+                            </svg>
+                        </a>
+                        <a class="btn btn-outline btn-lg" href="Inicio.html" data-ruta="/inicio">
+                            Ya tengo cuenta
+                        </a>
+                    </div>
 
-                <svg class="scene-logo-base" viewBox="0 260 512 214" preserveAspectRatio="none"
-                     aria-hidden="true" focusable="false">
-                    <path d="M0 300 C80 270 140 320 220 300 C300 280 360 330 440 300 C480 285 500 300 512 296 L512 474 L0 474 Z"
-                          fill="#FF6B35" opacity="0.95"/>
-                    <path d="M0 342 C90 316 150 366 240 346 C330 326 390 376 470 346 C492 338 502 346 512 343 L512 474 L0 474 Z"
-                          fill="#C70039"/>
-                    <path d="M0 398 C100 374 170 416 270 399 C370 382 430 421 512 401 L512 474 L0 474 Z"
-                          fill="#4A1942"/>
-                </svg>
-                <span class="scene-parcel scene-parcel-1"></span>
-                <span class="scene-parcel scene-parcel-2"></span>
-                <span class="scene-parcel scene-parcel-3"></span>
-                <span class="scene-shoot"></span>
+                    <p class="hero-note">
+                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"
+                             aria-hidden="true">
+                            <path d="M4 10.5l3.5 3.5L16 6.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        Días de prueba al registrarte &middot; Sin tarjeta &middot; Soporte por WhatsApp
+                    </p>
+
+                    <dl class="hero-facts">
+                        <div>
+                            <dt>Por local</dt>
+                            <dd>Inventario y caja independientes para cada punto de venta.</dd>
+                        </div>
+                        <div>
+                            <dt>Sin instalar</dt>
+                            <dd>Se usa desde el navegador del computador o del celular.</dd>
+                        </div>
+                        <div>
+                            <dt>En pesos</dt>
+                            <dd>Todos los montos se manejan en pesos colombianos (COP).</dd>
+                        </div>
+                    </dl>
+                </div>
+
+                <!-- Vista previa del panel (decorativa) -->
+                <div class="hero-visual" data-reveal>
+                    <div class="mock" aria-hidden="true">
+                        <div class="mock-bar">
+                            <span class="mock-company">
+                                <span class="mock-avatar">L</span>
+                                Tienda La 43
+                            </span>
+                            <span class="mock-live"><i></i> En vivo</span>
+                        </div>
+
+                        <div class="mock-stats">
+                            <div class="mock-stat">
+                                <span class="mock-stat-label">Productos</span>
+                                <strong>248</strong>
+                                <span class="mock-stat-note">12 categorías</span>
+                            </div>
+                            <div class="mock-stat is-warn">
+                                <span class="mock-stat-label">Stock bajo</span>
+                                <strong>6</strong>
+                                <span class="mock-stat-note">para reponer</span>
+                            </div>
+                            <div class="mock-stat">
+                                <span class="mock-stat-label">Ventas de hoy</span>
+                                <strong>$ 412.000</strong>
+                                <span class="mock-stat-note">37 ventas</span>
+                            </div>
+                        </div>
+
+                        <div class="mock-chart">
+                            <div class="mock-chart-head">
+                                <span>Ventas de la semana</span>
+                                <strong>$ 1.284.000</strong>
+                            </div>
+                            <div class="mock-bars">
+                                <span style="--h: 42%"></span>
+                                <span style="--h: 58%"></span>
+                                <span style="--h: 36%"></span>
+                                <span style="--h: 74%"></span>
+                                <span style="--h: 64%"></span>
+                                <span style="--h: 88%"></span>
+                                <span style="--h: 70%"></span>
+                            </div>
+                            <div class="mock-days">
+                                <span>L</span><span>M</span><span>M</span><span>J</span>
+                                <span>V</span><span>S</span><span>D</span>
+                            </div>
+                        </div>
+
+                        <ul class="mock-list">
+                            <li>
+                                <span class="mock-thumb thumb-a">A</span>
+                                <span class="mock-name">Arroz 1 kg <small>Granos</small></span>
+                                <span class="mock-chip is-ok">24</span>
+                            </li>
+                            <li>
+                                <span class="mock-thumb thumb-b">C</span>
+                                <span class="mock-name">Café molido 500 g <small>Bebidas</small></span>
+                                <span class="mock-chip is-low">3</span>
+                            </li>
+                            <li>
+                                <span class="mock-thumb thumb-c">A</span>
+                                <span class="mock-name">Aceite 1 L <small>Abarrotes</small></span>
+                                <span class="mock-chip is-out">0</span>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="float-card float-cash" aria-hidden="true">
+                        <span class="float-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                                <rect x="2.5" y="6.5" width="19" height="11" rx="2"/>
+                                <circle cx="12" cy="12" r="2.6"/>
+                            </svg>
+                        </span>
+                        <span class="float-text">
+                            <small>Caja física</small>
+                            <strong>$ 128.000</strong>
+                        </span>
+                    </div>
+
+                    <div class="float-card float-fiado" aria-hidden="true">
+                        <span class="float-icon is-ok">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                                <path d="M4.5 12.5l4.5 4.5L19.5 6.5" stroke-linecap="round"
+                                      stroke-linejoin="round"/>
+                            </svg>
+                        </span>
+                        <span class="float-text">
+                            <small>Crédito pagado</small>
+                            <strong>Abono $ 15.000</strong>
+                        </span>
+                    </div>
+                </div>
             </div>
 
-            <ul class="brand-points">
-                <li>
-                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                        <path d="M3.5 6.5h13M3.5 10h13M3.5 13.5h8" stroke-linecap="round"/>
-                    </svg>
-                    <span>Inventario por local, con existencias siempre al día.</span>
-                </li>
-                <li>
-                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                        <path d="M4 13.5l3.5-3.5 2.5 2.5L16 6" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                    <span>Ventas, caja y devoluciones en un mismo flujo.</span>
-                </li>
-                <li>
-                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                        <rect x="3.5" y="4.5" width="13" height="11" rx="2"/>
-                        <path d="M6.5 8.5h7M6.5 11.5h4" stroke-linecap="round"/>
-                    </svg>
-                    <span>Reportes claros y control de créditos.</span>
-                </li>
-            </ul>
-
-            <footer class="brand-foot">
-                <span>Hecho en Colombia</span>
-                <span class="brand-dot" aria-hidden="true"></span>
-                <span>InvenPlay</span>
-            </footer>
+            <div class="wrap">
+                <ul class="trust-strip">
+                    <li>
+                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"
+                             aria-hidden="true">
+                            <path d="M3 6.5h14M3 10h14M3 13.5h8" stroke-linecap="round"/>
+                        </svg>
+                        Inventario por local
+                    </li>
+                    <li>
+                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"
+                             aria-hidden="true">
+                            <rect x="2.5" y="6.5" width="15" height="9" rx="2"/>
+                            <path d="M5.5 4.5h9" stroke-linecap="round"/>
+                        </svg>
+                        Caja física y digital
+                    </li>
+                    <li>
+                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"
+                             aria-hidden="true">
+                            <rect x="3.5" y="3.5" width="13" height="13" rx="2"/>
+                            <path d="M7 13.5V10M10 13.5V7M13 13.5V11.5" stroke-linecap="round"/>
+                        </svg>
+                        Reportes PDF y Excel
+                    </li>
+                    <li>
+                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"
+                             aria-hidden="true">
+                            <rect x="5.5" y="2.5" width="9" height="15" rx="2"/>
+                            <path d="M9 15.5h2" stroke-linecap="round"/>
+                        </svg>
+                        Celular y computador
+                    </li>
+                </ul>
+            </div>
         </section>
 
-        <!-- Panel de acceso -->
-        <section class="auth-panel">
-            <div class="auth-decor" aria-hidden="true">
-                <span class="decor-bleed"></span>
-                <span class="decor-spot"></span>
-                <span class="decor-grid"></span>
-                <span class="decor-tick tick-tl"></span>
-                <span class="decor-tick tick-tr"></span>
-                <span class="decor-tick tick-bl"></span>
-                <span class="decor-tick tick-br"></span>
-                <span class="decor-rail rail-left"></span>
-                <span class="decor-rail rail-right"></span>
-                <span class="decor-rail rail-top"></span>
-                <span class="decor-rail rail-bottom"></span>
-                <span class="edge-label label-tl">Acceso</span>
-                <span class="edge-label label-tr">InvenPlay · 2026</span>
-                <span class="edge-label label-bl">Cifrado TLS</span>
-                <span class="decor-scan"></span>
-                <span class="panel-chip">
-                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                        <rect x="3.5" y="9" width="13" height="8" rx="2"/>
-                        <path d="M6.5 9V6.5a3.5 3.5 0 017 0V9" stroke-linecap="round"/>
-                    </svg>
-                    Conexión cifrada
-                </span>
+        <!-- ============================================================
+             ¿Qué hacemos?
+             ============================================================ -->
+        <section class="section" id="que-hacemos" aria-labelledby="que-hacemos-title">
+            <div class="wrap">
+                <header class="section-head" data-reveal>
+                    <p class="kicker">Qué hacemos</p>
+                    <h2 id="que-hacemos-title">Ordenamos lo que pasa en tu tienda todos los días</h2>
+                    <p class="section-lede">
+                        InvenPlay reúne las tres tareas que más tiempo consumen en un negocio
+                        minorista: saber qué hay, registrar lo que se vende y entender cuánto
+                        dinero entra y sale. Todo queda en un mismo sistema, por local y con
+                        permisos distintos para cada persona del equipo.
+                    </p>
+                </header>
+
+                <div class="cards-3">
+                    <article class="card" data-reveal>
+                        <span class="card-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                                 aria-hidden="true">
+                                <path d="M3.5 8.5L12 3.5l8.5 5v7L12 20.5l-8.5-5z" stroke-linejoin="round"/>
+                                <path d="M3.5 8.5L12 13l8.5-4.5M12 13v7.5" stroke-linejoin="round"/>
+                            </svg>
+                        </span>
+                        <h3>Control de inventario</h3>
+                        <p>
+                            Cada local tiene su propio inventario. Los productos se buscan por
+                            nombre, código o categoría, y las existencias se ajustan con un
+                            motivo que queda registrado.
+                        </p>
+                        <ul class="tick-list">
+                            <li>Altas, reposiciones, restas y eliminaciones con motivo.</li>
+                            <li>Alertas de stock bajo, agotados y disponibles.</li>
+                            <li>Historial de movimientos por local, producto y fecha.</li>
+                        </ul>
+                    </article>
+
+                    <article class="card" data-reveal>
+                        <span class="card-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                                 aria-hidden="true">
+                                <path d="M4 5.5h16v13H4z" stroke-linejoin="round"/>
+                                <path d="M4 9.5h16M8 13.5h4" stroke-linecap="round"/>
+                            </svg>
+                        </span>
+                        <h3>Ventas y caja</h3>
+                        <p>
+                            Se vende en segundos y se elige cómo paga el cliente: efectivo,
+                            digital o crédito. Cada cobro entra a la caja del local que vendió,
+                            sin cuentas paralelas.
+                        </p>
+                        <ul class="tick-list">
+                            <li>Venta rápida con recibo en pantalla, impresión o PDF.</li>
+                            <li>Caja física y digital separadas, con ingresos y retiros.</li>
+                            <li>Cierre de caja con conteo, diferencia y nota.</li>
+                        </ul>
+                    </article>
+
+                    <article class="card" data-reveal>
+                        <span class="card-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                                 aria-hidden="true">
+                                <path d="M5 19V5h14v14H5z" stroke-linejoin="round"/>
+                                <path d="M8.5 15.5v-3M12 15.5V8.5M15.5 15.5v-5" stroke-linecap="round"/>
+                            </svg>
+                        </span>
+                        <h3>Créditos, reportes y control</h3>
+                        <p>
+                            Los créditos quedan con nombre, documento y saldo. Después se cobran
+                            total o parcialmente, y los reportes se descargan en PDF o Excel
+                            para revisar el día, el mes o el local.
+                        </p>
+                        <ul class="tick-list">
+                            <li>Créditos con abonos parciales y saldo pendiente.</li>
+                            <li>Reportes de ventas, cierres y créditos por periodo.</li>
+                            <li>Panel de empresa con el consolidado de todos los locales.</li>
+                        </ul>
+                    </article>
+                </div>
             </div>
+        </section>
 
-            <div class="auth-form-wrap">
+        <!-- ============================================================
+             ¿Cómo funciona?
+             ============================================================ -->
+        <section class="section section-alt" id="como-funciona" aria-labelledby="como-funciona-title">
+            <div class="wrap">
+                <header class="section-head" data-reveal>
+                    <p class="kicker">Cómo funciona</p>
+                    <h2 id="como-funciona-title">De la primera cuenta al primer reporte</h2>
+                    <p class="section-lede">
+                        InvenPlay vive en la nube: no hay que instalar nada ni comprar
+                        servidores. Se abre en el navegador y trabaja con la misma cuenta
+                        desde cualquier equipo autorizado.
+                    </p>
+                </header>
 
-                <div class="auth-mark-mobile">
-                    <svg class="brand-mark" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <ol class="steps">
+                    <li class="step" data-reveal>
+                        <span class="step-number" aria-hidden="true">1</span>
+                        <div class="step-body">
+                            <h3>Crea tu cuenta de empresa</h3>
+                            <p>
+                                Te registras con tu correo y los datos de tu empresa. Al
+                                empezar recibes días de prueba para conocer la plataforma
+                                antes de pagar.
+                            </p>
+                        </div>
+                    </li>
+                    <li class="step" data-reveal>
+                        <span class="step-number" aria-hidden="true">2</span>
+                        <div class="step-body">
+                            <h3>Agrega tus locales</h3>
+                            <p>
+                                Cada local tiene su inventario, su caja y sus vendedores. La cuenta de empresa los ve todos
+                                desde un solo panel.
+                            </p>
+                        </div>
+                    </li>
+                    <li class="step" data-reveal>
+                        <span class="step-number" aria-hidden="true">3</span>
+                        <div class="step-body">
+                            <h3>Carga productos y vende</h3>
+                            <p>
+                                Registras el inventario inicial, cobras en efectivo, digital
+                                o crédito y entregas el recibo. El stock se descuenta solo con
+                                cada venta.
+                            </p>
+                        </div>
+                    </li>
+                    <li class="step" data-reveal>
+                        <span class="step-number" aria-hidden="true">4</span>
+                        <div class="step-body">
+                            <h3>Revisa, cierra caja y decide</h3>
+                            <p>
+                                Consultas ventas, ganancia, stock bajo y cierres de caja por
+                                local, y descargas los reportes que necesites en PDF o Excel.
+                            </p>
+                        </div>
+                    </li>
+                </ol>
+
+                <aside class="hierarchy" data-reveal>
+                    <div class="hierarchy-copy">
+                        <h3>Una jerarquía clara: empresa, local y vendedor</h3>
+                        <p>
+                            La empresa consulta el consolidado de todos sus locales; el local opera el inventario y la caja de su punto de venta; el
+                            vendedor solo registra ventas. Cada persona ve únicamente lo que
+                            le corresponde, también si alguien intenta entrar por la API.
+                        </p>
+                    </div>
+                    <ol class="hierarchy-chain" aria-label="Jerarquía de cuentas">
+                        <li><strong>Empresa</strong><span>Consolidado, pagos y locales</span></li>
+                        <li><strong>Local</strong><span>Inventario, caja y vendedores</span></li>
+                        <li><strong>Vendedor</strong><span>Ventas de su local</span></li>
+                    </ol>
+                </aside>
+            </div>
+        </section>
+
+        <!-- ============================================================
+             Funcionalidades
+             ============================================================ -->
+        <section class="section" id="funcionalidades" aria-labelledby="funcionalidades-title">
+            <div class="wrap">
+                <header class="section-head" data-reveal>
+                    <p class="kicker">Funcionalidades</p>
+                    <h2 id="funcionalidades-title">Lo que encuentras dentro de la plataforma</h2>
+                    <p class="section-lede">
+                        Herramientas pensadas para una tienda real: pocas pantallas, datos
+                        claros y acciones que se hacen en el mostrador, no en una oficina.
+                    </p>
+                </header>
+
+                <div class="features">
+                    <article class="feature" data-reveal>
+                        <span class="feature-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                                 aria-hidden="true">
+                                <path d="M3.5 8.5L12 3.5l8.5 5v7L12 20.5l-8.5-5z" stroke-linejoin="round"/>
+                                <path d="M3.5 8.5L12 13l8.5-4.5M12 13v7.5" stroke-linejoin="round"/>
+                            </svg>
+                        </span>
+                        <h3>Inventario por local</h3>
+                        <p>Existencias independientes por punto de venta, con búsqueda, filtros y orden por stock.</p>
+                    </article>
+
+                    <article class="feature" data-reveal>
+                        <span class="feature-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                                 aria-hidden="true">
+                                <path d="M5 3.5h14v17l-2.3-1.7-2.3 1.7-2.4-1.7L9.6 20l-2.3-1.7L5 20z"
+                                      stroke-linejoin="round"/>
+                                <path d="M9 8h6M9 12h6" stroke-linecap="round"/>
+                            </svg>
+                        </span>
+                        <h3>Ventas con recibo</h3>
+                        <p>Venta rápida con forma de pago, recibo en pantalla, PDF tamaño tirilla e impresión.</p>
+                    </article>
+
+                    <article class="feature" data-reveal>
+                        <span class="feature-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                                 aria-hidden="true">
+                                <rect x="2.5" y="6.5" width="19" height="11" rx="2"/>
+                                <circle cx="12" cy="12" r="2.6"/>
+                            </svg>
+                        </span>
+                        <h3>Caja física y digital</h3>
+                        <p>Dos saldos por local, con ingresos y retiros que nunca dejan la caja en negativo.</p>
+                    </article>
+
+                    <article class="feature" data-reveal>
+                        <span class="feature-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                                 aria-hidden="true">
+                                <circle cx="12" cy="12" r="8.5"/>
+                                <path d="M12 7.5V12l3 2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </span>
+                        <h3>Cierre de caja</h3>
+                        <p>Apertura con fondo, cierre con conteo y diferencia, y comparación de cierres por periodo.</p>
+                    </article>
+
+                    <article class="feature" data-reveal>
+                        <span class="feature-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                                 aria-hidden="true">
+                                <path d="M4 7.5h16v9H4z" stroke-linejoin="round"/>
+                                <path d="M7 11h4M7 13.5h2" stroke-linecap="round"/>
+                                <path d="M16 11.5c0 1-.7 1.5-1.5 1.5s-1.5-.5-1.5-1.5.7-1.5 1.5-1.5 1.5.5 1.5 1.5z"/>
+                            </svg>
+                        </span>
+                        <h3>Créditos y abonos</h3>
+                        <p>Crédito con nombre del cliente, documento, teléfono y fecha límite; cobros totales o parciales.</p>
+                    </article>
+
+                    <article class="feature" data-reveal>
+                        <span class="feature-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                                 aria-hidden="true">
+                                <path d="M6 3.5h9l4 4v13H6z" stroke-linejoin="round"/>
+                                <path d="M15 3.5v4h4M9 13.5h6M9 17h4" stroke-linecap="round"/>
+                            </svg>
+                        </span>
+                        <h3>Reportes PDF y Excel</h3>
+                        <p>Ventas, ganancia, ticket promedio, créditos y cierres de caja exportables.</p>
+                    </article>
+
+                    <article class="feature" data-reveal>
+                        <span class="feature-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                                 aria-hidden="true">
+                                <circle cx="9" cy="8.5" r="3"/>
+                                <path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5" stroke-linecap="round"/>
+                                <path d="M16 6.5a3 3 0 010 6M17.5 19c0-2.2-1-4-2.5-4.7" stroke-linecap="round"/>
+                            </svg>
+                        </span>
+                        <h3>Roles y permisos</h3>
+                        <p>Empresa, local, vendedor y administrador, cada uno con su panel y sus límites.</p>
+                    </article>
+
+                    <article class="feature" data-reveal>
+                        <span class="feature-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                                 aria-hidden="true">
+                                <rect x="3.5" y="5.5" width="17" height="13" rx="2"/>
+                                <path d="M3.5 9.5h17M7 14h4" stroke-linecap="round"/>
+                            </svg>
+                        </span>
+                        <h3>Pagos de la membresía</h3>
+                        <p>Renovación en línea con PSE, Nequi o tarjeta, y locales adicionales cuando los necesitas.</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================
+             Planes
+             ============================================================ -->
+        <section class="section section-alt" id="planes" aria-labelledby="planes-title">
+            <div class="wrap">
+                <header class="section-head" data-reveal>
+                    <p class="kicker">Planes</p>
+                    <h2 id="planes-title">Planes mensuales para tu cuenta</h2>
+                    <p class="section-lede">
+                        Elige cuánto tiempo quieres cubrir. Todos los planes incluyen un
+                        local y puedes sumar locales adicionales cuando los necesites.
+                        Los días se suman en cuanto la pasarela confirma la compra.
+                    </p>
+                </header>
+
+                <div class="plans" id="planesGrid" aria-live="polite" aria-busy="true">
+                    <article class="home-plan is-loading" aria-hidden="true">
+                        <span class="home-plan-skeleton is-corta"></span>
+                        <span class="home-plan-skeleton is-precio"></span>
+                        <span class="home-plan-skeleton"></span>
+                        <span class="home-plan-skeleton is-boton"></span>
+                    </article>
+                    <article class="home-plan is-loading" aria-hidden="true">
+                        <span class="home-plan-skeleton is-corta"></span>
+                        <span class="home-plan-skeleton is-precio"></span>
+                        <span class="home-plan-skeleton"></span>
+                        <span class="home-plan-skeleton is-boton"></span>
+                    </article>
+                    <article class="home-plan is-loading" aria-hidden="true">
+                        <span class="home-plan-skeleton is-corta"></span>
+                        <span class="home-plan-skeleton is-precio"></span>
+                        <span class="home-plan-skeleton"></span>
+                        <span class="home-plan-skeleton is-boton"></span>
+                    </article>
+                </div>
+
+                <noscript>
+                    <p class="plans-aviso">
+                        Activa JavaScript para ver los planes, o escríbenos por WhatsApp.
+                    </p>
+                </noscript>
+
+                <div class="plans-pie" data-reveal>
+                    <p>
+                        Precios en pesos colombianos (COP). Pago seguro con Wompi
+                        (PSE, Nequi o tarjeta).
+                    </p>
+                    <p>
+                        ¿Ya tienes cuenta?
+                        <a href="Inicio.html" data-ruta="/inicio">Entra a tu panel</a>
+                        para renovar o comprar locales adicionales.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================
+             Roles
+             ============================================================ -->
+        <section class="section" id="roles" aria-labelledby="roles-title">
+            <div class="wrap">
+                <header class="section-head" data-reveal>
+                    <p class="kicker">Para cada rol</p>
+                    <h2 id="roles-title">Cada persona con las herramientas que necesita</h2>
+                    <p class="section-lede">
+                        No todos ven lo mismo. InvenPlay separa el panel de administración,
+                        el consolidado de la empresa y el trabajo diario del local.
+                    </p>
+                </header>
+
+                <div class="roles">
+                    <article class="role" data-reveal>
+                        <span class="role-tag">Empresa</span>
+                        <h3>Dueño o administrador del negocio</h3>
+                        <p>
+                            Consulta todos sus locales juntos: inventario, ventas, ganancia,
+                            caja y créditos. Administra sus locales y vendedores, paga la
+                            membresía y descarga los reportes.
+                        </p>
+                    </article>
+
+                    <article class="role" data-reveal>
+                        <span class="role-tag">Local</span>
+                        <h3>Encargado del punto de venta</h3>
+                        <p>
+                            Maneja el inventario de su local, registra ventas, mueve la caja
+                            y cobra créditos. Solo ve su propio local.
+                        </p>
+                    </article>
+
+                    <article class="role" data-reveal>
+                        <span class="role-tag">Vendedor</span>
+                        <h3>Quien atiende el mostrador</h3>
+                        <p>
+                            Vende los productos del inventario del local y consulta sus
+                            propias ventas y créditos. No puede modificar el inventario ni la
+                            caja.
+                        </p>
+                    </article>
+
+                    <article class="role" data-reveal>
+                        <span class="role-tag">Administrador</span>
+                        <h3>Quien acompaña la plataforma</h3>
+                        <p>
+                            Gestiona cuentas, empresas, roles, estados y suscripciones desde
+                            un panel separado. No opera ventas ni inventario.
+                        </p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================
+             Sobre InvenPlay
+             ============================================================ -->
+        <section class="section section-alt" id="invenplay" aria-labelledby="invenplay-title">
+            <div class="wrap about">
+                <div class="about-main" data-reveal>
+                    <p class="kicker">Sobre InvenPlay</p>
+                    <h2 id="invenplay-title">Un software colombiano para tiendas de barrio y negocios que crecen</h2>
+                    <p>
+                        InvenPlay nació para resolver un problema cotidiano: el inventario
+                        vive en un cuaderno, las ventas en la memoria y la caja en varios
+                        bolsillos. La plataforma convierte ese día a día en datos ordenados
+                        que se pueden consultar, comparar y exportar.
+                    </p>
+                    <p>
+                        Es un servicio en la nube con suscripción: la empresa paga un plan
+                        por periodo y la membresía incluye un local. Si abre más puntos de
+                        venta, compra locales adicionales por mes desde su propio panel. El
+                        pago se hace en línea con Wompi, con PSE, Nequi o tarjeta, y los
+                        días se suman en cuanto la pasarela confirma la transacción.
+                    </p>
+                    <p>
+                        El soporte se atiende por WhatsApp, tanto para dudas de uso como para
+                        problemas de acceso. Los documentos legales explican cómo se tratan
+                        los datos y las condiciones del servicio.
+                    </p>
+                </div>
+
+                <div class="about-side" data-reveal>
+                    <div class="about-card">
+                        <h3>La membresía incluye</h3>
+                        <ul class="tick-list">
+                            <li>Un local con inventario y caja propios.</li>
+                            <li>Usuarios con permisos por rol: empresa, local y vendedor.</li>
+                            <li>Reportes en PDF y Excel sin costo adicional.</li>
+                            <li>Renovación en línea, cuando la necesites.</li>
+                        </ul>
+                    </div>
+
+                    <div class="about-card is-soft">
+                        <h3>Seguridad y datos</h3>
+                        <ul class="tick-list">
+                            <li>La sesión vive en el servidor, no en el navegador.</li>
+                            <li>Permisos por rol validados también en la API.</li>
+                            <li>Formularios protegidos contra peticiones falsas (CSRF).</li>
+                            <li>Conexión cifrada con HTTPS.</li>
+                        </ul>
+                        <p class="about-links">
+                            <a href="Privacidad.html" data-ruta="/privacidad">Política de privacidad</a>
+                            <a href="Terminos.html" data-ruta="/terminos">Términos y condiciones</a>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================
+             Preguntas frecuentes
+             ============================================================ -->
+        <section class="section" id="preguntas" aria-labelledby="preguntas-title">
+            <div class="wrap faq-wrap">
+                <header class="section-head" data-reveal>
+                    <p class="kicker">Preguntas frecuentes</p>
+                    <h2 id="preguntas-title">Lo que suelen preguntar antes de empezar</h2>
+                </header>
+
+                <div class="faq" data-reveal>
+                    <details>
+                        <summary>¿Necesito instalar algo o comprar un servidor?</summary>
+                        <p>
+                            No. InvenPlay funciona en el navegador: entras con tu correo y tu
+                            contraseña desde un computador o un celular con internet. No hay
+                            que instalar programas ni mantener equipos propios.
+                        </p>
+                    </details>
+
+                    <details>
+                        <summary>¿Cuánto cuesta y cómo se paga?</summary>
+                        <p>
+                            La empresa paga una membresía por el periodo que elija y la
+                            membresía incluye un local. Los locales adicionales se compran
+                            por mes desde el panel, y el pago se hace en línea con Wompi
+                            (PSE, Nequi o tarjeta). Los planes vigentes y sus precios
+                            aparecen al crear la cuenta y en la pestaña de suscripción.
+                        </p>
+                    </details>
+
+                    <details>
+                        <summary>¿Puedo manejar varios locales?</summary>
+                        <p>
+                            Sí. Cada local tiene su propio inventario, su caja y sus vendedores. La cuenta de empresa
+                            consulta todos desde un mismo panel y compara cómo vende cada
+                            uno.
+                        </p>
+                    </details>
+
+                    <details>
+                        <summary>¿Sirve en el celular?</summary>
+                        <p>
+                            Sí. La interfaz se adapta al tamaño de la pantalla y el menú
+                            funciona como panel deslizante. Está pensada para usarse en el
+                            mostrador, no solo en una oficina.
+                        </p>
+                    </details>
+
+                    <details>
+                        <summary>¿Qué pasa si olvido mi contraseña?</summary>
+                        <p>
+                            Puedes recuperarla desde el enlace “¿Olvidaste tu contraseña?” en
+                            la pantalla de inicio de sesión: te enviamos un código al correo
+                            y defines una contraseña nueva. Si el correo no llega, escríbenos
+                            por WhatsApp.
+                        </p>
+                    </details>
+
+                    <details>
+                        <summary>¿Mis datos están seguros?</summary>
+                        <p>
+                            La sesión se valida en el servidor, los permisos se comprueban
+                            por rol en cada petición, los formularios se protegen contra
+                            peticiones falsas y la conexión viaja cifrada. El tratamiento de
+                            los datos personales se describe en la
+                            <a href="Privacidad.html" data-ruta="/privacidad">política de privacidad</a>.
+                        </p>
+                    </details>
+
+                    <details>
+                        <summary>¿Puedo probarlo antes de pagar?</summary>
+                        <p>
+                            Al registrarte recibes días de prueba para conocer la plataforma.
+                            Si decides continuar, compras la membresía desde el panel de tu
+                            empresa cuando quieras.
+                        </p>
+                    </details>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================
+             Llamada final
+             ============================================================ -->
+        <section class="cta-band" aria-labelledby="cta-title">
+            <div class="wrap cta-inner">
+                <div>
+                    <h2 id="cta-title">Empieza a ordenar tu tienda hoy</h2>
+                    <p>Crea tu cuenta, carga tu inventario y registra la primera venta en minutos.</p>
+                </div>
+                <div class="cta-actions">
+                    <a class="btn btn-solid btn-lg" href="Registro.html" data-ruta="/registro">
+                        Crear cuenta
+                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"
+                             aria-hidden="true">
+                            <path d="M4 10h11M11 5.5L15.5 10 11 14.5" stroke-linecap="round"
+                                  stroke-linejoin="round"/>
+                        </svg>
+                    </a>
+                    <a class="btn btn-on-dark btn-lg" href="Inicio.html" data-ruta="/inicio">
+                        Iniciar sesión
+                    </a>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ============================================================
+         Pie de página
+         ============================================================ -->
+    <footer class="footer">
+        <div class="wrap footer-inner">
+            <div class="footer-brand">
+                <a class="logo" href="Index.html" data-ruta="/" aria-label="InvenPlay, ir al inicio">
+                    <svg class="logo-mark" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"
+                         aria-hidden="true">
                         <rect x="1" y="1" width="30" height="30" rx="8" fill="#A8002F"/>
                         <path d="M9 12.5h14M9 16h14M9 19.5h9" stroke="#fff" stroke-width="1.6"
                               stroke-linecap="round"/>
                         <path d="M9 8.5h14" stroke="#fff" stroke-opacity="0.45" stroke-width="1.6"
                               stroke-linecap="round"/>
                     </svg>
-                    <span class="brand-name">InvenPlay</span>
-                </div>
-
-                <div class="auth-head">
-                    <h2>Accede a tu cuenta</h2>
-                    <p>Ingresa tus credenciales para continuar.</p>
-                </div>
-
-                <form id="loginForm">
-                    <div class="field">
-                        <label for="email">Correo electrónico</label>
-                        <div class="control">
-                            <svg class="control-icon" viewBox="0 0 20 20" fill="none"
-                                 stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                                <rect x="2.5" y="4.5" width="15" height="11" rx="2"/>
-                                <path d="M3 6l7 5 7-5" stroke-linecap="round" stroke-linejoin="round"/>
-                            </svg>
-                            <input type="email" id="email" placeholder="nombre@empresa.com"
-                                   autocomplete="username" name="email" required>
-                        </div>
-                    </div>
-
-                    <div class="field">
-                        <label for="password">Contraseña</label>
-                        <div class="control">
-                            <svg class="control-icon" viewBox="0 0 20 20" fill="none"
-                                 stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                                <rect x="3.5" y="9" width="13" height="8" rx="2"/>
-                                <path d="M6.5 9V6.5a3.5 3.5 0 017 0V9" stroke-linecap="round"/>
-                            </svg>
-                            <input type="password" id="password" placeholder="Tu contraseña"
-                                   autocomplete="current-password" name="password" required>
-                            <button type="button" class="control-action" id="togglePassword"
-                                    aria-label="Mostrar u ocultar la contraseña">
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
-                                     stroke="currentColor" stroke-width="1.8" id="eyeIcon">
-                                    <path stroke-linecap="round" stroke-linejoin="round"
-                                          d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                    <path stroke-linecap="round" stroke-linejoin="round"
-                                          d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="auth-row">
-                        <a href="Recuperar.html" id="recuperarLink" class="auth-link">¿Olvidaste tu contraseña?</a>
-                    </div>
-
-                    <button type="submit" class="login-btn">Iniciar sesión</button>
-                </form>
-
-                <p class="auth-alt">
-                    ¿No tienes cuenta?
-                    <a href="Registro.html" id="registroLink" class="auth-link">Crear cuenta</a>
+                    <span class="logo-name">InvenPlay</span>
+                </a>
+                <p>
+                    Inventario, ventas, caja y créditos para tiendas y locales.
+                    Hecho en Colombia.
                 </p>
-
-                <nav class="auth-legal" aria-label="Documentos legales">
-                    <a href="/terminos">Términos</a>
-                    <span aria-hidden="true">·</span>
-                    <a href="/privacidad">Privacidad</a>
-                    <span aria-hidden="true">·</span>
-                    <a href="/cookies">Cookies</a>
-                </nav>
+                <a class="footer-whatsapp"
+                   href="https://wa.me/573243100882?text=Hola%2C%20quiero%20saber%20m%C3%A1s%20de%20InvenPlay."
+                   target="_blank" rel="noopener">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                         aria-hidden="true">
+                        <path d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"
+                              stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    +57 324 310 0882
+                </a>
             </div>
-        </section>
-    </main>
 
-    <div class="toast" id="toast">
-        <span id="toastMessage"></span>
-    </div>
+            <nav class="footer-nav" aria-label="Mapa del sitio">
+                <div>
+                    <h3>Producto</h3>
+                    <ul>
+                        <li><a href="#que-hacemos">Qué hacemos</a></li>
+                        <li><a href="#como-funciona">Cómo funciona</a></li>
+                        <li><a href="#funcionalidades">Funcionalidades</a></li>
+                        <li><a href="#planes">Planes</a></li>
+                        <li><a href="#roles">Roles</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h3>Acceso</h3>
+                    <ul>
+                        <li><a href="Inicio.html" data-ruta="/inicio">Iniciar sesión</a></li>
+                        <li><a href="Registro.html" data-ruta="/registro">Crear cuenta</a></li>
+                        <li><a href="Recuperar.html" data-ruta="/recuperar">Recuperar contraseña</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h3>Legal</h3>
+                    <ul>
+                        <li><a href="Terminos.html" data-ruta="/terminos">Términos y condiciones</a></li>
+                        <li><a href="Privacidad.html" data-ruta="/privacidad">Privacidad</a></li>
+                        <li><a href="Cookies.html" data-ruta="/cookies">Cookies</a></li>
+                        <li><a href="Contacto.html" data-ruta="/contacto">Contacto</a></li>
+                    </ul>
+                </div>
+            </nav>
+        </div>
+
+        <div class="wrap footer-bottom">
+            <p>&copy; <span id="year">2026</span> InvenPlay. Todos los derechos reservados.</p>
+            <p>Hecho en Colombia &middot; Precios en pesos colombianos (COP)</p>
+        </div>
+    </footer>
 
     <script src="js/config.js?v=20261103-1"></script>
-    <script src="js/api.js?v=20261104-4"></script>
-    <script src="js/login.js?v=20261202-7"></script>
-    <script src="js/validacion.js?v=20261202-1"></script>
-    <script src="js/auth-decor.js?v=20261202-1"></script>
+    <script src="js/home.js?v=20261204-4"></script>
+    <script src="js/motion.js?v=20261104-1"></script>
 </body>
 </html>

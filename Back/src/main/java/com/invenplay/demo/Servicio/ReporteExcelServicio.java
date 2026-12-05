@@ -120,9 +120,9 @@ public class ReporteExcelServicio {
         List<List<Object>> resumen = new ArrayList<>();
         resumen.add(fila("Empresa", nombre(empresa)));
         resumen.add(fila("NIT", empresa != null ? empresa.getNit() : null));
-        resumen.add(fila("Fiados pendientes", r != null ? r.pendientes() : 0));
+        resumen.add(fila("Créditos pendientes", r != null ? r.pendientes() : 0));
         resumen.add(fila("Dinero por cobrar", r != null ? r.montoPendiente() : BigDecimal.ZERO));
-        resumen.add(fila("Fiados pagados", r != null ? r.pagados() : 0));
+        resumen.add(fila("Créditos pagados", r != null ? r.pagados() : 0));
         resumen.add(fila("Total cobrado", r != null ? r.montoPagado() : BigDecimal.ZERO));
 
         List<List<Object>> filas = new ArrayList<>();
@@ -143,17 +143,17 @@ public class ReporteExcelServicio {
         }
 
         List<String> cabeceras = List.of(
-                "Fecha", "Deudor", "Documento", "Teléfono", "Local",
+                "Fecha", "Cliente", "Documento", "Teléfono", "Local",
                 "Vendedor", "Vence", "Monto", "Abonado", "Saldo",
                 "Estado", "Nota");
 
         return excelServicio.generar(List.of(
-                new ExcelServicio.Hoja("Fiados",
-                        "Reporte de fiados", meta, cabeceras, filas,
+                new ExcelServicio.Hoja("Créditos",
+                        "Reporte de créditos", meta, cabeceras, filas,
                         new int[]{14, 28, 18, 18, 24, 24, 14, 14, 14, 14, 14, 42},
                         new int[]{8, 9, 10}),
                 new ExcelServicio.Hoja("Resumen",
-                        "Resumen de fiados", meta,
+                        "Resumen de créditos", meta,
                         List.of("Indicador", "Valor"), resumen,
                         new int[]{30, 48}, new int[0])
         ));

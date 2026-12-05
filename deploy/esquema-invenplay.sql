@@ -995,6 +995,7 @@ CREATE TABLE public.planes_suscripcion (
     iva_porcentaje numeric(5,2) DEFAULT 0 NOT NULL,
     descripcion character varying(120),
     etiqueta character varying(40),
+    promocion boolean DEFAULT false NOT NULL,
     activo boolean DEFAULT true NOT NULL,
     orden integer DEFAULT 0 NOT NULL,
     fecha_actualizacion timestamp with time zone DEFAULT now() NOT NULL,

@@ -43,7 +43,7 @@ public class MensajeErroresApi implements AuthenticationEntryPoint, AccessDenied
                          AuthenticationException ex) throws IOException {
 
         if (!esPeticionDeApi(request)) {
-            redirigir(request, response, "/");
+            redirigir(request, response, "/inicio");
             return;
         }
 
@@ -97,7 +97,7 @@ public class MensajeErroresApi implements AuthenticationEntryPoint, AccessDenied
             return "/dashboard";
         }
 
-        return "/";
+        return "/inicio";
     }
 
     private void redirigir(HttpServletRequest request,

@@ -4,8 +4,8 @@
 #
 # Las páginas HTML ya no se copian al servidor web: viajan dentro del jar de
 # Spring Boot (target/classes/paginas y BOOT-INF/classes/paginas) y solo se
-# entregan por /, /dashboard, /empresa y /administracion después de validar
-# la sesión y el rol.
+# entregan por /, /inicio, /dashboard, /empresa y /administracion después de
+# validar la sesión y el rol.
 #
 # Uso:
 #   sudo ./deploy/publicar-frontend.sh

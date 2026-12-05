@@ -120,6 +120,10 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST,
                         "/api/auth/login").permitAll()
 
+                // Planes de suscripción de la página de inicio: solo lectura
+                // y solo los activos, sin datos de empresas ni de pagos.
+                .requestMatchers(HttpMethod.GET, "/api/planes").permitAll()
+
                 // Registro público de cuentas de empresa. Está limitado por
                 // IP en Controlador_Registro y solo crea rol Empresa.
                 .requestMatchers(HttpMethod.POST, "/api/registro").permitAll()
@@ -127,14 +131,15 @@ public class SecurityConfig {
                 // Recuperación de contraseña: público y limitado por IP.
                 .requestMatchers(HttpMethod.POST, "/api/recuperacion/**").permitAll()
 
-                // Páginas públicas: login, contacto y documentos legales.
-                // Los nombres .html antiguos solo redirigen a la ruta limpia;
-                // el archivo no se sirve desde el disco.
+                // Páginas públicas: inicio informativo, login, contacto y
+                // documentos legales. Los nombres .html antiguos solo redirigen
+                // a la ruta limpia; el archivo no se sirve desde el disco.
                 .requestMatchers(HttpMethod.GET,
-                        "/",
+                        "/", "/inicio",
                         "/contacto", "/terminos", "/privacidad", "/cookies",
                         "/registro", "/recuperar",
                         "/index.html", "/Index.html",
+                        "/Inicio.html", "/inicio.html",
                         "/Contacto.html", "/contacto.html",
                         "/Terminos.html", "/terminos.html",
                         "/Privacidad.html", "/privacidad.html",

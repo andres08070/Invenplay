@@ -794,27 +794,37 @@ class SeguridadSesionTest {
     void lasPaginasPrivadasNoSeEntreganSinSesion() throws Exception {
         mockMvc.perform(get("/dashboard"))
                 .andExpect(status().isFound())
-                .andExpect(redirectedUrl("/"));
+                .andExpect(redirectedUrl("/inicio"));
 
         mockMvc.perform(get("/empresa"))
                 .andExpect(status().isFound())
-                .andExpect(redirectedUrl("/"));
+                .andExpect(redirectedUrl("/inicio"));
 
         mockMvc.perform(get("/administracion"))
                 .andExpect(status().isFound())
-                .andExpect(redirectedUrl("/"));
+                .andExpect(redirectedUrl("/inicio"));
     }
 
     @Test
-    void elLoginYLosDocumentosLegalesSonPublicos() throws Exception {
-        MvcResult inicio = mockMvc.perform(get("/"))
+    void elInicioElLoginYLosDocumentosLegalesSonPublicos() throws Exception {
+        MvcResult portada = mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
                 .andReturn();
 
-        assertNotNull(inicio.getResponse().getContentType());
-        assertTrue(inicio.getResponse().getContentType()
+        assertNotNull(portada.getResponse().getContentType());
+        assertTrue(portada.getResponse().getContentType()
                 .startsWith(MediaType.TEXT_HTML_VALUE));
-        assertTrue(inicio.getResponse().getContentAsString().contains("InvenPlay"));
+        assertTrue(portada.getResponse().getContentAsString().contains("InvenPlay"));
+
+        MvcResult login = mockMvc.perform(get("/inicio"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        assertNotNull(login.getResponse().getContentType());
+        assertTrue(login.getResponse().getContentType()
+                .startsWith(MediaType.TEXT_HTML_VALUE));
+        assertTrue(login.getResponse().getContentAsString()
+                .contains("id=\"loginForm\""));
 
         mockMvc.perform(get("/terminos")).andExpect(status().isOk());
         mockMvc.perform(get("/privacidad")).andExpect(status().isOk());
@@ -822,10 +832,33 @@ class SeguridadSesionTest {
     }
 
     @Test
+    void losPlanesDeLaPortadaSeConsultanSinSesion() throws Exception {
+        MvcResult resultado = mockMvc.perform(get("/api/planes"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode cuerpo = jsonMapper.readTree(
+                resultado.getResponse().getContentAsString());
+
+        assertTrue(cuerpo.path("success").asBoolean(),
+                "La respuesta debe indicar success");
+        assertTrue(cuerpo.path("planes").isArray(),
+                "Los planes deben llegar como arreglo");
+    }
+
+    @Test
     void losHtmlAntiguosRedirigenALaRutaLimpia() throws Exception {
         mockMvc.perform(get("/index.html"))
                 .andExpect(status().isMovedPermanently())
                 .andExpect(redirectedUrl("/"));
+
+        mockMvc.perform(get("/Inicio.html"))
+                .andExpect(status().isMovedPermanently())
+                .andExpect(redirectedUrl("/inicio"));
+
+        mockMvc.perform(get("/inicio.html"))
+                .andExpect(status().isMovedPermanently())
+                .andExpect(redirectedUrl("/inicio"));
 
         mockMvc.perform(get("/Dashboar-inicio.html"))
                 .andExpect(status().isMovedPermanently())

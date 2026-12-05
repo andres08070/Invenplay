@@ -372,6 +372,11 @@ function esVendedor() {
     return rolActual === 'Vendedor';
 }
 
+/** En la interfaz el rol Empleado se llama Local. */
+function nombreRolVisible(rol) {
+    return rol === 'Empleado' ? 'Local' : (rol || 'Sin rol');
+}
+
 // Solo el empleado administra el inventario del local. El vendedor solo
 // consulta productos, registra ventas y ve reportes.
 function puedeGestionarInventario() {
@@ -741,7 +746,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (empresaPanelItem) empresaPanelItem.hidden = rolActual !== 'Empresa';
 
     if (userNameEl) userNameEl.textContent = displayName;
-    if (userRoleEl) userRoleEl.textContent = rolActual;
+    if (userRoleEl) userRoleEl.textContent = nombreRolVisible(rolActual);
     if (userAvatarEl) userAvatarEl.textContent = getInitials(displayName, correoActual);
     if (welcomeTitleEl) welcomeTitleEl.textContent = `¡Bienvenido, ${displayName}!`;
     if (profileDescEl) profileDescEl.textContent = `${displayName} · ${correoActual}`;
@@ -1250,7 +1255,7 @@ async function cargarInventario() {
         console.error('Error al cargar el inventario:', error);
 
         if (error && error.codigo === 'INVENTARIO_POR_LOCAL') {
-            mostrarMensaje('El inventario se gestiona por local. Entra con una cuenta de empleado para registrar productos.', 'error');
+            mostrarMensaje('El inventario se gestiona por local. Entra con una cuenta de local para registrar productos.', 'error');
             return;
         }
 
@@ -2269,7 +2274,7 @@ async function registrarVenta() {
 
         if (metodoPago === 'FIADO') {
             mostrarMensajeVenta(
-                `Deuda por ${formatearMoneda(totalVenta)} a nombre de ${fiado.deudorNombre}. Queda en Créditos.`,
+                `Crédito por ${formatearMoneda(totalVenta)} a nombre de ${fiado.deudorNombre}. Queda en Créditos.`,
                 'success'
             );
             cargarFiados();
@@ -2323,7 +2328,7 @@ function formatearFechaVenta(fecha) {
 function etiquetaPago(venta) {
     const metodo = String(venta.metodoPago || '').toUpperCase();
 
-    if (metodo === 'FIADO') return { texto: 'Fiado', clase: 'fiado' };
+    if (metodo === 'FIADO') return { texto: 'Crédito', clase: 'fiado' };
     if (metodo === 'DIGITAL') return { texto: 'Digital', clase: 'digital' };
     if (metodo === 'EFECTIVO') return { texto: 'Efectivo', clase: 'efectivo' };
     return { texto: '—', clase: '' };
@@ -2675,7 +2680,7 @@ function avisoDevolucion(venta) {
         return 'Se repondrán todas las existencias. Indica si la devolución se entregó en efectivo o por transferencia.';
     }
     if (metodo === 'FIADO' && pendiente) {
-        return 'Se repondrá todo el stock. Si el fiado no tenía abonos, solo se cancela la deuda; si ya tenía abonos, se devuelve lo abonado por el medio que elijas.';
+        return 'Se repondrá todo el stock. Si el crédito no tenía abonos, solo se cancela el saldo; si ya tenía abonos, se devuelve lo abonado por el medio que elijas.';
     }
     if (metodo === 'FIADO') {
         return 'Se repondrá todo el stock y se devolverá lo que ya se había abonado. Indica si se le dio en efectivo o por transferencia.';
@@ -4043,7 +4048,7 @@ async function confirmarFiadoPago() {
         cargarVentas();
 
     } catch (error) {
-        console.error('Error al cobrar la deuda:', error);
+        console.error('Error al cobrar el crédito:', error);
         mostrarMensajePagoFiado(
             error.message || 'No se pudo registrar el cobro. Inténtalo de nuevo.', 'error');
     } finally {

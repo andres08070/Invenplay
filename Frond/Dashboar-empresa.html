@@ -21,7 +21,7 @@
     </script>
     <link rel="icon" type="image/png" href="/logo-invenplay.png?v=2">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/poppins@5.0.0/index.min.css">
-    <link rel="stylesheet" href="css/empresa.css?v=20261202-9">
+    <link rel="stylesheet" href="css/empresa.css?v=20261204-4">
     <link rel="stylesheet" href="css/craft.css?v=20261202-1">
     <link rel="stylesheet" href="css/shell.css?v=20261201-3">
 </head>
@@ -80,7 +80,7 @@
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                     </svg>
-                    Fiados
+                    Créditos
                 </a>
             </li>
             <li>
@@ -304,7 +304,7 @@
             <div class="section-header section-header-lg">
                 <div>
                     <h3>Locales</h3>
-                    <p>Cada local es un empleado de tu empresa con su propio inventario y sus ventas.</p>
+                    <p>Cada local tiene su propio inventario y sus ventas, y la empresa los consulta desde aquí.</p>
                 </div>
                 <div class="section-actions">
                     <span class="locales-contador" id="localesContador">0 de 1 local</span>
@@ -437,11 +437,11 @@
         <section class="section" id="section-fiados">
             <div class="section-header section-header-lg">
                 <div>
-                    <h3>Fiados</h3>
-                    <p>Deudas de los clientes de todos tus locales. Los cobros entran a la caja del local.</p>
+                    <h3>Créditos</h3>
+                    <p>Créditos de los clientes de todos tus locales. Los cobros entran a la caja del local.</p>
                 </div>
                 <div class="section-actions ventas-filtros">
-                    <select class="filter-select" id="fiadosLocal" aria-label="Filtrar fiados por local">
+                    <select class="filter-select" id="fiadosLocal" aria-label="Filtrar créditos por local">
                         <option value="">Todos los locales</option>
                     </select>
                     <button type="button" class="btn btn-secondary btn-sm" id="fiadosPdfBtn">
@@ -457,7 +457,7 @@
                 <div class="stat-card">
                     <div class="stat-header"><div class="stat-icon danger">!</div></div>
                     <div class="stat-value danger" id="statFiadosPendientes">0</div>
-                    <div class="stat-label">Fiados pendientes</div>
+                    <div class="stat-label">Créditos pendientes</div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-header"><div class="stat-icon danger">$</div></div>
@@ -467,7 +467,7 @@
                 <div class="stat-card">
                     <div class="stat-header"><div class="stat-icon green">✓</div></div>
                     <div class="stat-value" id="statFiadosPagados">0</div>
-                    <div class="stat-label">Fiados pagados</div>
+                    <div class="stat-label">Créditos pagados</div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-header"><div class="stat-icon green">$</div></div>
@@ -478,23 +478,23 @@
 
             <div class="section-card">
                 <div class="section-header">
-                    <h3>Listado de fiados</h3>
+                    <h3>Listado de créditos</h3>
                     <span class="count-pill" id="fiadosCount">0</span>
                 </div>
 
                 <div class="fiados-filtros">
                     <input type="search" id="fiadosBusqueda" class="fiados-busqueda"
-                           placeholder="Buscar deudor, documento o teléfono..." autocomplete="off">
+                           placeholder="Buscar cliente, documento o teléfono..." autocomplete="off">
                     <select class="filter-select" id="fiadosEstadoFiltro" aria-label="Filtrar por estado">
                         <option value="PENDIENTE" selected>Pendientes</option>
                         <option value="">Todos</option>
                         <option value="PAGADO">Pagados</option>
                     </select>
-                    <select class="filter-select" id="fiadosOrden" aria-label="Ordenar fiados">
+                    <select class="filter-select" id="fiadosOrden" aria-label="Ordenar créditos">
                         <option value="fecha-desc">Más recientes</option>
                         <option value="saldo-desc">Mayor saldo</option>
                         <option value="vence-asc">Vencen primero</option>
-                        <option value="deudor">Deudor (A-Z)</option>
+                        <option value="deudor">Cliente (A-Z)</option>
                     </select>
                 </div>
 
@@ -504,7 +504,7 @@
                     <table class="data-table">
                         <thead>
                             <tr>
-                                <th>Deudor</th>
+                                <th>Cliente</th>
                                 <th>Contacto</th>
                                 <th>Local</th>
                                 <th>Fecha</th>
@@ -516,7 +516,7 @@
                             </tr>
                         </thead>
                         <tbody id="fiadosBody">
-                            <tr><td colspan="9" class="empty-row">Cargando fiados...</td></tr>
+                            <tr><td colspan="9" class="empty-row">Cargando créditos...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -1044,11 +1044,11 @@
         <span id="toastMessage"></span>
     </div>
 
-    <!-- Cobro de un fiado -->
+    <!-- Cobro de un crédito -->
     <div class="modal-overlay" id="fiadoPagoModal" aria-hidden="true">
         <div class="modal" role="dialog" aria-modal="true" aria-labelledby="fiadoPagoTitulo">
             <div class="modal-header">
-                <h2 id="fiadoPagoTitulo">Cobrar fiado</h2>
+                <h2 id="fiadoPagoTitulo">Cobrar crédito</h2>
                 <button type="button" class="modal-close" id="fiadoPagoClose" aria-label="Cerrar">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
@@ -1086,8 +1086,8 @@
 
     <script src="js/shell.js?v=20261201-2"></script>
     <script src="js/config.js?v=20261103-1"></script>
-    <script src="js/api.js?v=20261104-4"></script>
-    <script src="js/empresa.js?v=20261202-14"></script>
+    <script src="js/api.js?v=20261204-1"></script>
+    <script src="js/empresa.js?v=20261204-3"></script>
     <script src="js/validacion.js?v=20261202-1"></script>
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
     <script src="js/motion.js?v=20261202-1" defer></script>

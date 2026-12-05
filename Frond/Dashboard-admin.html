@@ -21,7 +21,7 @@
         })();
     </script>
     <link rel="stylesheet" href="css/dashboard.css?v=20261129-19">
-    <link rel="stylesheet" href="css/admin.css?v=20261202-10">
+    <link rel="stylesheet" href="css/admin.css?v=20261204-5">
     <link rel="stylesheet" href="css/craft.css?v=20261202-1">
     <link rel="stylesheet" href="css/shell.css?v=20261201-3">
 </head>
@@ -488,13 +488,13 @@
                     <div class="form-field" id="userEmpresaField" hidden>
                         <label for="userEmpresa">Empresa *</label>
                         <select id="userEmpresa"></select>
-                        <small>Cada empleado pertenece a una sola empresa: su inventario, ventas y reportes son los de esa empresa.</small>
+                        <small>Cada local pertenece a una sola empresa: su inventario, ventas y reportes son los de esa empresa.</small>
                     </div>
 
                     <div class="form-field" id="userEmpleadoField" hidden>
-                        <label for="userEmpleado">Empleado del que depende *</label>
+                        <label for="userEmpleado">Local del que depende *</label>
                         <select id="userEmpleado"></select>
-                        <small>El vendedor vende el inventario de ese empleado y sus ventas cuentan dentro de ese local.</small>
+                        <small>El vendedor vende el inventario de ese local y sus ventas cuentan dentro de él.</small>
                     </div>
 
                     <div class="form-row">
@@ -765,6 +765,24 @@
                         Activo (visible para las empresas)
                     </label>
 
+                    <div class="plan-promo-box" id="planPromoBox">
+                        <label class="plan-promo" for="planPromocion">
+                            <input type="checkbox" id="planPromocion">
+                            <span class="plan-promo-copy">
+                                <strong>En promoción</strong>
+                                <small>Resalta la tarjeta con un borde especial y el
+                                    distintivo «En promoción» en la web y en el panel.</small>
+                            </span>
+                        </label>
+                        <span class="plan-promo-ejemplo" aria-hidden="true">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"
+                                 fill="currentColor">
+                                <path d="M10 2.5l1.9 4.6 5 .4-3.8 3.3 1.1 4.9L10 13l-4.2 2.7 1.1-4.9L3.1 7.5l5-.4z"/>
+                            </svg>
+                            En promoción
+                        </span>
+                    </div>
+
                     <details class="plan-avanzado">
                         <summary>Opciones avanzadas (IVA y orden)</summary>
                         <div class="form-grid">
@@ -868,10 +886,10 @@
 
     <script src="js/shell.js?v=20261201-2"></script>
     <script src="js/config.js?v=20261103-1"></script>
-    <script src="js/api.js?v=20261104-4"></script>
-    <script src="js/admin.js?v=20261202-10"></script>
+    <script src="js/api.js?v=20261204-1"></script>
+    <script src="js/admin.js?v=20261204-1"></script>
     <script src="js/validacion.js?v=20261202-1"></script>
-    <script src="js/admin-panel.js?v=20261202-5"></script>
+    <script src="js/admin-panel.js?v=20261204-1"></script>
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
     <script src="js/motion.js?v=20261202-1" defer></script>
 </body>

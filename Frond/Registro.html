@@ -6,11 +6,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>InvenPlay - Crear cuenta</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/poppins@5.0.0/index.min.css">
-    <link rel="stylesheet" href="css/styles.css?v=20261202-3">
+    <link rel="stylesheet" href="css/styles.css?v=20261204-1">
     <link rel="stylesheet" href="css/craft.css?v=20261202-1">
 </head>
 <body>
     <div class="login-container wide">
+        <a class="volver-inicio" href="/">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20"
+                 stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M11.5 5.5L7 10l4.5 4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Inicio
+        </a>
+
         <div class="logo-container">
             <div class="logo-icon">
                 <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
@@ -117,13 +125,11 @@
                 <span>Autorizo el <a href="/privacidad" target="_blank" rel="noopener">tratamiento de mis datos personales</a></span>
             </label>
 
-            <p class="form-error" id="registroError" role="alert"></p>
-
             <button type="submit" class="login-btn" id="registrarBtn">Crear cuenta</button>
         </form>
 
         <div class="login-alt">
-            ¿Ya tienes cuenta? <a href="Index.html">Inicia sesión</a>
+            ¿Ya tienes cuenta? <a href="Inicio.html">Inicia sesión</a>
         </div>
 
         <div class="legal-footer-links">
@@ -135,9 +141,13 @@
         </div>
     </div>
 
+    <div class="toast" id="toast" role="alert" aria-live="assertive">
+        <span id="toastMessage"></span>
+    </div>
+
     <script src="js/config.js?v=20261103-1"></script>
-    <script src="js/api.js?v=20261104-4"></script>
-    <script src="js/registro.js?v=20261202-4"></script>
+    <script src="js/api.js?v=20261204-1"></script>
+    <script src="js/registro.js?v=20261204-1"></script>
     <script src="js/validacion.js?v=20261202-1"></script>
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
     <script src="js/motion.js?v=20261202-1" defer></script>

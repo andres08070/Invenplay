@@ -30,9 +30,18 @@ public class Controlador_Paginas {
     private static final MediaType HTML_UTF8 =
             MediaType.parseMediaType("text/html;charset=UTF-8");
 
-    /** Inicio de sesión. Si ya hay una sesión válida, va a su panel. */
+    /**
+     * Página informativa de inicio: qué hace InvenPlay, cómo funciona y
+     * para quién es. Es pública y no depende de la sesión.
+     */
     @GetMapping("/")
-    public ResponseEntity<?> inicio(Authentication autenticacion) {
+    public ResponseEntity<Resource> inicio() {
+        return pagina("Index.html");
+    }
+
+    /** Inicio de sesión. Si ya hay una sesión válida, va a su panel. */
+    @GetMapping("/inicio")
+    public ResponseEntity<?> inicioSesion(Authentication autenticacion) {
 
         if (autenticacion != null
                 && autenticacion.getPrincipal() instanceof UsuarioSesion usuario) {
@@ -41,7 +50,7 @@ public class Controlador_Paginas {
                     .build();
         }
 
-        return pagina("Index.html");
+        return pagina("Inicio.html");
     }
 
     // ------------------------------------------------------------------
@@ -106,6 +115,11 @@ public class Controlador_Paginas {
     @GetMapping({"/index.html", "/Index.html"})
     public ResponseEntity<Void> indexAntiguo() {
         return redirigir("/");
+    }
+
+    @GetMapping({"/Inicio.html", "/inicio.html"})
+    public ResponseEntity<Void> inicioSesionAntiguo() {
+        return redirigir("/inicio");
     }
 
     @GetMapping({"/Dashboar-inicio.html", "/dashboar-inicio.html"})

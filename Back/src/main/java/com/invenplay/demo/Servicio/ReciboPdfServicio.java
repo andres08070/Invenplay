@@ -327,7 +327,7 @@ public class ReciboPdfServicio {
         return switch (metodo.toUpperCase(Locale.ROOT)) {
             case "EFECTIVO" -> "Efectivo";
             case "DIGITAL" -> "Digital";
-            case "FIADO" -> "Fiado";
+            case "FIADO" -> "Crédito";
             default -> metodo;
         };
     }

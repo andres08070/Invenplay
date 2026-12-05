@@ -67,7 +67,7 @@ public class Controlador_Productos {
                     .body(Map.of(
                             "success", false,
                             "codigo", "INVENTARIO_POR_LOCAL",
-                            "message", "Solo el empleado que administra el local puede registrar productos"
+                            "message", "Solo el local puede registrar productos"
                     ));
         }
 

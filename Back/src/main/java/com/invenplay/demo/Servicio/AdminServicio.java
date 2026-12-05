@@ -9,6 +9,7 @@ import com.invenplay.demo.BD.UsuarioAdminRequest;
 import com.invenplay.demo.Repositorio.RepositorioEstado;
 import com.invenplay.demo.Repositorio.RepositorioRol;
 import com.invenplay.demo.Repositorio.RepositorioUsuario;
+import com.invenplay.demo.Repositorio.RepositorioVenta;
 import com.invenplay.demo.config.SesionUnicaServicio;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -46,6 +47,9 @@ public class AdminServicio {
 
     @Autowired
     private SesionUnicaServicio sesionUnica;
+
+    @Autowired
+    private RepositorioVenta repositorioVenta;
 
     @Transactional(readOnly = true)
     public List<UsuarioAdminDto> listarUsuarios() {
@@ -343,7 +347,7 @@ public class AdminServicio {
             if (esRolVendedor(nuevoRol)) {
                 if (usuario.getEmpleado() == null) {
                     throw new IllegalArgumentException(
-                            "Edita el usuario para asignar el empleado del que depende el vendedor");
+                            "Edita el usuario para asignar el local del que depende el vendedor");
                 }
             } else {
                 usuario.setEmpleado(null);
@@ -461,9 +465,11 @@ public class AdminServicio {
      * Elimina la cuenta de la base junto con todo lo que depende de ella.
      *
      * <p>Una empresa se lleva sus locales y sus vendedores; un local se lleva
-     * sus vendedores. Las ventas, inventario, caja, fiados, devoluciones,
-     * licencias y pagos caen en cascada por las claves foráneas. Es la vía de
-     * limpieza del administrador: no se puede deshacer.</p>
+     * sus vendedores. Las ventas se borran explícitamente antes de la cuenta
+     * (para que una cuenta con historial no bloquee la operación) y el
+     * inventario, la caja, los créditos, las devoluciones, las licencias y
+     * los pagos caen en cascada. Es la vía de limpieza del administrador: no
+     * se puede deshacer.</p>
      */
     @Transactional
     public void eliminarUsuarioDefinitivo(Integer idUsuario, Integer idAdminActual) {
@@ -504,15 +510,21 @@ public class AdminServicio {
     /** Empresa: primero vendedores, luego locales, al final la empresa. */
     private void eliminarEmpresaCompleta(Usuario empresa) {
 
-        for (Usuario local : repositorioUsuario.findEmpleadosDeEmpresa(
+        // Se borran todos los usuarios que dependen de la empresa, no solo
+        // los que tienen rol Empleado: si quedara un vendedor suelto, la
+        // clave foránea de usuarios.id_empresa impediría borrar la empresa.
+        for (Usuario dependiente : repositorioUsuario.findEmpleadosDeEmpresa(
                 empresa.getIdUsuario())) {
 
-            if (!esRolEmpleado(local.getRol())) {
+            if (dependiente.getIdUsuario().equals(empresa.getIdUsuario())) {
                 continue;
             }
 
-            eliminarVendedores(local.getIdUsuario());
-            borrarCuenta(local);
+            if (esRolEmpleado(dependiente.getRol())) {
+                eliminarVendedores(dependiente.getIdUsuario());
+            }
+
+            borrarCuenta(dependiente);
         }
 
         borrarCuenta(empresa);
@@ -521,6 +533,12 @@ public class AdminServicio {
     private void borrarCuenta(Usuario usuario) {
 
         sesionUnica.cerrarSesionesDe(usuario.getIdUsuario());
+
+        // Las ventas se borran explícitamente: así una cuenta con ventas no
+        // bloquea la eliminación y se va "con todo y ventas", como pidió el
+        // administrador. La base borra el detalle, los fiados y las
+        // devoluciones en cascada.
+        repositorioVenta.eliminarDeCuenta(usuario.getIdUsuario());
 
         repositorioUsuario.delete(usuario);
         repositorioUsuario.flush();
@@ -649,7 +667,7 @@ public class AdminServicio {
                 && repositorioUsuario.countByEmpresa_IdUsuario(
                         usuario.getIdUsuario()) > 0) {
             throw new IllegalArgumentException(
-                    "La empresa tiene empleados asociados. Reasígnalos o elimínalos antes de cambiar su rol");
+                    "La empresa tiene locales asociados. Reasígnalos o elimínalos antes de cambiar su rol");
         }
     }
 
@@ -661,7 +679,7 @@ public class AdminServicio {
     private Usuario obtenerEmpresaEmpleado(Integer idEmpresa, Integer idUsuarioActual) {
         if (idEmpresa == null) {
             throw new IllegalArgumentException(
-                    "Selecciona la empresa a la que pertenece el empleado o vendedor");
+                    "Selecciona la empresa a la que pertenece el local o vendedor");
         }
         if (idUsuarioActual != null && idEmpresa.equals(idUsuarioActual)) {
             throw new IllegalArgumentException("Un usuario no puede ser su propia empresa");
@@ -674,7 +692,7 @@ public class AdminServicio {
         if (empresa.getRol() == null
                 || !"Empresa".equalsIgnoreCase(empresa.getRol().getNombre())) {
             throw new IllegalArgumentException(
-                    "Solo se puede asociar el empleado o vendedor a una cuenta con rol Empresa");
+                    "Solo se puede asociar el local o vendedor a una cuenta con rol Empresa");
         }
         if (empresa.getEmpresa() != null) {
             throw new IllegalArgumentException(
@@ -754,7 +772,7 @@ public class AdminServicio {
                 && repositorioUsuario.countByEmpleado_IdUsuario(
                         usuario.getIdUsuario()) > 0) {
             throw new IllegalArgumentException(
-                    "El empleado tiene vendedores asociados. Reasígnalos o elimínalos antes de cambiar su rol");
+                    "El local tiene vendedores asociados. Reasígnalos o elimínalos antes de cambiar su rol");
         }
     }
 
@@ -768,7 +786,7 @@ public class AdminServicio {
 
         if (idEmpleado == null) {
             throw new IllegalArgumentException(
-                    "Selecciona el empleado del que depende el vendedor");
+                    "Selecciona el local del que depende el vendedor");
         }
         if (idUsuarioActual != null && idEmpleado.equals(idUsuarioActual)) {
             throw new IllegalArgumentException(
@@ -777,19 +795,19 @@ public class AdminServicio {
 
         Usuario empleado = repositorioUsuario.findByIdUsuario(idEmpleado)
                 .orElseThrow(() -> new IllegalArgumentException(
-                        "El empleado seleccionado no existe"));
+                        "El local seleccionado no existe"));
 
         if (empleado.getRol() == null
                 || !"Empleado".equalsIgnoreCase(empleado.getRol().getNombre())) {
             throw new IllegalArgumentException(
-                    "Solo se puede asociar un vendedor a una cuenta con rol Empleado");
+                    "Solo se puede asociar un vendedor a una cuenta con rol Local");
         }
 
         if (empleado.getEmpresa() == null
                 || !empleado.getEmpresa().getIdUsuario()
                         .equals(empresa.getIdUsuario())) {
             throw new IllegalArgumentException(
-                    "El empleado seleccionado no pertenece a la empresa indicada");
+                    "El local seleccionado no pertenece a la empresa indicada");
         }
 
         return empleado;

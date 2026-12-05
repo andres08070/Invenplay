@@ -9,6 +9,7 @@ public record PlanRequest(
         BigDecimal ivaPorcentaje,
         String descripcion,
         String etiqueta,
+        Boolean promocion,
         Boolean activo,
         Integer orden
 ) {

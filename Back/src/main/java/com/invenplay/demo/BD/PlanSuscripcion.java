@@ -51,6 +51,13 @@ public class PlanSuscripcion {
     @Column(name = "etiqueta", length = 40)
     private String etiqueta;
 
+    /**
+     * Plan en promoción. La tarjeta se resalta con un borde especial y el
+     * distintivo "En promoción" en la web y en los paneles.
+     */
+    @Column(name = "promocion", nullable = false)
+    private boolean promocion;
+
     @Column(name = "activo", nullable = false)
     private boolean activo = true;
 
@@ -120,6 +127,14 @@ public class PlanSuscripcion {
 
     public void setEtiqueta(String etiqueta) {
         this.etiqueta = etiqueta;
+    }
+
+    public boolean isPromocion() {
+        return promocion;
+    }
+
+    public void setPromocion(boolean promocion) {
+        this.promocion = promocion;
     }
 
     public boolean isActivo() {

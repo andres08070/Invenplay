@@ -454,6 +454,44 @@ body.auth-body {
     max-width: 372px;
 }
 
+/* Enlace de regreso a la página informativa (index). */
+.auth-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0 0 18px -4px;
+    padding: 4px;
+    border-radius: 6px;
+    color: var(--auth-muted);
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: color var(--auth-fast) ease, background-color var(--auth-fast) ease;
+}
+
+.auth-back svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    transition: transform var(--auth-fast) ease;
+}
+
+.auth-back:hover,
+.auth-back:focus-visible {
+    color: var(--auth-brand);
+    background: rgba(168, 0, 47, 0.06);
+}
+
+.auth-back:hover svg {
+    transform: translateX(-2px);
+}
+
+@media (min-width: 900px) {
+    .auth-back {
+        margin-bottom: 22px;
+    }
+}
+
 @media (min-width: 900px) {
     .auth {
         grid-template-columns: 1.45fr 1fr;

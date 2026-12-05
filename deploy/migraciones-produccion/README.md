@@ -91,6 +91,9 @@ psql -U invenplay -d invenplay -f 17-locales-reactivacion.sql
 
 # Recuperación de contraseña por código de correo.
 psql -U invenplay -d invenplay -f 18-recuperacion-contrasena.sql
+
+# Marca de promoción en los planes de suscripción.
+psql -U invenplay -d invenplay -f 19-planes-promocion.sql
 ```
 
 ## Qué hace cada archivo
@@ -117,6 +120,7 @@ psql -U invenplay -d invenplay -f 18-recuperacion-contrasena.sql
 | `16-locales-mensuales.sql` | Agrega `planes_local.dias`, crea `licencias_local` (una fila por compra, con `fecha_fin`) y convierte los cupos permanentes existentes en una licencia de 30 días. Ajusta los precios de arranque (1 local = 10.000). |
 | `17-locales-reactivacion.sql` | Agrega `usuarios.bloqueado_por_licencia` para distinguir los locales inactivados por vencimiento (que se reactivan al recomprar) de los desactivados a mano por el administrador. |
 | `18-recuperacion-contrasena.sql` | Crea `recuperacion_contrasena`: códigos de 6 dígitos con hash, vencimiento, intentos y límites por IP. |
+| `19-planes-promocion.sql` | Agrega `planes_suscripcion.promocion` (booleano, por defecto `false`). Los planes marcados se resaltan con borde especial y el distintivo "En promoción" en la portada, el panel de empresa y la administración. Es idempotente. |
 | `99-revertir-asignacion.sql` | Deshace la asignación de 03/03b usando la tabla de respaldo. |
 
 ## Detalles importantes

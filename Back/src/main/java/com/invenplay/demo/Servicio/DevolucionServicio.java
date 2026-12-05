@@ -132,7 +132,7 @@ public class DevolucionServicio {
         if (fiado != null
                 && FiadoServicio.ESTADO_DEVUELTO.equalsIgnoreCase(fiado.getEstado())) {
             throw new IllegalArgumentException(
-                    "El fiado de esta venta ya fue devuelto");
+                    "El crédito de esta venta ya fue devuelto");
         }
 
         BigDecimal total = valor(venta.getTotal());
@@ -142,7 +142,7 @@ public class DevolucionServicio {
         if (FIADO.equalsIgnoreCase(venta.getMetodoPago())) {
             if (fiado == null) {
                 throw new IllegalArgumentException(
-                        "No se encontró el fiado asociado a esta venta");
+                        "No se encontró el crédito asociado a esta venta");
             }
 
             BigDecimal pagado = valor(fiado.getMontoPagado());
@@ -282,7 +282,7 @@ public class DevolucionServicio {
             return REEMBOLSO_DIGITAL;
         }
         throw new IllegalArgumentException(
-                "No se puede determinar el medio de reembolso del fiado");
+                "No se puede determinar el medio de reembolso del crédito");
     }
 
     /**
