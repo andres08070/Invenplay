@@ -83,6 +83,30 @@
                     <artifactId>pdfbox</artifactId>
                     <version>3.0.4</version>
                 </dependency>
+
+                <!--
+                    6. Redimensionado proporcional de fotografías de producto.
+                    Es Java puro (sin librerías nativas) y se usa solo para
+                    escalar; la codificación WebP la hace la dependencia 7.
+                -->
+                <dependency>
+                    <groupId>net.coobird</groupId>
+                    <artifactId>thumbnailator</artifactId>
+                    <version>0.4.20</version>
+                </dependency>
+
+                <!--
+                    7. Escritor/lector WebP para Java ImageIO. Incluye la
+                    librería nativa de Linux x64 (VPS Ubuntu), Windows x64 y
+                    macOS x64. Se verifica al arrancar que el escritor WebP
+                    exista de verdad: Thumbnailator por sí solo NO codifica
+                    WebP.
+                -->
+                <dependency>
+                    <groupId>org.sejda.imageio</groupId>
+                    <artifactId>webp-imageio</artifactId>
+                    <version>0.1.6</version>
+                </dependency>
 	</dependencies>
 	<build>
 		<!--

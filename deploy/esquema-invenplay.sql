@@ -204,6 +204,7 @@ CREATE TABLE public.inventario (
     unidad_medida character varying(30) DEFAULT 'Unidad'::character varying NOT NULL,
     codigo_barras character varying(20),
     id_empleado integer,
+    imagen_ruta character varying(255),
     CONSTRAINT inventario_cantidad_check CHECK ((cantidad >= (0)::numeric)),
     CONSTRAINT inventario_precio_compra_check CHECK ((precio_compra >= (0)::numeric)),
     CONSTRAINT inventario_precio_venta_check CHECK ((precio_venta >= (0)::numeric))

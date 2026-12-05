@@ -94,6 +94,9 @@ psql -U invenplay -d invenplay -f 18-recuperacion-contrasena.sql
 
 # Marca de promoción en los planes de suscripción.
 psql -U invenplay -d invenplay -f 19-planes-promocion.sql
+
+# Fotografía optimizada del producto (columna inventario.imagen_ruta).
+psql -U invenplay -d invenplay -f 20-imagen-producto.sql
 ```
 
 ## Qué hace cada archivo
@@ -121,6 +124,7 @@ psql -U invenplay -d invenplay -f 19-planes-promocion.sql
 | `17-locales-reactivacion.sql` | Agrega `usuarios.bloqueado_por_licencia` para distinguir los locales inactivados por vencimiento (que se reactivan al recomprar) de los desactivados a mano por el administrador. |
 | `18-recuperacion-contrasena.sql` | Crea `recuperacion_contrasena`: códigos de 6 dígitos con hash, vencimiento, intentos y límites por IP. |
 | `19-planes-promocion.sql` | Agrega `planes_suscripcion.promocion` (booleano, por defecto `false`). Los planes marcados se resaltan con borde especial y el distintivo "En promoción" en la portada, el panel de empresa y la administración. Es idempotente. |
+| `20-imagen-producto.sql` | Agrega `inventario.imagen_ruta` (`varchar(255)`, nullable): la ruta relativa del WebP optimizado dentro del directorio de fotografías. No guarda imágenes ni Base64 en la base y no toca los productos existentes (quedan sin fotografía). Es idempotente. |
 | `99-revertir-asignacion.sql` | Deshace la asignación de 03/03b usando la tabla de respaldo. |
 
 ## Detalles importantes

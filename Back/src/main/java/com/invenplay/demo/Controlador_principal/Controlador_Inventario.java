@@ -17,21 +17,35 @@ import com.invenplay.demo.Repositorio.RepositorioInventario;
 import com.invenplay.demo.Repositorio.RepositorioMovimientoInventario;
 import com.invenplay.demo.Repositorio.RepositorioUnidadMedida;
 import com.invenplay.demo.Repositorio.RepositorioUsuario;
+import com.invenplay.demo.Servicio.AlmacenamientoImagenException;
 import com.invenplay.demo.Servicio.EmpresaUtil;
+import com.invenplay.demo.Servicio.ImagenInvalidaException;
+import com.invenplay.demo.Servicio.ImagenOcupadaException;
+import com.invenplay.demo.Servicio.ImagenProductoServicio;
 import com.invenplay.demo.Servicio.InventarioServicio;
+import com.invenplay.demo.Servicio.ProcesadorImagen;
 import com.invenplay.demo.config.SesionActual;
 import com.invenplay.demo.config.UsuarioSesion;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
@@ -42,6 +56,8 @@ import java.util.Optional;
 @RestController
 @RequestMapping("/api/inventario")
 public class Controlador_Inventario {
+
+    private static final Logger log = LoggerFactory.getLogger(Controlador_Inventario.class);
 
     @Autowired
     private RepositorioInventario repositorioInventario;
@@ -66,6 +82,12 @@ public class Controlador_Inventario {
 
     @Autowired
     private SesionActual sesionActual;
+
+    @Autowired
+    private ImagenProductoServicio imagenes;
+
+    @Autowired
+    private JsonMapper jsonMapper;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -117,6 +139,39 @@ public class Controlador_Inventario {
     @PostMapping
     @Transactional
     public ResponseEntity<?> guardar(@RequestBody ProductoInventarioRequest request) {
+        return guardarProducto(request, null);
+    }
+
+    /**
+     * Igual que {@code POST /api/inventario}, pero en una sola petición
+     * multipart: el campo {@code datos} lleva el mismo JSON y {@code foto}
+     * el archivo elegido por el usuario. La fotografía se valida y se
+     * comprime antes de guardarse.
+     */
+    @PostMapping(value = "/con-imagen", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Transactional
+    public ResponseEntity<?> guardarConImagen(@RequestParam("datos") String datos,
+                                              @RequestParam("foto") MultipartFile foto) {
+
+        ProductoInventarioRequest request;
+
+        try {
+            request = jsonMapper.readValue(datos, ProductoInventarioRequest.class);
+        } catch (RuntimeException e) {
+            return error("Los datos del producto no son válidos");
+        }
+
+        if (request == null) {
+            return error("Los datos del producto no son válidos");
+        }
+
+        ProcesadorImagen.ImagenOptimizada imagen = imagenes.procesar(foto);
+
+        return guardarProducto(request, imagen);
+    }
+
+    private ResponseEntity<?> guardarProducto(ProductoInventarioRequest request,
+                                              ProcesadorImagen.ImagenOptimizada imagen) {
 
         if (!sesionActual.usuario().puedeGestionarInventario()) {
             return sinPermisoInventario();
@@ -299,7 +354,24 @@ public class Controlador_Inventario {
             producto.setEstado(obtenerEstado("Activo"));
         }
 
+        // Fotografía: se guarda primero el archivo optimizado en el disco y
+        // después la referencia en PostgreSQL. Si la transacción falla, el
+        // archivo nuevo se elimina (ver ImagenProductoServicio).
+        String imagenAnterior = producto.getImagenRuta();
+
+        if (imagen != null) {
+            String claveNueva = imagenes.almacenarEnTransaccion(imagen, idEmpresa, idLocal);
+            producto.setImagenRuta(claveNueva);
+        }
+
         repositorioInventario.saveAndFlush(producto);
+
+        // La fotografía anterior solo se borra cuando el cambio ya quedó
+        // confirmado en la base de datos y ningún otro producto la usa.
+        if (imagen != null && imagenAnterior != null
+                && !imagenAnterior.equals(producto.getImagenRuta())) {
+            imagenes.eliminarCuandoSeConfirme(imagenAnterior);
+        }
 
         if (esNuevo) {
             mensaje = "Producto registrado correctamente";
@@ -311,6 +383,115 @@ public class Controlador_Inventario {
         Map<String, Object> respuesta = new LinkedHashMap<>();
         respuesta.put("success", true);
         respuesta.put("message", mensaje);
+        respuesta.put("producto", new ProductoInventarioDto(producto));
+        respuesta.put("umbralStockBajo", inventarioServicio.getStockBajoMinimo());
+        respuesta.put("resumen",
+                inventarioServicio.obtenerResumenLocal(idEmpresa, idLocal));
+        respuesta.put("productos",
+                inventarioServicio.listarPorLocal(idEmpresa, idLocal));
+
+        if (imagen != null) {
+            respuesta.put("imagenOptimizada", datosImagen(imagen));
+        }
+
+        return ResponseEntity.ok(respuesta);
+    }
+
+    /**
+     * Reemplaza la fotografía de un producto existente. La imagen anterior
+     * se conserva hasta que la nueva está guardada y la referencia
+     * actualizada.
+     */
+    @PostMapping(value = "/{idProducto}/imagen", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Transactional
+    public ResponseEntity<?> actualizarImagen(@PathVariable Integer idProducto,
+                                              @RequestParam("foto") MultipartFile foto) {
+
+        if (!sesionActual.usuario().puedeGestionarInventario()) {
+            return sinPermisoInventario();
+        }
+
+        Integer idLocal = idLocalActual();
+
+        if (idLocal == null) {
+            return inventarioSoloPorLocal();
+        }
+
+        Integer idEmpresa = sesionActual.idEmpresa();
+
+        Inventario producto = repositorioInventario.findConRelaciones(idProducto)
+                .orElse(null);
+
+        if (producto == null) {
+            return error("El producto no existe");
+        }
+        if (!perteneceAlLocal(producto, idEmpresa, idLocal)) {
+            return error("El producto no pertenece a tu local");
+        }
+
+        ProcesadorImagen.ImagenOptimizada imagen = imagenes.procesar(foto);
+        String imagenAnterior = producto.getImagenRuta();
+        String claveNueva = imagenes.almacenarEnTransaccion(imagen, idEmpresa, idLocal);
+
+        producto.setImagenRuta(claveNueva);
+        repositorioInventario.saveAndFlush(producto);
+
+        if (imagenAnterior != null && !imagenAnterior.equals(claveNueva)) {
+            imagenes.eliminarCuandoSeConfirme(imagenAnterior);
+        }
+
+        Map<String, Object> respuesta = new LinkedHashMap<>();
+        respuesta.put("success", true);
+        respuesta.put("message", "Fotografía actualizada");
+        respuesta.put("producto", new ProductoInventarioDto(producto));
+        respuesta.put("imagenOptimizada", datosImagen(imagen));
+        respuesta.put("umbralStockBajo", inventarioServicio.getStockBajoMinimo());
+        respuesta.put("resumen",
+                inventarioServicio.obtenerResumenLocal(idEmpresa, idLocal));
+        respuesta.put("productos",
+                inventarioServicio.listarPorLocal(idEmpresa, idLocal));
+
+        return ResponseEntity.ok(respuesta);
+    }
+
+    /** Quita la fotografía de un producto. El archivo se borra tras el commit. */
+    @DeleteMapping("/{idProducto}/imagen")
+    @Transactional
+    public ResponseEntity<?> quitarImagen(@PathVariable Integer idProducto) {
+
+        if (!sesionActual.usuario().puedeGestionarInventario()) {
+            return sinPermisoInventario();
+        }
+
+        Integer idLocal = idLocalActual();
+
+        if (idLocal == null) {
+            return inventarioSoloPorLocal();
+        }
+
+        Integer idEmpresa = sesionActual.idEmpresa();
+
+        Inventario producto = repositorioInventario.findConRelaciones(idProducto)
+                .orElse(null);
+
+        if (producto == null) {
+            return error("El producto no existe");
+        }
+        if (!perteneceAlLocal(producto, idEmpresa, idLocal)) {
+            return error("El producto no pertenece a tu local");
+        }
+
+        String imagenAnterior = producto.getImagenRuta();
+        producto.setImagenRuta(null);
+        repositorioInventario.saveAndFlush(producto);
+
+        if (imagenAnterior != null) {
+            imagenes.eliminarCuandoSeConfirme(imagenAnterior);
+        }
+
+        Map<String, Object> respuesta = new LinkedHashMap<>();
+        respuesta.put("success", true);
+        respuesta.put("message", "Fotografía eliminada");
         respuesta.put("producto", new ProductoInventarioDto(producto));
         respuesta.put("umbralStockBajo", inventarioServicio.getStockBajoMinimo());
         respuesta.put("resumen",
@@ -418,8 +599,14 @@ public class Controlador_Inventario {
             registrarMovimiento(producto, idEmpresa, idLocal,
                     "ELIMINAR", stock, motivo);
 
+            String imagenEliminada = producto.getImagenRuta();
+
             repositorioInventario.delete(producto);
             repositorioInventario.flush();
+
+            // La fotografía se borra solo si el producto se eliminó de
+            // verdad (después del commit) y ningún otro producto la usa.
+            imagenes.eliminarCuandoSeConfirme(imagenEliminada);
 
             mensaje = "Producto eliminado. El motivo quedó registrado.";
         } else {
@@ -459,6 +646,61 @@ public class Controlador_Inventario {
     private Estado obtenerEstado(String nombre) {        return repositorioEstado.findByNombreIgnoreCase(nombre)
                 .orElseThrow(() -> new IllegalStateException(
                         "No existe el estado '" + nombre + "' en la base de datos"));
+    }
+
+    /** El producto debe ser de la empresa de la sesión y del local actual. */
+    private boolean perteneceAlLocal(Inventario producto, Integer idEmpresa, Integer idLocal) {
+        return producto.getUsuario() != null
+                && producto.getUsuario().getIdUsuario().equals(idEmpresa)
+                && producto.getEmpleado() != null
+                && producto.getEmpleado().getIdUsuario().equals(idLocal);
+    }
+
+    private Map<String, Object> datosImagen(ProcesadorImagen.ImagenOptimizada imagen) {
+
+        Map<String, Object> datos = new LinkedHashMap<>();
+        datos.put("ancho", imagen.ancho());
+        datos.put("alto", imagen.alto());
+        datos.put("formato", imagen.formatoEntrada().getEtiqueta());
+        datos.put("bytesOriginales", imagen.bytesOriginales());
+        datos.put("bytesFinales", imagen.bytesFinales());
+        datos.put("ahorroPorcentaje", imagen.ahorroPorcentaje());
+
+        return datos;
+    }
+
+    // ------------------------------------------------------------------
+    // Errores de la subida de fotografías
+    // ------------------------------------------------------------------
+
+    @ExceptionHandler(ImagenInvalidaException.class)
+    public ResponseEntity<?> imagenInvalida(ImagenInvalidaException e) {
+        return ResponseEntity.badRequest().body(Map.of(
+                "success", false,
+                "codigo", "IMAGEN_INVALIDA",
+                "message", e.getMessage()
+        ));
+    }
+
+    @ExceptionHandler(ImagenOcupadaException.class)
+    public ResponseEntity<?> imagenOcupada(ImagenOcupadaException e) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of(
+                "success", false,
+                "codigo", "IMAGEN_OCUPADA",
+                "message", e.getMessage()
+        ));
+    }
+
+    @ExceptionHandler(AlmacenamientoImagenException.class)
+    public ResponseEntity<?> imagenNoGuardada(AlmacenamientoImagenException e) {
+        log.error("No se pudo guardar la fotografía del producto: {}", e.getMessage(), e);
+
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of(
+                "success", false,
+                "codigo", "IMAGEN_NO_GUARDADA",
+                "message", "No se pudo guardar la fotografía en el servidor. "
+                        + "El producto y su fotografía anterior no se modificaron."
+        ));
     }
 
     /**

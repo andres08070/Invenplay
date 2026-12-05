@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>InvenPlay - Política de Cookies</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/poppins@5.0.0/index.min.css">
-    <link rel="stylesheet" href="css/legal.css">
+    <link rel="stylesheet" href="css/legal.css?v=20261205-1">
 </head>
 <body>
     <div class="legal-container">
@@ -26,7 +26,7 @@
                 </div>
             </div>
             <div class="legal-meta">
-                <div><strong>Fecha de última actualización:</strong> 02 de noviembre de 2026</div>
+                <div><strong>Fecha de última actualización:</strong> <span data-legal="fechaActualizacion">05 de diciembre de 2026</span></div>
                 <div><strong>Ámbito:</strong> Colombia</div>
             </div>
             <a class="legal-top-link" href="/">
@@ -39,43 +39,98 @@
 
         <main class="legal-body">
             <section>
-                <h2>1. ¿Qué son las cookies?</h2>
-                <p>Las cookies son pequeños archivos que se almacenan en el navegador del usuario y permiten recordar información sobre su visita o sesión. InvenPlay también utiliza tecnologías similares como <em>localStorage</em> y <em>sessionStorage</em> para guardar preferencias y datos de sesión.</p>
+                <h2>1. ¿Qué son las cookies y tecnologías similares?</h2>
+                <p>Las cookies son pequeños archivos que se almacenan en el navegador y permiten recordar información sobre la visita o la sesión. InvenPlay también utiliza tecnologías similares como <em>localStorage</em> y <em>sessionStorage</em> para funciones puntuales del servicio.</p>
+                <p>Esta Política explica qué utiliza la versión actual de la Plataforma, para qué sirve cada elemento, cuánto dura y si es necesario para el funcionamiento del servicio.</p>
             </section>
 
             <section>
-                <h2>2. Cookies y tecnologías que utilizamos</h2>
-                <p>En la versión actual, InvenPlay utiliza únicamente cookies y almacenamiento estrictamente necesarios para el funcionamiento del servicio:</p>
-                <ul>
-                    <li><strong>invenplay_tema:</strong> cookie de preferencia que recuerda el tema visual seleccionado por el usuario. Duración: hasta un año o hasta que el usuario la elimine.</li>
-                    <li><strong>localStorage (isLoggedIn, userId, userEmail, userRole, userName):</strong> datos de sesión necesarios para mantener la autenticación y mostrar la información del usuario en el panel.</li>
-                    <li><strong>localStorage (tema y preferencias):</strong> almacena la configuración visual del panel.</li>
-                </ul>
-                <p>No utilizamos cookies de publicidad, seguimiento comportamental ni analítica de terceros con fines publicitarios en la versión actual.</p>
+                <h2>2. Cookies y almacenamiento que utilizamos</h2>
+                <p>InvenPlay utiliza únicamente cookies y almacenamiento estrictamente necesarios para el funcionamiento y la seguridad del servicio, además de una preferencia visual opcional:</p>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Nombre</th>
+                                <th>Tipo</th>
+                                <th>Finalidad</th>
+                                <th>Duración</th>
+                                <th>¿Obligatoria?</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>INVENPLAY_SESSION</strong></td>
+                                <td>Cookie de sesión (servidor)</td>
+                                <td>Mantener la sesión autenticada y validar el acceso en cada solicitud.</td>
+                                <td>Hasta cerrar sesión o tras 5 minutos de inactividad (configurable).</td>
+                                <td>Sí</td>
+                            </tr>
+                            <tr>
+                                <td><strong>XSRF-TOKEN</strong></td>
+                                <td>Cookie de seguridad</td>
+                                <td>Token que protege contra la falsificación de peticiones (CSRF). El navegador lo envía en la cabecera de las operaciones que modifican datos.</td>
+                                <td>Durante la sesión.</td>
+                                <td>Sí</td>
+                            </tr>
+                            <tr>
+                                <td><strong>invenplay_tema</strong></td>
+                                <td>Cookie de preferencia</td>
+                                <td>Recordar el tema visual elegido por el usuario.</td>
+                                <td>Hasta 1 año o hasta que el usuario la elimine.</td>
+                                <td>No</td>
+                            </tr>
+                            <tr>
+                                <td><strong>PAGO_PENDIENTE</strong></td>
+                                <td>sessionStorage</td>
+                                <td>Recordar temporalmente la referencia del pago al regresar de la pasarela, para conciliar la transacción.</td>
+                                <td>Hasta cerrar la pestaña.</td>
+                                <td>Sí, para completar ese flujo de pago.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p>La cookie de sesión es <em>HttpOnly</em> y, en producción, se envía únicamente por conexiones cifradas (HTTPS) con la política <em>SameSite=Lax</em>. La cookie <strong>XSRF-TOKEN</strong> no es <em>HttpOnly</em> porque el propio frontend debe leerla para enviar el token de seguridad; no contiene datos personales.</p>
             </section>
 
             <section>
-                <h2>3. Finalidad</h2>
+                <h2>3. Almacenamiento local del navegador</h2>
+                <p>La versión actual <strong>no guarda datos de sesión ni pruebas de identidad en <em>localStorage</em></strong>. La autenticación se mantiene en el servidor mediante la cookie de sesión.</p>
+                <p>Si el navegador conserva claves de versiones anteriores de InvenPlay (por ejemplo, identificadores de usuario o del rol), la aplicación las elimina al cargar o al cerrar sesión. No se usan para autorizar ni para decidir permisos.</p>
+                <p>El almacenamiento de sesión (<em>sessionStorage</em>) solo se utiliza para la referencia temporal del pago descrita en la tabla y se borra al cerrar la pestaña o al completar la conciliación.</p>
+            </section>
+
+            <section>
+                <h2>4. Servicios de terceros y recursos externos</h2>
+                <p>InvenPlay no utiliza cookies propias de terceros, analítica publicitaria ni píxeles de seguimiento. Para mostrar la tipografía y algunas animaciones, el frontend carga recursos estáticos desde una red de distribución de contenido (jsDelivr); esa conexión puede transmitir la dirección IP del navegador a dicho proveedor, sin que InvenPlay reciba datos personales de esa conexión ni utilice esa información para publicidad.</p>
+                <p>Los pagos en línea se procesan en el sitio de la pasarela (Wompi). Cuando el usuario es redirigido allí, se aplican las políticas de cookies y privacidad de ese proveedor, que son independientes de esta Política.</p>
+            </section>
+
+            <section>
+                <h2>5. Finalidad</h2>
                 <ul>
                     <li>Mantener la sesión del usuario y proteger el acceso a la Plataforma.</li>
+                    <li>Prevenir ataques de falsificación de peticiones.</li>
                     <li>Recordar preferencias de visualización.</li>
+                    <li>Permitir la conciliación del pago al regresar de la pasarela.</li>
                     <li>Garantizar la seguridad y el correcto funcionamiento del servicio.</li>
                 </ul>
             </section>
 
             <section>
-                <h2>4. Cómo gestionar o eliminar cookies</h2>
-                <p>El usuario puede configurar su navegador para bloquear, eliminar o recibir alertas sobre cookies. Los procedimientos varían según el navegador; normalmente se encuentran en la sección "Privacidad" o "Seguridad" de la configuración.</p>
-                <p>Tenga en cuenta que si bloquea o elimina las cookies y el almacenamiento estrictamente necesarios, es posible que no pueda iniciar sesión o que algunas funcionalidades dejen de funcionar correctamente.</p>
+                <h2>6. Cómo gestionar o eliminar cookies</h2>
+                <p>El usuario puede configurar el navegador para bloquear, eliminar o recibir alertas sobre cookies. Los procedimientos varían según el navegador; normalmente se encuentran en la sección "Privacidad" o "Seguridad" de la configuración.</p>
+                <p>Tenga en cuenta que si bloquea o elimina las cookies y el almacenamiento estrictamente necesarios, es posible que no pueda iniciar sesión, que se rechacen operaciones por falta del token de seguridad o que el pago no se concilie correctamente.</p>
+                <p>La cookie de preferencia visual puede eliminarse sin afectar el funcionamiento: en ese caso se aplicará el tema predeterminado.</p>
             </section>
 
             <section>
-                <h2>5. Cambios en esta Política</h2>
-                <p>Esta Política podrá actualizarse si se incorporan nuevas tecnologías, herramientas de analítica o servicios de terceros. La versión vigente estará siempre disponible en esta página.</p>
+                <h2>7. Cambios en esta Política</h2>
+                <p>Esta Política podrá actualizarse si se incorporan nuevas tecnologías, herramientas de analítica o servicios de terceros. La versión vigente estará siempre disponible en esta página y la fecha de última actualización se muestra en el encabezado.</p>
             </section>
 
             <section>
-                <h2>6. Contacto</h2>
+                <h2>8. Contacto</h2>
                 <p>Para consultas sobre esta Política de Cookies, escriba a <span data-legal="correo">invenplay@gmail.com</span>.</p>
             </section>
         </main>

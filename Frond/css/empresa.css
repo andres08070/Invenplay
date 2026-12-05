@@ -2740,3 +2740,45 @@ html[data-theme="grafito"] .plan-etiqueta,
 html[data-theme="menta"] .plan-etiqueta {
     color: #ffffff;
 }
+
+/* -------------------------------------------------------------
+   Fotografías de producto en el inventario del local
+   ------------------------------------------------------------- */
+.producto-con-miniatura {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+}
+
+.producto-nombre {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.producto-miniatura {
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--color-surface-soft);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.producto-miniatura img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.producto-miniatura-inicial {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--color-text-light);
+    text-transform: uppercase;
+}

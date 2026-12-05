@@ -51,4 +51,18 @@ public interface RepositorioInventario extends JpaRepository<Inventario, Integer
             + "AND i.empleado.idUsuario = :idEmpleado")
     BigDecimal sumarCantidadLocal(@Param("idUsuario") Integer idUsuario,
                                   @Param("idEmpleado") Integer idEmpleado);
+
+    // ------------------------- Fotografías -------------------------
+
+    // Productos que apuntan al mismo archivo. Se usa antes de borrar una
+    // imagen para no eliminar una fotografía compartida.
+    long countByImagenRuta(String imagenRuta);
+
+    // Producto con empresa y local cargados, para autorizar su fotografía
+    // sin depender de la sesión de Hibernate abierta.
+    @Query("SELECT i FROM Inventario i "
+            + "JOIN FETCH i.usuario "
+            + "LEFT JOIN FETCH i.empleado "
+            + "WHERE i.idProducto = :idProducto")
+    Optional<Inventario> findConRelaciones(@Param("idProducto") Integer idProducto);
 }

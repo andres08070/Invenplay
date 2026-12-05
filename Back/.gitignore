@@ -5,6 +5,9 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 
+# Fotografías de producto generadas en local (app.imagenes.directorio)
+imagenes/
+
 ### STS ###
 .apt_generated
 .classpath

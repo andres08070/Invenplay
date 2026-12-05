@@ -198,6 +198,7 @@ public class SecurityConfig {
                 .requestMatchers(
                         "/api/auth/**",
                         "/api/inventario/**",
+                        "/api/imagenes/**",
                         "/api/ventas/**",
                         "/api/reportes/**",
                         "/api/productos/**",

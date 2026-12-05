@@ -6,6 +6,8 @@ import com.invenplay.demo.BD.ProductoBarcodeCache;
 import com.invenplay.demo.BD.ProductoSugeridoDto;
 import com.invenplay.demo.BD.ResultadoBarcodeDto;
 import com.invenplay.demo.Repositorio.RepositorioProductoBarcodeCache;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -29,6 +31,8 @@ import java.util.regex.Pattern;
  */
 @Service
 public class BarcodeServicio {
+
+    private static final Logger log = LoggerFactory.getLogger(BarcodeServicio.class);
 
     private static final String URL_BASE =
             "https://world.openfoodfacts.org/api/v2/product/";
@@ -133,7 +137,7 @@ public class BarcodeServicio {
             Thread.currentThread().interrupt();
             return noDisponible("La consulta fue interrumpida. Completa los datos manualmente.");
         } catch (Exception e) {
-            System.err.println("Error consultando Open Food Facts: " + e.getMessage());
+            log.warn("Error consultando Open Food Facts: {}", e.getMessage());
             return noDisponible("No se pudo consultar Open Food Facts. Completa los datos manualmente.");
         }
     }

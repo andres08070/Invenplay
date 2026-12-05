@@ -735,6 +735,59 @@
         return celda;
     }
 
+    /**
+     * Miniatura de la fotografía del producto. Si el archivo falta o no se
+     * puede cargar se muestra la inicial, nunca una imagen rota.
+     */
+    function miniaturaProducto(producto) {
+
+        const marco = document.createElement('span');
+        marco.className = 'producto-miniatura producto-miniatura-vacia';
+
+        const inicial = document.createElement('span');
+        inicial.className = 'producto-miniatura-inicial';
+        inicial.textContent = (String(producto.nombre || '?').trim().charAt(0) || '?').toUpperCase();
+        marco.appendChild(inicial);
+
+        if (!producto.imagen) {
+            return marco;
+        }
+
+        const imagen = document.createElement('img');
+        imagen.src = /^https?:\/\//i.test(producto.imagen)
+            ? producto.imagen
+            : BASE_URL + producto.imagen;
+        imagen.alt = '';
+        imagen.loading = 'lazy';
+        imagen.decoding = 'async';
+
+        imagen.addEventListener('load', () => {
+            inicial.hidden = true;
+            marco.classList.remove('producto-miniatura-vacia');
+        });
+        imagen.addEventListener('error', () => {
+            imagen.remove();
+        });
+
+        marco.appendChild(imagen);
+        return marco;
+    }
+
+    function celdaProducto(producto) {
+        const celda = document.createElement('td');
+        const envoltorio = document.createElement('div');
+        envoltorio.className = 'producto-con-miniatura';
+        envoltorio.appendChild(miniaturaProducto(producto));
+
+        const nombre = document.createElement('span');
+        nombre.className = 'producto-nombre';
+        nombre.textContent = producto.nombre;
+        envoltorio.appendChild(nombre);
+
+        celda.appendChild(envoltorio);
+        return celda;
+    }
+
     function pintarGrafico() {
         const contenedor = $('localesChart');
         contenedor.innerHTML = '';
@@ -1760,7 +1813,7 @@
             }
 
             fila.appendChild(celdaCodigo);
-            fila.appendChild(celdaTexto(producto.nombre));
+            fila.appendChild(celdaProducto(producto));
             fila.appendChild(celdaTexto(producto.categoria || '—'));
 
             const celdaStock = document.createElement('td');

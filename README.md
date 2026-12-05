@@ -14,13 +14,19 @@ Si la venta se hace mediante una empresa, cambia allí la razón social y el NIT
 
 ## Documentos legales
 
+Los tres documentos están en `Frond/` y comparten los datos del proveedor y la fecha de actualización:
+
+- `Frond/Terminos.html`
+- `Frond/Privacidad.html`
+- `Frond/Cookies.html`
+- `Frond/js/legal-config.js` (razón social, domicilio, correos y `fechaActualizacion`)
+
 Antes de publicar o vender la aplicación:
 
 1. Completa los datos reales del proveedor en `Frond/js/legal-config.js`.
-2. Revisa con un abogado colombiano los documentos publicados:
-   - `Frond/Terminos.html`
-   - `Frond/Privacidad.html`
-   - `Frond/Cookies.html`
+2. Revisa con un abogado colombiano los documentos publicados.
+3. Si cambias el contenido, actualiza `fechaActualizacion` en `legal-config.js` y sube `app.legal.version-terminos` y `app.legal.version-privacidad` en `Back/src/main/resources/application.properties`. Así las nuevas aceptaciones quedan registradas con la versión correcta.
+4. Recuerda que los documentos deben reflejar el funcionamiento real: hoy cubren fotografías de productos (procesadas a WebP, sin original ni metadatos), pagos con Wompi, sesión en servidor, cookies y datos de créditos/fiados.
 
 ## Desarrollo local
 
@@ -418,8 +424,9 @@ Pendientes legales y contables (no los resuelve el código):
 
 - **Facturación electrónica DIAN**: obligatoria si eres responsable de IVA o si superas 3.500 UVT al año. Wompi factura su comisión, no tu venta.
 - **IVA**: confirmar con el contador si los precios van con IVA incluido y a qué tarifa.
-- **Ley 1480 de 2011**: precio total visible, derecho de retracto y reversión del pago (5 días hábiles). Falta publicar la política de pagos, devoluciones y retracto.
-- **Ley 1581 de 2012**: autorización de tratamiento de datos (ya existe `Privacidad.html`); hay que mencionar que los datos se comparten con Wompi.
+- **Ley 1480 de 2011**: precio total visible, derecho de retracto y reversión del pago (5 días hábiles). Los Términos ya describen el proceso de pago y reembolsos, pero falta definir y publicar la política comercial de retracto si se vende a consumidores.
+- **Ley 1581 de 2012**: autorización de tratamiento de datos y mención de los terceros que tratan datos (Wompi, hosting, correo). Ya está incluida en `Privacidad.html`; revisar el texto con el abogado y evaluar la inscripción en el RNBD.
+- **Datos del proveedor**: los documentos usan datos genéricos en `legal-config.js`. Para una identificación plena deben publicarse el nombre o razón social, NIT/C.C., domicilio y correo reales.
 
 Prueba de la criptografía de la integración:
 
@@ -473,6 +480,87 @@ Importante:
 - Para que los locales sean mensuales, aplica `deploy/migraciones-produccion/16-locales-mensuales.sql`. Agrega `planes_local.dias`, crea `licencias_local` y convierte los cupos existentes en una licencia de 30 días. Es idempotente.
 - Para reactivar locales al recomprar, aplica `deploy/migraciones-produccion/17-locales-reactivacion.sql`. Agrega `usuarios.bloqueado_por_licencia`, que distingue un local bloqueado por vencimiento de uno desactivado por el administrador. Es idempotente.
 - Para la recuperación de contraseña, aplica `deploy/migraciones-produccion/18-recuperacion-contrasena.sql`. Crea `recuperacion_contrasena` (códigos con hash, vencimiento e intentos). Es idempotente.
+- Para guardar la fotografía optimizada de cada producto, aplica `deploy/migraciones-produccion/20-imagen-producto.sql`. Agrega `inventario.imagen_ruta` (ruta relativa del WebP, nullable). Es idempotente y no modifica los productos existentes.
+
+## Fotografías de producto
+
+Antes de este cambio el inventario **no tenía fotografías**: la tabla `inventario` no guardaba ninguna imagen y ningún formulario permitía subirlas. Ahora el usuario elige una foto en el formulario del local y el servidor la optimiza.
+
+### Qué hace el servidor con la imagen
+
+1. Comprueba el tamaño (15 MB) y el **contenido real** del archivo por su firma de bytes, no por la extensión ni por el `Content-Type`.
+2. Verifica que el archivo no esté truncado (JPEG termina en `FF D9`, PNG en `IEND`, WebP declara su tamaño en la cabecera RIFF).
+3. Lee solo la cabecera para conocer las dimensiones y rechaza más de 40 megapíxeles antes de reservar memoria.
+4. Decodifica con submuestreo (nunca a resolución completa una foto enorme).
+5. Corrige la orientación EXIF (fotos tomadas en vertical con el móvil).
+6. Redimensiona a 800×800 como máximo manteniendo la proporción y **sin ampliar** las fotos pequeñas.
+7. Codifica en **WebP real** con calidad 0.78, conservando la transparencia.
+
+El nombre original del archivo no se usa nunca y no se aceptan rutas del cliente. El archivo original no se guarda en ningún momento.
+
+### Dónde se guardan
+
+```text
+/var/lib/invenplay/imagenes/
+    <id_empresa>/<id_local>/<32 hex>.webp
+```
+
+- Un directorio por empresa y por local, generado por el servidor.
+- Nombre aleatorio (`UUID`), permisos 640 y carpetas 750.
+- En PostgreSQL solo se guarda la ruta relativa, por ejemplo `7/21/9f8e...c1.webp`, en `inventario.imagen_ruta`. Nunca se guarda la imagen ni su Base64.
+- Las fotografías **no** se publican como archivos estáticos: se sirven por `GET /api/imagenes/producto/{id}`, que comprueba la sesión y que el producto pertenezca a la empresa (y al local) del usuario.
+
+### Configuración (variables de entorno)
+
+| Variable | Valor inicial | Para qué |
+|---|---|---|
+| `IMAGENES_DIRECTORIO` | `/var/lib/invenplay/imagenes` | Carpeta persistente de los WebP |
+| `IMAGENES_MAX_SUBIDA` | `15MB` | Límite de Spring por archivo |
+| `IMAGENES_MAX_PETICION` | `20MB` | Límite de Spring por petición |
+| `IMAGENES_MAX_BYTES` | `15728640` | Límite real comprobado antes de decodificar |
+| `IMAGENES_ANCHO_MAX` / `IMAGENES_ALTO_MAX` | `800` / `800` | Tamaño máximo final en píxeles |
+| `IMAGENES_CALIDAD` | `0.78` | Calidad WebP (0 a 1) |
+| `IMAGENES_MAX_PIXELES` | `40000000` | Megapíxeles de entrada permitidos |
+| `IMAGENES_CONCURRENCIA` | `2` | Fotografías procesadas en paralelo |
+
+`deploy/nginx-invenplay.conf` sube `client_max_body_size` a `16m` para que Nginx no corte una subida de 15 MB antes de que Spring pueda responder. `deploy/invenplay.service` usa `StateDirectory=invenplay` (crea `/var/lib/invenplay` con el usuario del servicio) y añade `--enable-native-access=ALL-UNNAMED`, necesario para que `webp-imageio` cargue su librería nativa en las versiones nuevas de Java.
+
+### Cómo comprobar que funciona en el VPS
+
+```bash
+# 1. El codificador WebP cargó al arrancar (busca "Codificador WebP disponible")
+journalctl -u invenplay -n 200 --no-pager | grep -i webp
+
+# 2. Los archivos son WebP de verdad (no JPEG/PNG renombrados)
+find /var/lib/invenplay/imagenes -name '*.webp' -print0 \
+  | xargs -0 file | grep -v 'RIFF (little-endian) data, Web/P image' || echo "Todos son WebP"
+
+# 3. Espacio que ocupan las fotografías
+du -sh /var/lib/invenplay/imagenes
+
+# 4. Productos con y sin fotografía
+psql -U invenplay -d invenplay -c \
+  "SELECT count(*) FILTER (WHERE imagen_ruta IS NOT NULL) AS con_foto,
+          count(*) FILTER (WHERE imagen_ruta IS NULL) AS sin_foto
+     FROM inventario;"
+```
+
+### Cómo medir el ahorro
+
+Cada respuesta de subida incluye `imagenOptimizada` con `bytesOriginales`, `bytesFinales`, `formato` y `ahorroPorcentaje`; el mensaje del formulario lo muestra (por ejemplo `2,4 MB → 96 KB (96 % menos)`). Para medirlo en el servidor, compara la suma de los WebP guardados con lo que ocupaban los originales que subieron los usuarios (el original no se conserva, pero puedes repetir la prueba con una muestra: sube la misma foto antes y después del cambio, o usa `ls -l` sobre una copia de los archivos de prueba).
+
+```bash
+# Tamaño total y media por archivo
+find /var/lib/invenplay/imagenes -name '*.webp' -printf '%s\n' \
+  | awk '{s+=$1; n++} END {printf "archivos=%d total=%.1f MB media=%.0f KB\n", n, s/1048576, s/n/1024}'
+```
+
+### Solución de problemas
+
+- **El inventario muestra “No se pudo conectar con el servidor”**: casi siempre es la migración pendiente. Sin `inventario.imagen_ruta` la consulta falla con un error 500 y el frontend lo interpreta como falta de conexión. Aplica `deploy/migraciones-produccion/20-imagen-producto.sql` y reinicia el backend. Si la columna ya existe, revisa el log del backend para ver el error real.
+- **“El servidor no pudo cargar el inventario (HTTP 500)”**: el mensaje ahora incluye el código HTTP; busca la excepción en el log del backend (por ejemplo, una migración que falta).
+- **“El servidor no tiene disponible el codificador WebP”**: la librería nativa de `webp-imageio` no cargó. Comprueba que el servidor sea Linux x86-64 y que `/tmp` sea escribible (el servicio usa `PrivateTmp=true`).
+- **“El servidor está procesando otras fotografías”**: se alcanzó el límite de `IMAGENES_CONCURRENCIA`; reintenta o súbelo si el VPS tiene RAM suficiente.
 
 ## Temas y advertencias
 
@@ -491,6 +579,7 @@ Cambios ya implementados:
 - Frontend preparado para el mismo dominio (`PROD_URL: ''` en `Frond/js/config.js`).
 - Páginas HTML dentro del jar y servidas por rutas con autorización de sesión y rol. Nginx ya no publica `.html`.
 - Contraseñas con BCrypt y migración automática de las antiguas.
+- **Fotografías de producto** comprimidas a WebP (máximo 800×800, calidad 0.78) antes de guardarse en el disco del VPS. En PostgreSQL solo queda la ruta relativa; la imagen se sirve por `/api/imagenes/producto/{id}` con control de sesión y de empresa.
 - Archivos listos en `deploy/`: systemd, Nginx, variables de entorno, script de assets y respaldos.
 
 Antes de abrir al público:
@@ -498,6 +587,8 @@ Antes de abrir al público:
 - Rotar la contraseña de la base de datos y revocar la contraseña de aplicación de Gmail que quedaron en el historial del repositorio.
 - Crear un usuario de PostgreSQL distinto de `postgres`.
 - Compilar el jar (`cd Back && .\mvnw.cmd clean package`) para que las páginas queden dentro de `BOOT-INF/classes/paginas/`.
+- Aplicar `deploy/migraciones-produccion/20-imagen-producto.sql` si la base aún no tiene `inventario.imagen_ruta` (la aplicación falla al consultar productos si la columna no existe).
+- Definir `IMAGENES_DIRECTORIO=/var/lib/invenplay/imagenes` y comprobar que el usuario `invenplay` puede escribir ahí (`StateDirectory=invenplay` del servicio lo crea).
 - Publicar **solo los assets** con `sudo bash deploy/publicar-frontend.sh`. No copies los HTML a `/var/www`: deben quedar fuera del alcance de Nginx.
 - Instalar el nuevo `deploy/nginx-invenplay.conf` y recargar Nginx.
 - Configurar HTTPS, firewall y respaldos automáticos.
@@ -510,14 +601,32 @@ Ejemplo de despliegue:
 cd Back
 ./mvnw clean package -DskipTests
 sudo cp target/demo-0.0.1-SNAPSHOT.jar /opt/invenplay/invenplay.jar
+
+# 2. Esquema: solo si la base aún no tiene inventario.imagen_ruta
+sudo -u postgres psql -d invenplay -f /opt/invenplay/deploy/migraciones-produccion/20-imagen-producto.sql
+
+# 3. Directorio persistente de fotografías (lo crea StateDirectory al
+#    arrancar; si ya existía, conserva su contenido)
+sudo install -d -o invenplay -g invenplay -m 750 /var/lib/invenplay/imagenes
 sudo systemctl restart invenplay
 
-# 2. Publicar assets (sin HTML)
+# 4. Publicar assets (sin HTML)
 cd ..
 sudo bash deploy/publicar-frontend.sh
 
-# 3. Nginx
+# 5. Nginx (incluye client_max_body_size 16m y /api/imagenes por /api/)
 sudo cp deploy/nginx-invenplay.conf /etc/nginx/sites-available/invenplay
 sudo ln -sf /etc/nginx/sites-available/invenplay /etc/nginx/sites-enabled/invenplay
 sudo nginx -t && sudo systemctl reload nginx
+```
+
+Comprobar después del despliegue:
+
+```bash
+# El servicio arrancó y el codificador WebP está disponible
+journalctl -u invenplay -n 100 --no-pager | grep -i "Codificador WebP"
+# La ruta de fotografías es la esperada
+journalctl -u invenplay -n 100 --no-pager | grep -i "Directorio de fotografías"
+# Nginx acepta subidas de 15 MB (debe responder 401/403 JSON, no 413 de Nginx)
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://invenplay.com/api/inventario/con-imagen
 ```

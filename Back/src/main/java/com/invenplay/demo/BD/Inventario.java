@@ -32,6 +32,14 @@ public class Inventario {
     @Column(name = "codigo_barras", length = 20)
     private String codigoBarras;
 
+    /**
+     * Ruta relativa del archivo WebP optimizado dentro del directorio de
+     * fotografías: {@code <empresa>/<local>/<archivo>.webp}. En PostgreSQL
+     * nunca se guarda la imagen ni su Base64, solo esta referencia.
+     */
+    @Column(name = "imagen_ruta", length = 255)
+    private String imagenRuta;
+
     @Column(name = "nombre", nullable = false, length = 120)
     private String nombre;
 
@@ -102,6 +110,14 @@ public class Inventario {
 
     public void setCodigoBarras(String codigoBarras) {
         this.codigoBarras = codigoBarras;
+    }
+
+    public String getImagenRuta() {
+        return imagenRuta;
+    }
+
+    public void setImagenRuta(String imagenRuta) {
+        this.imagenRuta = imagenRuta;
     }
 
     public String getNombre() {

@@ -10,7 +10,13 @@ User=invenplay
 Group=invenplay
 WorkingDirectory=/opt/invenplay
 EnvironmentFile=/etc/invenplay/invenplay.env
-ExecStart=/usr/bin/java -XX:MaxRAMPercentage=75 -jar /opt/invenplay/invenplay.jar
+# StateDirectory crea /var/lib/invenplay con el usuario y grupo del
+# servicio: ahí se guardan las fotografías de producto (IMAGENES_DIRECTORIO).
+StateDirectory=invenplay
+# --enable-native-access permite que webp-imageio cargue su librería nativa
+# en Java 24+ con la API restringida; sin esto el JDK emite avisos y en
+# versiones futuras bloqueará la carga del codificador WebP.
+ExecStart=/usr/bin/java --enable-native-access=ALL-UNNAMED -XX:MaxRAMPercentage=75 -jar /opt/invenplay/invenplay.jar
 SuccessExitStatus=143
 Restart=on-failure
 RestartSec=5

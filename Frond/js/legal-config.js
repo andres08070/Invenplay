@@ -16,7 +16,11 @@ window.INVENPLAY_LEGAL = {
     correo: "invenplay@gmail.com",
 
     // Correo para reportar incidentes de seguridad
-    correoSeguridad: "invenplay@gmail.com"
+    correoSeguridad: "invenplay@gmail.com",
+
+    // Fecha que se muestra en los tres documentos legales.
+    // Al modificarla, sube también app.legal.version-* en application.properties.
+    fechaActualizacion: "05 de diciembre de 2026"
 };
 
 document.addEventListener('DOMContentLoaded', function () {
